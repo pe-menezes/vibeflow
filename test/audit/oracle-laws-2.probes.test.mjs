@@ -1,0 +1,118 @@
+// vibeflow-probe: oracle-laws-2
+// Behavior probes from the independent audit of oracle-laws part 2: the
+// mutation check on the code a rule covers (step 6 of the audit), the rules
+// review (step 5, item D), the verdict rule and the compatibility with specs
+// written before `Rules:` (I5). The audit text is the contract the auditor
+// executes and the PR body of part 3 reads, so each probe pins where a
+// contractual clause ends: the executor's tests in
+// test/rules-audit-contracts.test.mjs match the start of each clause, and an
+// exception or an exit appended at its end leaves them green (measured in this
+// audit, sabotages S2, S4, S5 and S6, each made in all three editions). Prose
+// is matched on a copy with whitespace collapsed. A case marked `todo` asserts
+// what a known open gap asks for: it runs and prints without failing the suite.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
+const read = (path) => readFileSync(join(ROOT, path), 'utf8');
+const flat = (text) => text.replace(/\s+/g, ' ');
+
+const EDITIONS = {
+  shared: 'plugins/vibeflow/skills/audit/SKILL.md',
+  cursor: 'cursor/skills/vibeflow-audit/SKILL.md',
+  copilot: 'copilot/github/prompts/vibeflow-audit.prompt.md',
+};
+
+const forEachEdition = (fn) => {
+  for (const [edition, path] of Object.entries(EDITIONS)) fn(read(path), edition);
+};
+
+// A numbered step of the audit's Steps, from "<n>. **" to the next step.
+function step(content, n) {
+  const start = content.indexOf(`\n${n}. **`);
+  if (start === -1) return '';
+  const end = content.indexOf(`\n${n + 1}. `, start + 1);
+  return content.slice(start, end === -1 ? undefined : end);
+}
+
+// The clause of `text` that starts at `opening`, up to the first of `stops`.
+function clause(text, opening, stops) {
+  const at = text.indexOf(opening);
+  if (at === -1) return '';
+  const rest = text.slice(at + opening.length);
+  const ends = stops.map((s) => rest.indexOf(s)).filter((i) => i !== -1);
+  return rest.slice(0, ends.length ? Math.min(...ends) : undefined);
+}
+
+const EXIT = /\b(never|not|no|without|unless|except|save|but)\b/i;
+
+// Contract: a survivor whose cause is a missing rule becomes a `spec`-cause finding that goes to the person as a question (I3, D1): the rule is the person's decision, never the auditor's.
+// Breaks when: the outcome is turned around by a word ("a finding with cause `spec`, never a question asked of the person"), so the auditor files the missing rule and nobody is asked; measured: that edit, in all three editions, kept test/rules-audit-contracts.test.mjs and test/audit-contracts.test.mjs green (sabotage S2).
+// Not covered by: the executor's regex /rule is missing: a finding with cause `spec`[^;]*asked of the person/ accepts any words between "spec" and "asked", a negation included.
+test('I3: a survivor that shows a missing rule is a spec-cause question to the person, in every edition', () => {
+  forEachEdition((content, edition) => {
+    const outcome = clause(flat(step(content, 6)), 'a rule is missing:', [';']);
+    assert.ok(outcome, `${edition}: the missing-rule outcome`);
+    assert.match(outcome, /cause `spec`/, `${edition}: the finding has cause spec`);
+    assert.match(outcome, /question asked of the person/, `${edition}: the person is asked`);
+    assert.doesNotMatch(outcome, EXIT, `${edition}: the outcome carries no negation or exception: "${outcome}"`);
+  });
+});
+
+// Contract: the only exception to the banned "does not throw / exists / settles" check is a rule that itself promises only that (oracles-design, B6); step 5 item D reports every other such check as a defect.
+// Breaks when: a second exception is appended to the clause ("unless the rule itself promises only that or the model is hard to write"), an exit the source method forbids; measured: that edit, in all three editions, kept the executor's tests green (sabotage S4).
+// Not covered by: the executor's /unless the rule itself promises only that/ matches the prefix and never looks at what follows it before the semicolon.
+test('I3 (F5): the banned-check exception names only a rule that promises only that, in every edition', () => {
+  forEachEdition((content, edition) => {
+    const exception = clause(flat(step(content, 5)), 'unless the rule itself promises only that', [';', '.']);
+    assert.equal(exception.trim(), '', `${edition}: nothing more is excepted: "${exception}"`);
+  });
+});
+
+// Contract: D3, an open risk-gap on code a rule covers keeps the verdict below PASS, with no way out at the verdict (the allowed alternative is settled at step 6, where it opens no finding).
+// Breaks when: the verdict sentence gains an exit after "included" (", unless the oracle's author accepts it"); measured: that edit, in all three editions, kept the executor's tests green (sabotage S5).
+// Not covered by: the executor's verdict regex ends at "included" without anchoring the end of the sentence.
+test('D3: the verdict sentence on a rule risk-gap ends without an exception, in every edition', () => {
+  forEachEdition((content, edition) => {
+    const verdict = flat(content.slice(content.indexOf('## Verdict rules')));
+    const sentence = clause(verdict, 'An open `defect` or `risk-gap` keeps the verdict below PASS', ['.']);
+    assert.match(sentence, /a `risk-gap` on code a rule covers included$/, `${edition}: the sentence ends at "included": "${sentence}"`);
+  });
+});
+
+// Contract: I5, a spec without `Rules:` keeps step 6 exactly as before this version: sabotage on risk code only, so the old property line ("for any ...") brings no mutation check and no new finding.
+// Breaks when: the sentence widens the target for old specs (", plus the code under its old property line"), which makes an old spec pay for rules it never had; measured: that edit, in all three editions, kept the executor's tests green (sabotage S6).
+// Not covered by: the executor's /spec without `Rules:` keeps this stage on risk code only/i matches the prefix of the sentence, not its end.
+test('I5: a spec without Rules: keeps step 6 on risk code and nothing more, in every edition', () => {
+  forEachEdition((content, edition) => {
+    const rest = clause(flat(step(content, 6)), 'A spec without `Rules:` keeps this stage on risk code only', ['.']);
+    assert.equal(rest.trim(), '', `${edition}: the sentence ends at "risk code only": "${rest}"`);
+  });
+});
+
+// Contract: D3, a survivor in code a rule covers that no sequence reaches or no check sees is a risk-gap that opens a fix round, so the rule's own proof (the oracle) gets the missing sequence or observation; the only exception D3 grants is the allowed alternative.
+// Breaks when: today already: step 6 keeps "A survivor is a proof gap: a `risk-gap` finding, unless your probe closes it", and Findings reports a gap the auditor's probe closes as `closed-by-probe`, which does not hold the verdict; so an auditor can kill a rule's survivor with an example probe, close it, and pass the part with the oracle still blind there (finding A1).
+// Not covered by: the executor's tests check the four outcomes and the verdict line, not the general closed-by-probe exit that sits right after them.
+test('D3: a survivor in code a rule covers is not closed by the auditor\'s own probe, in every edition', { todo: 'finding A1: the closed-by-probe exit of step 6 and Findings also applies to a survivor in code a rule covers' }, () => {
+  forEachEdition((content, edition) => {
+    const text = flat(step(content, 6)) + ' ' + flat(content.slice(content.indexOf('## Findings'), content.indexOf('## Output format')));
+    assert.match(text,
+      /(code a rule covers|rule's code|a rule's survivor)[^.]*\bprobe\b[^.]*\b(does not|never|cannot|not)\b[^.]*\bclose|\bprobe\b[^.]*\b(does not|never|cannot|not)\b[^.]*\bclose[^.]*(code a rule covers|rule's code|a rule)/i,
+      `${edition}: the text says the auditor's probe does not close a survivor in code a rule covers`);
+  });
+});
+
+// Contract: I2, a rule proven without a property-testing library is proven by example tests that cite its id; item D of step 5 must not report such a rule for lacking an oracle model or a sabotage case.
+// Breaks when: today already: item D lists "a test that cites the id; in an oracle test, its sabotage case; and a model that neither imports ... nor copies ...", and only the sabotage case is scoped to an oracle test, so a literal reader reports "no model" as a `defect` for a rule proven by example tests (finding A2).
+// Not covered by: the executor's item D test matches each requirement's wording, not which kind of test each one applies to.
+test('I2/I3: item D says what a rule proven by example tests (no library) owes, in every edition', { todo: 'finding A2: item D scopes the sabotage case to an oracle test but not the model' }, () => {
+  forEachEdition((content, edition) => {
+    const itemD = clause(flat(step(content, 5)), '**D. Rules**', ['Report every finding']);
+    assert.ok(itemD, `${edition}: item D`);
+    assert.match(itemD, /example tests?|without a property-testing library|no property-testing library/i,
+      `${edition}: item D names the example-test proof of a rule`);
+  });
+});
