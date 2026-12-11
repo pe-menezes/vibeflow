@@ -119,7 +119,10 @@ test('I1: a rule is written with or without a property-testing library; the libr
 test('I1: the Rules: field replaces the property bullet', () => {
   for (const [edition, path] of Object.entries(EDITIONS('gen-spec'))) {
     const content = flat(read(path));
-    assert.doesNotMatch(content, /for any <input space>, <invariant>/, `${edition}: the old property form is gone`);
+    const matches = content.match(/for any <input space>, <invariant>/g) ?? [];
+    assert.equal(matches.length, 1, `${edition}: the old property form appears only in the I5 rewrite conversion rule`);
+    assert.match(content, /When rewriting a spec that carries a property line in the form "for any <input space>, <invariant>" \(written before `Rules:`\), convert it into `Rules:`/,
+      `${edition}: the old property form is only for I5 conversion`);
     assert.doesNotMatch(content, /- A property —/, `${edition}: the old property bullet is gone`);
   }
 });

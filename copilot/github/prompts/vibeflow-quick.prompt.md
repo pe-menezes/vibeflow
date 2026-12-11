@@ -115,7 +115,9 @@ never saved to a file — containing:
   large for quick. Consider using the vibeflow-gen-spec prompt."
 - **Applicable Patterns** — from `.vibeflow/patterns/`, when the base is `present`.
 
-No Technical Decisions and no Risks sections — this is the fast track.
+No Technical Decisions and no Risks sections — this is the fast track. A task
+that changes code covered by a spec rule keeps its oracle test green and does
+not change the rule.
 
 When the base is `present`, the documents the pack draws on are
 `.vibeflow/conventions.md` and each pattern doc the ephemeral spec lists. Read

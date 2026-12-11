@@ -189,7 +189,7 @@ questions about the failures, then generate with the answers. One round only.
     never in `Rules:`: it stays where it would go as
     `[NEEDS CLARIFICATION: <the rule, and its two readings>]`, and the
     answer, recorded in `## Clarifications`, is the decision its `Source:`
-    cites. An edge the input does not decide gets the same marker. Write a rule whether or not the project has a property-testing library (such as fast-check, Hypothesis, jqwik, FsCheck or proptest, or the equivalent in the project's stack); the library changes how implement proves it, not whether it is written.
+    cites. An edge the input does not decide gets the same marker. Write a rule whether or not the project has a property-testing library (such as fast-check, Hypothesis, jqwik, FsCheck or proptest, or the equivalent in the project's stack); the library changes how implement proves it, not whether it is written. When rewriting a spec that carries a property line in the form "for any <input space>, <invariant>" (written before `Rules:`), convert it into `Rules:` and ask for its source in the self-check's round through the same `[NEEDS CLARIFICATION]` marker; nothing blocks the run.
 
   ```
   1. Deleting a task removes it from the store — `test/deleteTask.test.js` passes.

@@ -117,11 +117,11 @@ them, and the expansion in that terminal was not checked for this edition.
 |-------|--------------|
 | `analyze` | Deep-analyzes the codebase and builds `.vibeflow/` project knowledge |
 | `discover` | Turns a vague idea into a focused PRD through a short dialogue |
-| `gen-spec` | Produces an implementation contract with binary DoD and anti-scope |
-| `implement` | Implements an approved spec within its budget and patterns; `--loop` runs the execution loop |
-| `audit` | Checks DoD, patterns, tests, and the destructive-operation Critical Gate from a review package; `--reaudit` checks a fix round |
+| `gen-spec` | Produces an implementation contract with binary DoD (including optional `Rules:` with source and limits) and anti-scope |
+| `implement` | Implements an approved spec within its budget and patterns, proving `Rules:` with oracle tests; `--loop` runs the execution loop |
+| `audit` | Checks DoD, patterns, tests, `Rules:` proofs with a mutation check on rule-covered code, and the destructive-operation Critical Gate from a review package; `--reaudit` checks a fix round |
 | `hotfix` | Fixes an evidenced defect with a trace document and regression test |
-| `prompt-pack` | Creates a self-contained handoff for another agent or task |
+| `prompt-pack` | Creates a self-contained handoff for another agent or task (carries `Rules:` and their proof instructions) |
 | `quick` | Fast-tracks a clear task that fits in four files or fewer |
 | `teach` | Adds corrections, conventions, or decisions; `--from` imports another repository's rules and docs, which `gen-spec` selects per feature |
 | `stats` | Aggregates audit verdicts, gaps, and quality trends, plus the loop's numbers |
@@ -181,6 +181,17 @@ A standalone `audit` writes the probe file and sabotages risk code only with
 sabotage is undone from goes to a temporary folder outside the project, never
 to `.vibeflow/`; each copy is deleted once its file is restored and its hash
 checked, and the folder after the last restore.
+
+When a spec carries `Rules:`, `implement --loop` locks them at each part's
+dispatch with `rules-lock.mjs` and checks the lock on every outside check. Each
+locked rule spans from `- R<n>` up to the next bullet, DoD field label
+(`Scenarios:`, `Rules:`, `Risk code:`, `Documents to read:`), numbered item or
+heading, so its `Source:`, `Limits:` and any `Note:` inside are locked too. A
+change to a rule requires a ledger line starting with `Decision:` that cites
+`Rules:` and names the id of each rule that changed, came in or went out; it
+accepts only the change in front of it, and `rules-lock.mjs record` runs again
+right after it. Specs without `Rules:`, including older specs with property
+lines, run unchanged.
 
 ## Project knowledge
 
