@@ -154,7 +154,7 @@ test('a ledger note that mentions Decision: and Rules: mid-line accepts no rule 
 // Contract: the rule's `Source:` and `Limits:` lines belong to it when they follow the `- R<n>` line at its own indentation, as the executor briefing words it ("as linhas Source: e Limits: que a seguem"); a change there makes `check` exit 1 naming the rule, or the spec shape is refused with 64 at `record`. Never a silent 0.
 // Breaks when: only lines indented deeper than the dash join the rule (today's reading), so a spec that writes Source: and Limits: flush with the dash locks the promise alone and a changed Source: or Limits: passes `check` with 0.
 // Not covered by: every spec in test/rules-lock.test.mjs indents Source: and Limits: two spaces deeper than the dash.
-test('D1: Source: and Limits: flush with the rule dash are part of the rule, or the shape is refused', { todo: 'D1 (audit 3a): open; today record locks the promise alone and check exits 0 after Source: or Limits: changed' }, () => {
+test('D1: Source: and Limits: flush with the rule dash are part of the rule, or the shape is refused', () => {
   const before = specWith(['   Rules:', '   - R1 For every sequence of deletes, the store holds the tasks not deleted.', '   Source: the PRD', '   Limits: says nothing about the order']);
   for (const after of [before.replace('the PRD', 'an old ticket'), before.replace('about the order', 'about the count')]) {
     scratch((dir) => {
@@ -167,27 +167,30 @@ test('D1: Source: and Limits: flush with the rule dash are part of the rule, or 
   }
 });
 
-// Contract: a `Decision:` citing `Rules:` accepts the rule change in front of it, not every later one: a second change in a later round, with no decision of its own, stops the round (I4 read with the script's own header: "a rule the person approved cannot change during a round without a recorded decision").
-// Breaks when: the decision stays valid until the next `record`, which orchestrator.md runs only at the next part's dispatch, so after one accepted amendment every later rule change in the part passes `check` with 0.
-// Not covered by: test/rules-lock.test.mjs checks one change after one decision, never a second change after it. If the fix lands in orchestrator.md (record again after the Decision: line) instead of the script, this probe is rewritten by the re-audit with written authorization.
-test('D2: a Decision: accepts the rule change in front of it, and a later change with no decision of its own is named', { todo: 'D2 (audit 3a), cause spec: open; today the check exits 0 for the second change' }, () => {
+// Contract: a `Decision:` citing `Rules:` accepts the rule change in front of it, not every later one: the `check` that accepts it says the lock is recorded again now, and once that `record` runs (orchestrator.md, right after the `Decision:` line; spec I4, decision of 18:29), a second change in a later round, with no decision of its own, exits 1 naming the rule.
+// Breaks when: the accepting `check` stops naming the `record` to run, or the decision stays valid past the new lock, so after one accepted amendment every later rule change in the part passes `check` with 0.
+// Not covered by: test/rules-lock.test.mjs checks one change after one decision, never a second change after it. Rewritten in fix 1 of part 3a to the flow decided at 18:29 (record again after the Decision: line), as the briefing of that fix authorizes; the second change still exits 1.
+test('D2: a Decision: accepts the rule change in front of it, and a later change with no decision of its own is named', () => {
   const v1 = specWith(['   Rules:', '   - R1 For every sequence of deletes, the store holds the tasks not deleted.', '     Source: the PRD', '     Limits: says nothing about the order']);
   const v2 = v1.replace('the PRD', 'an old ticket');
   const v3 = v2.replace('about the order', 'about the count');
   scratch((dir) => {
     const { check: first, ledger } = recordThenCheck(dir, v1, v2, 'Decision: R1 Source amended in `Rules:` — why: the user said so — cost if wrong: one round\n');
     assert.equal(first.status, 0, first.out);
-    const specPath = join(dir, 'spec.md');
-    writeFileSync(specPath, v3);
-    const second = lock(dir, 'check', specPath, ledger);
+    const again = /rules-lock\.mjs record (\S+) (\S+)/.exec(first.stdout);
+    assert.ok(again, `the accepting check names the record to run now: ${first.out}`);
+    assert.equal(lock(dir, 'record', again[1], again[2]).status, 0);
+    writeFileSync(join(dir, 'spec.md'), v3);
+    const second = lock(dir, 'check', join(dir, 'spec.md'), ledger);
     assert.equal(second.status, 1, second.out);
+    assert.match(second.stdout, /^changed: R1$/m);
   });
 });
 
 // Contract: rules written in a shape close to I1 never leave the lock at `none` in silence: a `- R<n>` bullet under a label that is not exactly `Rules:` (bold, bulleted, with a note after it), under `Rules:` at a smaller indentation, or after a fence left open is either locked or refused with 64.
 // Breaks when: the parser only recognizes the exact line `Rules:` and the bullets indented at least as deep, so these specs record `Rules lock: none` and any change to their rules passes `check` with 0.
 // Not covered by: test/rules-lock.test.mjs writes every Rules: field in the exact I1 shape.
-test('L1: an R<n> rule the script does not read as a rule is never locked as none in silence', { todo: 'L1 (audit 3a), low: open; today each shape records "Rules lock: none" and check exits 0 after the promise changed' }, () => {
+test('L1: an R<n> rule the script does not read as a rule is never locked as none in silence', () => {
   const rule = ['- R1 For every sequence of deletes, the store holds the tasks not deleted.', '  Source: the PRD', '  Limits: none'];
   const shapes = {
     bold: specWith(['   **Rules:**', ...rule.map((l) => `   ${l}`)]),
@@ -208,7 +211,7 @@ test('L1: an R<n> rule the script does not read as a rule is never locked as non
 // Contract: a spec written before `Rules:` existed runs as before (I5: "Nada barra a execução"): a `Rules:` label over plain bullets with no `R<n>` id is not the I1 field, so `record` records `Rules lock: none` and `check` passes.
 // Breaks when: any bullet under any `Rules:` line is read as a malformed rule (executor's reading decision 3 applied to a field that holds no rule id), so an older spec with a "Rules:" list of business rules stops the loop with 64 at dispatch.
 // Not covered by: the I5 fixtures in test/rules-lock.test.mjs have no `Rules:` line at all.
-test('L2: a legacy Rules: label over bullets without any R<n> id runs as before, as Rules lock: none', { todo: 'L2 (audit 3a), low: open; today record and check exit 64' }, () => {
+test('L2: a legacy Rules: label over bullets without any R<n> id runs as before, as Rules lock: none', () => {
   const legacy = '# Spec\n\n## Context\n\nRules:\n- a user deletes only their own tasks\n- an admin deletes any task\n\n## Definition of Done\n\n1. It works — `npm test` passes.\n';
   scratch((dir) => {
     const { record, check, ledger } = recordThenCheck(dir, legacy, legacy);
@@ -221,7 +224,7 @@ test('L2: a legacy Rules: label over bullets without any R<n> id runs as before,
 // Contract: a `Decision:` line on another subject that only quotes the word `Rules:` in passing does not accept a rule change (I4: the decision cites `Rules:` because it decides about them).
 // Breaks when: the citation is a bare substring test, so "Decision: glob added to the perimeter (Rules: untouched)" opens the gate for any rule change after it.
 // Not covered by: test/rules-lock.test.mjs's decision without `Rules:` does not quote the word at all.
-test('L3: a Decision: on another subject that quotes Rules: in passing accepts no rule change', { todo: 'L3 (audit 3a), low: open; today the check exits 0' }, () => {
+test('L3: a Decision: on another subject that quotes Rules: in passing accepts no rule change', () => {
   const before = specWith(['   Rules:', '   - R1 For every sequence of deletes, the store holds the tasks not deleted.', '     Source: the PRD', '     Limits: none']);
   scratch((dir) => {
     const { check } = recordThenCheck(dir, before, before.replace('the PRD', 'an old ticket'),

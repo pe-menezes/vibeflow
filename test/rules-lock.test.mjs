@@ -222,6 +222,49 @@ for (const [where, index, from, to] of [
   });
 }
 
+// D1 (fix 1, addendum): a rule runs to the next bullet, the next DoD field label (Scenarios:,
+// Rules:, Risk code:, Documents to read:), the next numbered DoD item or the next heading; any
+// other line, a "Note:" or free text, in any column, stays inside the rule.
+for (const [where, note] of [
+  ['at the dash column', '   Note: approved in the review'],
+  ['deeper than the dash', '       Note: approved in the review'],
+  ['in column 0', 'Note: approved in the review'],
+]) {
+  test(`a Note: line ${where} keeps the Source: and Limits: after it inside the rule`, () => {
+    scratch((dir) => {
+      const specPath = join(dir, 'spec.md');
+      const ledger = join(dir, 'ledger.md');
+      const rule = [
+        '   - R1 For every sequence of creates and deletes, the store holds exactly the tasks created and not yet deleted.',
+        note,
+        '   Source: the PRD, section "Deleting a task"',
+        '   Limits: says nothing about the order in which the store lists the tasks',
+      ];
+      writeFileSync(specPath, spec({ rule1: rule, rule2: [] }));
+      assert.equal(run(dir, 'record', specPath, ledger).status, 0);
+      for (const [from, to] of [['the order', 'the count'], ['the PRD', 'an old ticket'], ['in the review', 'by nobody']]) {
+        writeFileSync(specPath, spec({ rule1: rule.map((line) => line.replace(from, to)), rule2: [] }));
+        const result = run(dir, 'check', specPath, ledger);
+        assert.equal(result.status, 1, `${from}: ${result.out}`);
+        assert.match(result.stdout, /^changed: R1$/m);
+      }
+    });
+  });
+}
+
+test('the DoD field labels end a rule: Risk code: and Documents to read: are not part of it', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    const tail = ['   Risk code: src/store.js', '   Documents to read: docs/store.md'];
+    writeFileSync(specPath, spec({ rule2: [], extra: tail }));
+    assert.equal(run(dir, 'record', specPath, ledger).status, 0);
+    writeFileSync(specPath, spec({ rule2: [], extra: tail.map((line) => line.replace('store', 'db')) }));
+    const result = run(dir, 'check', specPath, ledger);
+    assert.equal(result.status, 0, result.out);
+  });
+});
+
 test('check names a rule that came in and one that went out', () => {
   scratch((dir) => {
     const specPath = join(dir, 'spec.md');
@@ -262,6 +305,51 @@ test('a Decision: line citing Rules: after the last lock lets the change pass', 
     const result = run(dir, 'check', specPath, ledger);
     assert.equal(result.status, 0, result.out);
     assert.match(result.stdout, /^changed: R1$/m, 'it still says what changed');
+    assert.ok(result.stdout.includes(`Run now: rules-lock.mjs record ${specPath} ${ledger}`), `it says the lock is recorded again now: ${result.out}`);
+  });
+});
+
+test('a Decision: accepts only the rules it names: another rule changed with it exits 1, by id', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    writeFileSync(specPath, spec());
+    run(dir, 'record', specPath, ledger);
+    writeFileSync(specPath, spec({
+      rule1: RULE_1.map((line) => line.replace('the PRD', 'an old ticket')),
+      rule2: RULE_2.map((line) => line.replace('the second delete', 'the first delete')),
+    }));
+    writeFileSync(ledger, `${readFileSync(ledger, 'utf8')}Decision: amend R1 in \`Rules:\` — why: the user said so — cost if wrong: one round\nDecision: R10 in \`Rules:\` is out — why: x — cost if wrong: y\n`);
+    const result = run(dir, 'check', specPath, ledger);
+    assert.equal(result.status, 1, result.out);
+    assert.match(result.stdout, /^changed: R2$/m);
+    assert.match(result.stdout, /R2/, 'the rule no decision names is named in the verdict');
+    assert.doesNotMatch(result.stdout, /Run now:/);
+  });
+});
+
+test('a Rules: label with no R<n> bullet is ignored, said in one line, and the lock is none', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    writeFileSync(specPath, '# Spec\n\n## Context\n\n**Rules:** the house ones\n- a user deletes only their own tasks\n\n## Definition of Done\n\n1. It works — `npm test` passes.\n');
+    const result = run(dir, 'record', specPath, ledger);
+    assert.equal(result.status, 0, result.out);
+    assert.equal(lockLine(ledger), 'Rules lock: none');
+    assert.match(result.stdout, /^ignored: \S*spec\.md:5 "\*\*Rules:\*\* the house ones" has no "- R<n>" bullet under it, so it is not a rules field$/m);
+    const check = run(dir, 'check', specPath, ledger);
+    assert.equal(check.status, 0, check.out);
+  });
+});
+
+test('a fence closes only on its own marker: a longer fence holding a short one stays an example', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    writeFileSync(specPath, ['# Spec', '', '````markdown', '```', 'Rules:', '- R1 For every <domain>, <promise>.', '```', '````', ''].join('\n'));
+    const result = run(dir, 'record', specPath, ledger);
+    assert.equal(result.status, 0, result.out);
+    assert.equal(lockLine(ledger), 'Rules lock: none');
   });
 });
 
@@ -372,6 +460,29 @@ test('the orchestrator records the lock at each part\'s dispatch and checks it a
   assert.match(outside, /`scripts\/rules-lock\.mjs check <spec> <ledger>`/, 'check at the outside check');
   assert.match(outside, /Exit 1 stops the round/, 'exit 1 stops the round');
   assert.match(outside, /`Decision:` line that cites `Rules:`/, 'the way out is a Decision: line citing Rules:');
+  // D2 and L3 (decisions of 18:29): the Decision: names the ids, and record runs again right after it
+  assert.match(outside, /`Decision:` line that cites `Rules:` and names the id of each rule that changed, came in or went out/, 'the Decision: format, at the outside check');
+  assert.match(outside, /right after that `Decision:` line, run `scripts\/rules-lock\.mjs record <spec> <ledger>` again, and the new lock is the reference/, 'record again after the Decision:');
+});
+
+test('a spec amendment that changes a rule is recorded with the Decision: format and a new lock (L5)', () => {
+  const text = flat(readFileSync(join(LOOP, 'orchestrator.md'), 'utf8'));
+  const step = /1\. Route each finding\..*?(?= 2\. Write the fix briefing)/.exec(text)?.[0] ?? '';
+  assert.ok(step, 'orchestrator.md has the Fix loop step 1');
+  assert.match(step, /an amendment that changes a rule writes a `Decision:` line that cites `Rules:` and names the id of each rule that changed, came in or went out, then runs `scripts\/rules-lock\.mjs record <spec> <ledger>` again/);
+});
+
+test('the README says the Decision: format and the record after it, in the rules-lock row and in detail', () => {
+  const text = flat(readFileSync(join(LOOP, 'README.md'), 'utf8'));
+  const row = text.split('|').map((cell) => cell.trim());
+  const at = row.findIndex((cell) => cell.startsWith('`rules-lock.mjs record'));
+  assert.ok(at !== -1, 'the README has the rules-lock row');
+  assert.match(row[at + 2], /a `Decision:` line that cites `Rules:` and names the id of each rule that changed accepts those rules only; `record` runs again right after it$/);
+  const detail = /`rules-lock\.mjs` in detail:.*$/.exec(text)?.[0] ?? '';
+  assert.match(detail, /`Source:` and `Limits:` at the column of the dash belong to the rule/, 'D1 in the detail');
+  assert.match(detail, /accepts only the rules it names: it starts the line, cites `Rules:` and names the id of each rule that changed, came in or went out; the orchestrator runs `record` again right after it, so the next change needs a decision of its own/, 'L3 and D2 in the detail');
+  assert.match(detail, /A `Rules:` label with no `- R<n>` bullet under it is not a rules field: the spec records `Rules lock: none` and the output names the label it ignored/, 'L2 in the detail');
+  assert.match(detail, /a code fence left open exits 64 with its line/, 'L1 in the detail');
 });
 
 test('the PR body has a Rules section read from each part\'s last report, in a table, and says when the spec has none', () => {
@@ -383,6 +494,10 @@ test('the PR body has a Rules section read from each part\'s last report, in a t
   assert.ok(section.includes('| Rule | Test | Sabotage case | Mutants killed | Mutants survived |'), 'the table header');
   assert.ok(section.includes('mutants: not run (<why>)'), 'the not-run line copied as it is');
   assert.match(section, /property \(written before `Rules:`, no id\)/, 'the old property line copied as it is');
+  // L4: the lines copied below the table carry the part, as the table rows do
+  assert.match(section, /^- <part>\.R<n> — <test> — sabotage case: <case \| missing> — mutants: not run \(<why>\)$/m, 'the not-run line carries the part');
+  assert.match(section, /^- <part>\.property \(written before `Rules:`, no id\) — <test> — checked as a DoD criterion$/m, 'the old property line carries the part');
+  assert.match(section, /<!-- from: [^>]*copied below the table as they are, each led by its part[^>]*-->/, 'the source comment says the part leads them');
   assert.ok(section.includes('The spec has no rules.'), 'the empty state');
   const at = (heading) => template.indexOf(`\n## ${heading}\n`);
   assert.ok(at('Findings') < at('Rules') && at('Rules') < at('Sabotage'), 'between Findings and Sabotage, as in the report');
