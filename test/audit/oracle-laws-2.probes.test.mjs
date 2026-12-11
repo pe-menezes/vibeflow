@@ -96,7 +96,7 @@ test('I5: a spec without Rules: keeps step 6 on risk code and nothing more, in e
 // Contract: D3, a survivor in code a rule covers that no sequence reaches or no check sees is a risk-gap that opens a fix round, so the rule's own proof (the oracle) gets the missing sequence or observation; the only exception D3 grants is the allowed alternative.
 // Breaks when: today already: step 6 keeps "A survivor is a proof gap: a `risk-gap` finding, unless your probe closes it", and Findings reports a gap the auditor's probe closes as `closed-by-probe`, which does not hold the verdict; so an auditor can kill a rule's survivor with an example probe, close it, and pass the part with the oracle still blind there (finding A1).
 // Not covered by: the executor's tests check the four outcomes and the verdict line, not the general closed-by-probe exit that sits right after them.
-test('D3: a survivor in code a rule covers is not closed by the auditor\'s own probe, in every edition', { todo: 'finding A1: the closed-by-probe exit of step 6 and Findings also applies to a survivor in code a rule covers' }, () => {
+test('D3: a survivor in code a rule covers is not closed by the auditor\'s own probe, in every edition', () => {
   forEachEdition((content, edition) => {
     const text = flat(step(content, 6)) + ' ' + flat(content.slice(content.indexOf('## Findings'), content.indexOf('## Output format')));
     assert.match(text,
@@ -108,7 +108,7 @@ test('D3: a survivor in code a rule covers is not closed by the auditor\'s own p
 // Contract: I2, a rule proven without a property-testing library is proven by example tests that cite its id; item D of step 5 must not report such a rule for lacking an oracle model or a sabotage case.
 // Breaks when: today already: item D lists "a test that cites the id; in an oracle test, its sabotage case; and a model that neither imports ... nor copies ...", and only the sabotage case is scoped to an oracle test, so a literal reader reports "no model" as a `defect` for a rule proven by example tests (finding A2).
 // Not covered by: the executor's item D test matches each requirement's wording, not which kind of test each one applies to.
-test('I2/I3: item D says what a rule proven by example tests (no library) owes, in every edition', { todo: 'finding A2: item D scopes the sabotage case to an oracle test but not the model' }, () => {
+test('I2/I3: item D says what a rule proven by example tests (no library) owes, in every edition', () => {
   forEachEdition((content, edition) => {
     const itemD = clause(flat(step(content, 5)), '**D. Rules**', ['Report every finding']);
     assert.ok(itemD, `${edition}: item D`);

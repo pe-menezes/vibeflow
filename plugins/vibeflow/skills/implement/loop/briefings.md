@@ -104,8 +104,8 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 
 ## Risk and sabotage
 * risk code of this part: <paths, from the spec's "Risk code:" line, or inferred from the four categories and said so>
-* sabotage only there, each undone from a copy checked by hash; each sabotage runs only the tests of its code, and the full suite runs once at the end
-* rules of this part: <each rule id `R<n>` with the functions its oracle driver calls>; the mutation check covers them too, as the audit workflow's step 6 says, or `none` when the spec has no `Rules:`
+* sabotage only there, outside the mutation check on the code a rule covers (next item), each undone from a copy checked by hash; each sabotage runs only the tests of its code, and the full suite runs once at the end
+* rules of this part: <each rule id `R<n>` with the functions its oracle driver calls and the project's functions they call, down to each decision the rule depends on>; the mutation check covers them too, as the audit workflow's step 6 says, or `none` when the spec has no `Rules:`
 * <if the repository has a mutation tool: its report of survivors on the part's lines and on the functions the rules cover>
 
 ## Probes
