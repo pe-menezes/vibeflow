@@ -397,15 +397,32 @@ restore.
    **C. Scenarios** — read the code and test scenarios: the edge cases, error
    paths and inputs the DoD implies. Each tested scenario becomes a probe case
    (step 7), whether it held or found a defect. Real defects come from reading
-   code and testing scenarios; mutation mostly finds weak tests of correct
-   code.
+   code and testing scenarios; in code no rule covers, mutation mostly finds
+   weak tests of correct code, while in code a rule covers a survivor is a gap
+   in the rule's proof (step 6).
+
+   **D. Rules** — for each rule of the spec's `Rules:` fields, by its id
+   `R<n>`: a test that cites the id; in an oracle test, its sabotage case; and
+   a model that neither imports the production code that runs the behavior
+   nor copies expected values from production output. Three patterns of the
+   model and the check are banned: a check whose only assertion is "does not
+   throw", "exists" or "settles", unless the rule itself promises only that;
+   the same expression on both sides of a comparison; a model that branches
+   on the name of a generated case. Each miss is a `defect` finding with
+   cause `proof`. The independence of the model is a judgment from reading
+   it, not a guarantee. A spec without `Rules:` skips this item, saying so in
+   one line. A property line in the form "for any <input space>, <invariant>"
+   (specs written before `Rules:`) is checked as a criterion of its DoD check
+   under A, and never reported for lacking `Source:`, an id or a sabotage
+   case.
 
    Report every finding, including ones you are uncertain about or consider
    low-severity, each as a finding line (Findings below). Do not filter for
    importance at the finding stage — filtering happens at the verdict, where
    severity and cause decide what blocks and what becomes a follow-up.
 
-6. **Sabotage, only in risk code** (`6/7 sabotage`). A standalone audit
+6. **Sabotage, only in risk code**, and the mutation check on the code a
+   rule covers (`6/7 sabotage`). A standalone audit
    without `--probes` records `Sabotage: skipped (standalone audit; --probes runs it)`
    under `### Sabotage` and skips the stage. Risk code is money and
    totals, credentials and permissions, deleting or overwriting data, date and
@@ -417,6 +434,24 @@ restore.
    Where the project has a mutation tool (such as Stryker, mutmut, cargo-mutants or PIT, or the equivalent in the project's stack), it
    runs first on the changed lines, and hand sabotage covers what it cannot
    express (SQL inside a string, a constant from another file, a domain rule).
+   - The mutation check on the code each rule covers: the target also takes
+     the functions the rule's oracle driver calls (or its example tests call),
+     changed in the part or not. The tool runs only on those functions, never
+     on the whole project. With no mutation tool, the mutation check is done
+     by hand there: small wrong changes to the rule's code, each under the
+     same copy, hash and record rules as a sabotage below. A spec without
+     `Rules:` keeps this stage on risk code only.
+   - A survivor in code a rule covers has one of four outcomes, written next
+     to it under `### Sabotage`: an action sequence that does not reach the
+     change, or a check that does not look at it: a `risk-gap` finding; a
+     rule is missing: a finding with cause `spec`, a question asked of the
+     person; no legal action sequence observes the change: dead code, a `low`
+     finding that recommends removing it, only after a missing sequence,
+     observation and rule were ruled out; the rule allows both answers: an
+     allowed alternative, reported with the rule's clause and no finding. A
+     survivor is never labeled an equivalent mutant: one that fits none of
+     the four is reported with the sequences tried and what they showed, as a
+     `risk-gap`.
    - Each sabotage is a small wrong change that a sound suite should catch,
      undone from a copy verified by hash: copy the file, record its hash,
      restore from the copy and compare. The copy goes to a temporary folder
@@ -440,7 +475,7 @@ restore.
      at the end, after the last restore.
    - A survivor is a proof gap: a `risk-gap` finding, unless your probe closes
      it. List every sabotage and every survivor under `### Sabotage`; with no
-     risk code in the diff, say so and skip the stage.
+     risk code in the diff and no rule in the spec, say so and skip the stage.
 
 7. **Probes** (`7/7 probes`). Behavior probes go in one new test file for
    `<feature>-<part>` (a standalone audit uses its feature slug), written the
@@ -543,8 +578,14 @@ Scanned: <n> of <m> changed file(s); not scanned: <path> (<why>), <path> (<why>)
 - [F1] defect · implementation · confidence high — total ignores the discount — evidence: src/cart.ts:42 — probe: tests/cart-p1.test.ts::discount enters the total
 (or "No findings.")
 
+### Rules
+- R<n> — <test> — sabotage case: <case | missing> — mutants: <killed> killed, <survived> survived (<finding ids>)
+- property (written before `Rules:`, no id) — <test> — checked as a DoD criterion
+(or "The spec has no rules.")
+
 ### Sabotage
 - <file:line> — <the wrong change> — killed by <test> | survived → <finding id>
+- <file:line> — mutant of R<n> — <the wrong change> — killed by <test> | survived → <finding id> | allowed alternative: <clause of R<n>>
 - <file:line> — in progress — <the wrong change> — copy: <temporary folder>/<copy> — sha256 <hash> (until restored)
 Copies: deleted, with their temporary folder
 - <file> — not sabotaged — <reason>
@@ -599,7 +640,8 @@ to list say so in one line.
 - A DoD check or pattern you cannot verify from available context is FAIL
   with reason "insufficient context to verify" — compliance is never
   assumed.
-- An open `defect` or `risk-gap` keeps the verdict below PASS. A `low`
+- An open `defect` or `risk-gap` keeps the verdict below PASS, a `risk-gap`
+  on code a rule covers included. A `low`
   finding goes to `### Follow-ups` and does not block.
 - A `spec`-cause finding goes to the human or to a recorded spec amendment,
   never straight to a fix: the incremental prompt pack carries it as a
