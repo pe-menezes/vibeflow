@@ -16,6 +16,7 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 
 ## Done when
 * <binary criterion; every criterion the auditor will check is on this list>
+* <each law of the part, its id `L<n>` and its sentence: proven by an oracle test whose name cites the id (loop principle 7)>
 
 ## Read first
 * project knowledge: `.vibeflow/index.md`, `.vibeflow/conventions.md` and each pattern doc the spec lists (the map is there; do not re-explore the tree). Read each of these documents whole, one file per read: open it with your file-reading tool, without an offset or a limit, and never several files in one shell command. When a read comes back cut (a preview, a notice that the output was saved to a file, a line or size limit), keep reading from where it stopped to the last line. A list of headings or a keyword search is not a read.
