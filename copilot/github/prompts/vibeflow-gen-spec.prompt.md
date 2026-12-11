@@ -23,9 +23,10 @@ Write ALL output in that same language.
 Technical terms in English are acceptable regardless of the detected language.
 A few literals are exempt and stay in English in any output language, because
 other commands match them byte for byte: the `## References` and
-`## Clarifications` headings, the `Scenarios:`, `Risk code:` and
-`Documents to read:` labels, the `[NEEDS CLARIFICATION: …]` marker, and the
-EARS keywords `WHEN` and `THE SYSTEM SHALL`.
+`## Clarifications` headings, the `Scenarios:`, `Laws:`, `Authority:`,
+`Limits:`, `Risk code:` and `Documents to read:` labels, the law ids `L<n>`,
+the `[NEEDS CLARIFICATION: …]` marker, and the EARS keywords `WHEN` and
+`THE SYSTEM SHALL`.
 
 ## Knowledge base
 
@@ -164,17 +165,27 @@ questions about the failures, then generate with the answers. One round only.
   - `Scenarios:` — 1 to 3 lines in the EARS form
     `WHEN <condition> THE SYSTEM SHALL <behavior>`. The implementer turns each
     line into the red test, so write the behavior a test can observe.
-  - A property — "for any <input space>, <invariant>", naming the oracle that
-    decides it (a reference implementation, an inverse, a sum that must hold).
-    Offer it only when the project has a property-testing library (such as fast-check, Hypothesis, jqwik, FsCheck or proptest, or the equivalent in the project's stack) in its dependencies; one property explores the
-    input space that a handful of examples leaves open. Without the library,
-    write the check as examples.
+  - `Laws:` — the rules the user approves, each a law with an id `L<n>`
+    unique in the spec, written in three lines:
+    `- L<n> For every <domain>, <promise>.`, then `Authority:`, which names
+    where the rule comes from: a document and its section, an existing test,
+    the PRD, or a decision, with who took it and when; then `Limits:`, which
+    says what the law does not claim. A law predicts a new case: a sentence
+    that foresees no input beyond its examples is still a list of examples and
+    stays in `Scenarios:`. A rule with no written source, one that only repeats
+    what the code does today or that nobody decided, goes to
+    `## Clarifications` as a question, which counts against the cap of 5
+    questions, and never in `Laws:`. Write a law whether or not the project has a property-testing library (such as fast-check, Hypothesis, jqwik, FsCheck or proptest, or the equivalent in the project's stack); the library changes how implement proves it, not whether it is written.
 
   ```
   1. Deleting a task removes it from the store — `test/deleteTask.test.js` passes.
      Scenarios:
      WHEN the task exists THE SYSTEM SHALL remove it and return ok
      WHEN the id is unknown THE SYSTEM SHALL return not-found and change nothing
+     Laws:
+     - L1 For every sequence of creates and deletes, the store holds exactly the tasks created and not yet deleted.
+       Authority: the PRD, section "Deleting a task"
+       Limits: says nothing about the order in which the store lists the tasks
   ```
 - **Scope** — What's in.
 - **Anti-scope** — What's explicitly out. Be aggressive.
@@ -223,14 +234,15 @@ without filler sections, redundant summaries, or boilerplate.
 
 ## Self-check
 
-Before saving, check the draft against three rules:
+Before saving, check the draft against four rules:
 
 1. Every DoD check is binary — a reader can say pass or fail without asking.
 2. Where the project has a detectable test runner, every functional check names
    its test or carries a `Scenarios:` field.
 3. The open `[NEEDS CLARIFICATION]` markers are counted against the cap above.
+4. Every law has `Authority:` and `Limits:`, and predicts a new case.
 
-All three pass → save, without comment. A failure you can repair from the
+All four pass → save, without comment. A failure you can repair from the
 input and `.vibeflow/`, repair. What is left needs the user: ask up to 2
 targeted questions in one round, the PRD Validation Gate's rhythm, record them
 in `## Clarifications`, apply the answers and save. One question can cover more
