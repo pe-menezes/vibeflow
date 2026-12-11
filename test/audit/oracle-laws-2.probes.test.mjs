@@ -116,3 +116,38 @@ test('I2/I3: item D says what a rule proven by example tests (no library) owes, 
       `${edition}: item D names the example-test proof of a rule`);
   });
 });
+
+// Reaudit 1 (fix 1). The two probes above match how the fixed clauses of A1
+// and A2 open; these pin where they end, as the executor's fix tests do for
+// A3 to A7 (the lesson of finding A8).
+
+// Contract: D3 as fixed for A1: in code a rule covers the auditor's probe never closes a survivor; only extending the rule's proof in a fix round does, it is never `closed-by-probe` and it holds the verdict below PASS, with no exit; Findings says the same.
+// Breaks when: an exit is appended to the step 6 clause ("and holds the verdict below PASS, unless your example probe kills the mutant"); measured in reaudit 1, that edit in all three editions (sabotage R1) kept test/rules-audit-contracts.test.mjs, test/audit-contracts.test.mjs and this file green.
+// Not covered by: the A1 probe above matches "code a rule covers ... probe ... does not ... close" anywhere in step 6 and Findings, and the Findings sentence alone satisfies it; no executor test reads the step 6 clause.
+test('D3 (A1): the rule-code clause of step 6 and its Findings line end without an exit, in every edition', () => {
+  forEachEdition((content, edition) => {
+    const rest = clause(flat(step(content, 6)), 'In code a rule covers, your probe does not close it', [';']);
+    assert.equal(rest,
+      ': only extending the rule\'s proof in a fix round does (an action sequence that reaches the change, an observation that sees it, or a new rule), so it is never `closed-by-probe` and holds the verdict below PASS',
+      `${edition}: the step 6 clause, to its end: "${rest}"`);
+    const findings = flat(content.slice(content.indexOf('## Findings'), content.indexOf('## Output format')));
+    const line = clause(findings, 'A survivor in code a rule covers is never `closed-by-probe`', ['.']);
+    assert.equal(line, ': the auditor\'s probe does not close it (step 6)', `${edition}: the Findings sentence, to its end: "${line}"`);
+  });
+});
+
+// Contract: I2 as fixed for A2: item D asks the sabotage case and the model of an oracle test only, and a rule proven by example tests, without a property-testing library, owes tests that cite its id and cover the edges the rule names, and no model.
+// Breaks when: the new sentence's end is turned ("…cover the edges the rule names, and a model") or the model leaves the oracle-test scope again ("its sabotage case; and a model"); measured in reaudit 1 on the text in memory: the A2 probe above stays green on both.
+// Not covered by: the A2 probe above checks only that item D names example tests; no executor test reads item D's new sentence (test/rules-contracts.test.mjs reads gen-spec and implement, not the audit).
+test('I2 (A2): item D scopes the model to an oracle test and asks no model of example tests, in every edition', () => {
+  forEachEdition((content, edition) => {
+    const itemD = flat(step(content, 5));
+    const owes = clause(itemD, 'A rule proven by example tests, in a project without a property-testing library, owes', ['.']);
+    assert.equal(owes, ' tests that cite its id and cover the edges the rule names, and no model',
+      `${edition}: what a rule proven by example tests owes, to its end: "${owes}"`);
+    const oracle = clause(itemD, 'in an oracle test,', ['.']);
+    assert.equal(oracle,
+      ' its sabotage case and a model that neither imports the production code that runs the behavior nor copies expected values from production output',
+      `${edition}: the oracle-test requirements, to their end: "${oracle}"`);
+  });
+});
