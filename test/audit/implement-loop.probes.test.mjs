@@ -165,6 +165,8 @@ test('every script command orchestrator.md writes runs with the kit, none answer
       '<feature>': round.feature,
       '<part>': round.part,
       '<r>': '1',
+      '<spec>': (writeFileSync(join(sandbox.root, 'spec.md'), '# Spec\n'), join(sandbox.root, 'spec.md')),
+      '<ledger>': join(sandbox.repo, '.vibeflow/loop/login.md'),
     };
     const commands = orchestratorCommands().filter((command) => command.script !== 'watch-round.mjs');
     const names = new Set(commands.map((command) => command.script));
@@ -177,6 +179,7 @@ test('every script command orchestrator.md writes runs with the kit, none answer
       'check-briefing.mjs': [0],
       'perimeter.mjs': [0],
       'review-package.mjs': [0],
+      'rules-lock.mjs': [0],
     };
     for (const command of commands) {
       // preflight leaves the network out so the probe runs offline, as the CI does
