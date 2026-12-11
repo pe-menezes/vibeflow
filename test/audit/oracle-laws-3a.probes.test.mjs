@@ -232,3 +232,88 @@ test('L3: a Decision: on another subject that quotes Rules: in passing accepts n
     assert.equal(check.status, 1, check.out);
   });
 });
+
+// Re-audit 1 of part 3a (fix commit d605adb). Two sabotages on the paths the fix changed survived
+// test/rules-lock.test.mjs, this file and test/audit/implement-loop.probes.test.mjs (M7 and M8 of the
+// re-audit report); the two probes right below kill them. The three after them are `todo` probes of
+// gaps the fix opened or left (RA1, RA2 and RA3 of that report).
+
+// Contract: a `Decision:` names a rule by its id as a whole word (I4, decision of 18:29: it "names the id of each rule that changed"), so a decision about R10 does not accept a change to R1.
+// Breaks when: the id test loses its right boundary (sabotage M7: `R1` matches inside `R10`), so a decision on one rule opens the gate for every rule whose id is a prefix of it.
+// Not covered by: test/rules-lock.test.mjs's decision that names R10 sits next to one that names R1 while R2 is the open change, so the R1/R10 reading never decides the verdict; M7 survived it.
+test('a Decision: that names R10 accepts no change to R1', () => {
+  const before = specWith(['   Rules:', '   - R1 For every sequence of deletes, the store holds the tasks not deleted.', '     Source: the PRD', '     Limits: none']);
+  scratch((dir) => {
+    const { check } = recordThenCheck(dir, before, before.replace('the PRD', 'an old ticket'),
+      'Decision: R10 amended in `Rules:` — why: the user said so — cost if wrong: one round\n');
+    assert.equal(check.status, 1, check.out);
+    assert.match(check.stdout, /^changed: R1$/m);
+    assert.doesNotMatch(check.stdout, /^Run now:/m);
+  });
+});
+
+// Contract: two rules that only swap places are a rule change (I4: `check` passes when the hash matches): with no decision the `check` exits 1 and names the order and the ids that moved, and a decision that names one of them does not accept the move.
+// Breaks when: the order change carries no ids (sabotage M8), and since a change with no open id counts as accepted, a reordered Rules: block passes `check` with 0 and no `Decision:` at all.
+// Not covered by: no test in test/rules-lock.test.mjs reorders the rules; M8 survived it.
+test('rules that only swap places need a decision that names every rule that moved', () => {
+  const r1 = ['   - R1 For every sequence of deletes, the store holds the tasks not deleted.', '     Source: the PRD', '     Limits: none'];
+  const r2 = ['   - R2 For every task, its id never changes.', '     Source: the PRD', '     Limits: none'];
+  const before = specWith(['   Rules:', ...r1, ...r2]);
+  const after = specWith(['   Rules:', ...r2, ...r1]);
+  scratch((dir) => {
+    const { check } = recordThenCheck(dir, before, after);
+    assert.equal(check.status, 1, check.out);
+    assert.match(check.stdout, /^changed: the order of the rules \(R2, R1\)$/m);
+  });
+  scratch((dir) => {
+    const { check } = recordThenCheck(dir, before, after, 'Decision: R1 moved in `Rules:` — why: reading order — cost if wrong: none\n');
+    assert.equal(check.status, 1, check.out);
+  });
+});
+
+// Contract: a numbered list nested inside a rule, deeper than its dash, is part of the rule, and so are the Source: and Limits: after it (fix briefing, D1: the rule runs to "o próximo item numerado do DoD", not to any numbered line); a change there makes `check` exit 1 naming the rule, or the shape is refused with 64. Never a silent 0.
+// Breaks when: any numbered line in any column ends the block (today: `NUMBERED` in `feed`), so the sub-items, the Source: and the Limits: after them leave the lock and a change in them passes `check` with 0. Round 0 (70592dc) locked them, as lines deeper than the dash.
+// Not covered by: no rule in test/rules-lock.test.mjs or in this file holds a numbered list.
+test('RA1: a numbered list nested in a rule keeps it and the Source: and Limits: after it in the lock', { todo: 'RA1 (re-audit 1 of 3a), defect: open; today the nested "1." ends the block and check exits 0' }, () => {
+  const before = specWith(['   Rules:', '   - R1 For every sequence of deletes, the store holds the tasks not deleted, in two cases:', '     1. a task deleted twice stays deleted', '     2. a task never created is not-found', '     Source: the PRD', '     Limits: says nothing about the order']);
+  for (const after of [before.replace('the PRD', 'an old ticket'), before.replace('about the order', 'about the count'), before.replace('stays deleted', 'comes back')]) {
+    scratch((dir) => {
+      const { record, check } = recordThenCheck(dir, before, after);
+      if (record.status === 64) return;
+      assert.equal(record.status, 0, record.out);
+      assert.equal(check.status, 1, check.out);
+      assert.match(check.stdout, /^changed: R1$/m);
+    });
+  }
+});
+
+// Contract: a change with no rule id to name is never accepted without a decision: a lock line without per-rule hashes (the shape `parseLock` still reads) followed by a spec that lost every rule exits 1, as in round 0.
+// Breaks when: acceptance is "no id left open" and the change carries no ids, so the empty list counts as accepted and `check` exits 0 with "at ledger line(s)  name  and accept the change" and a `Run now:` line, with no `Decision:` in the ledger.
+// Not covered by: every ledger in test/rules-lock.test.mjs is written by `record`, which always writes per-rule hashes when the spec has rules.
+test('RA2: a lock without per-rule hashes and a spec that lost every rule exits 1 with no decision', { todo: 'RA2 (re-audit 1 of 3a), low: open; today check exits 0 and prints Run now' }, () => {
+  const before = specWith(['   Rules:', '   - R1 For every sequence of deletes, the store holds the tasks not deleted.', '     Source: the PRD', '     Limits: none']);
+  const after = specWith(['   Scenarios:', '   WHEN the task exists THE SYSTEM SHALL remove it']);
+  scratch((dir) => {
+    const spec = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    writeFileSync(spec, before);
+    writeFileSync(ledger, `Rules lock: ${'a'.repeat(64)}\n`);
+    writeFileSync(spec, after);
+    const check = lock(dir, 'check', spec, ledger);
+    assert.equal(check.status, 1, check.out);
+    assert.doesNotMatch(check.stdout, /^Run now:/m);
+  });
+});
+
+// Contract: the label `- Rules:` counts (I4, decision of 18:29), and its bullets belong to the block "até o próximo rótulo, item do DoD ou título": in a DoD written as bullets, the next DoD bullet ends the block, so `record` locks R1 and a change in its Limits: makes `check` exit 1.
+// Breaks when: only a numbered line ends the block, so the next DoD bullet, left of the rule's dash, is read as a bullet without an id under Rules: and `record` exits 64 naming a DoD check ("- The suite passes.") as a malformed rule.
+// Not covered by: every spec in test/rules-lock.test.mjs and in this file numbers its DoD checks.
+test('RA3: in a DoD written as bullets, the next DoD bullet ends a "- Rules:" block', { todo: 'RA3 (re-audit 1 of 3a), low: open; today record exits 64 on the next DoD bullet' }, () => {
+  const before = '# Spec\n\n## Definition of Done\n\n- Deleting works — tests pass.\n  - Rules:\n    - R1 For every sequence of deletes, the store holds the tasks not deleted.\n      Source: the PRD\n      Limits: none\n- The suite passes.\n\n## Scope\n\nDeleting.\n';
+  scratch((dir) => {
+    const { record, check } = recordThenCheck(dir, before, before.replace('Limits: none', 'Limits: the order'));
+    assert.equal(record.status, 0, record.out);
+    assert.equal(check.status, 1, check.out);
+    assert.match(check.stdout, /^changed: R1$/m);
+  });
+});
