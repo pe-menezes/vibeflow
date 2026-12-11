@@ -105,7 +105,8 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 ## Risk and sabotage
 * risk code of this part: <paths, from the spec's "Risk code:" line, or inferred from the four categories and said so>
 * sabotage only there, each undone from a copy checked by hash; each sabotage runs only the tests of its code, and the full suite runs once at the end
-* <if the repository has a mutation tool: its report of survivors on the part's lines>
+* rules of this part: <each rule id `R<n>` with the functions its oracle driver calls>; the mutation check covers them too, as the audit workflow's step 6 says, or `none` when the spec has no `Rules:`
+* <if the repository has a mutation tool: its report of survivors on the part's lines and on the functions the rules cover>
 
 ## Probes
 * in one new test file written like the project's tests (their folder, a name their runner picks up, their framework), with the marker `vibeflow-probe: <feature>-<part>` in a comment; behavior only, pinned by content, each with the three answers of the pruning rule
