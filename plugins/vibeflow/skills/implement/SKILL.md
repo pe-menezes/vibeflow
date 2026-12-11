@@ -246,26 +246,29 @@ Work file by file, dependencies first. While implementing:
 - If the plan needs adjusting mid-way, explain why and adjust — still within
   budget and anti-scope.
 
-A DoD check that carries `Laws:` is proven law by law. Where the project has
-a property-testing library, each law gets an oracle test:
+A DoD check that carries `Rules:` is proven rule by rule. Where the project
+has a property-testing library, each rule gets an oracle test:
 
-- histories: generated sequences of public calls when the code keeps state
-  (create, change, restart, let time pass), a single generated input when it
-  is a pure function;
+- generated action sequences: sequences of public calls when the code keeps
+  state (create, change, restart, let time pass), a single generated input
+  when it is a pure function;
 - a driver that calls the real code through its public API and records what
   it observes;
 - a model that computes the expected answer the simple way, without importing
   the production code that runs the behavior and without copying expected
   values from production output (a snapshot);
 - a check that compares the observation with the model after every step, so
-  the library shrinks a failing history to its shortest form;
-- a calibration: at least one case that hands the check a deliberately wrong
-  observation and expects its rejection;
-- the law's id (`L1`) in the test's name, so the audit can trace it.
+  the library shrinks a failing sequence to its shortest form;
+- a sabotage case: at least one case of the test itself that hands the check
+  a deliberately wrong observation and expects its rejection; it edits no
+  file, unlike the auditor's sabotage (loop principle 6);
+- the rule's id (`R1`) in the test's name, so the audit can trace it.
 
-Without the library, example tests that cite its id cover the edges the law
-names. Red before green holds as for any test; for a law the code already
-keeps (preservation), the calibration is the proof that the check rejects.
+Without the library, example tests that cite its id cover the edges the rule
+names. Red before green holds as for any test; for a rule the code already
+keeps (preservation), the sabotage case is the proof that the check rejects.
+Where the rule and the code disagree, the rule decides: the failing check is a
+finding, never a reason to fit the model to production.
 
 ## Phase 5: Run tests
 

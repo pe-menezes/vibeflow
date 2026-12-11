@@ -70,16 +70,16 @@ test('gen-spec records clarifications and caps open markers', () => {
   });
 });
 
-// The property bullet this test held became the `Laws:` field; its contracts
-// live in `oracle-laws-contracts.test.mjs`.
-test('gen-spec offers EARS scenarios and laws as fields of a check', () => {
+// The property bullet this test held became the `Rules:` field; its contracts
+// live in `rules-contracts.test.mjs`.
+test('gen-spec offers EARS scenarios and rules as fields of a check', () => {
   forEachEdition('gen-spec', (content, label) => {
     assert.match(content, /`Scenarios:`/, `${label}: Scenarios field`);
     assert.match(content, /1 to 3/, `${label}: 1 to 3 scenario lines`);
     assert.match(content, /WHEN <condition> THE SYSTEM SHALL <behavior>/, `${label}: EARS form`);
     assert.match(content, /red test/i, `${label}: scenarios become the red test`);
-    assert.match(content, /`Laws:`/, `${label}: Laws field`);
-    assert.match(content, /property-testing library/i, `${label}: the library is named where laws are`);
+    assert.match(content, /`Rules:`/, `${label}: Rules field`);
+    assert.match(content, /property-testing library/i, `${label}: the library is named where rules are`);
     assert.match(content, /never extra checks/i, `${label}: fields never count as checks`);
     assert.match(content, /3[–-]7 checks/i, `${label}: DoD stays 3–7`);
   });

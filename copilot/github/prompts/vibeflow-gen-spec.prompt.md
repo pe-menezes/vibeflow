@@ -23,8 +23,8 @@ Write ALL output in that same language.
 Technical terms in English are acceptable regardless of the detected language.
 A few literals are exempt and stay in English in any output language, because
 other commands match them byte for byte: the `## References` and
-`## Clarifications` headings, the `Scenarios:`, `Laws:`, `Authority:`,
-`Limits:`, `Risk code:` and `Documents to read:` labels, the law ids `L<n>`,
+`## Clarifications` headings, the `Scenarios:`, `Rules:`, `Source:`,
+`Limits:`, `Risk code:` and `Documents to read:` labels, the rule ids `R<n>`,
 the `[NEEDS CLARIFICATION: …]` marker, and the EARS keywords `WHEN` and
 `THE SYSTEM SHALL`.
 
@@ -165,26 +165,30 @@ questions about the failures, then generate with the answers. One round only.
   - `Scenarios:` — 1 to 3 lines in the EARS form
     `WHEN <condition> THE SYSTEM SHALL <behavior>`. The implementer turns each
     line into the red test, so write the behavior a test can observe.
-  - `Laws:` — the rules the user approves, each a law with an id `L<n>`
-    unique in the spec, written in three lines:
-    `- L<n> For every <domain>, <promise>.`, then `Authority:`, which names
+  - `Rules:` — the rules the user approves, each with an id `R<n>` unique in
+    the spec, written in three lines:
+    `- R<n> For every <domain>, <promise>.`, then `Source:`, which names
     where the rule comes from: a document and its section, an existing test,
     the PRD, or a decision, with who took it and when; then `Limits:`, which
-    says what the law does not claim. A law predicts a new case: a sentence
+    says what the rule does not claim. A rule predicts a new case: a sentence
     that foresees no input beyond its examples is still a list of examples and
-    stays in `Scenarios:`. A rule with no written source, one that only repeats
-    what the code does today or that nobody decided, goes to
-    `## Clarifications` as a question, which counts against the cap of 5
-    questions, and never in `Laws:`. Write a law whether or not the project has a property-testing library (such as fast-check, Hypothesis, jqwik, FsCheck or proptest, or the equivalent in the project's stack); the library changes how implement proves it, not whether it is written.
+    stays in `Scenarios:`, and a new case that only renames a value does not
+    count. A rule names the edges of its domain (empty, the boundary value,
+    the first and the last item, time). A rule with no written source, one
+    that only repeats what the code does today or that nobody decided, is
+    never in `Rules:`: it stays where it would go as
+    `[NEEDS CLARIFICATION: <the rule, and its two readings>]`, and the
+    answer, recorded in `## Clarifications`, is the decision its `Source:`
+    cites. An edge the input does not decide gets the same marker. Write a rule whether or not the project has a property-testing library (such as fast-check, Hypothesis, jqwik, FsCheck or proptest, or the equivalent in the project's stack); the library changes how implement proves it, not whether it is written.
 
   ```
   1. Deleting a task removes it from the store — `test/deleteTask.test.js` passes.
      Scenarios:
      WHEN the task exists THE SYSTEM SHALL remove it and return ok
      WHEN the id is unknown THE SYSTEM SHALL return not-found and change nothing
-     Laws:
-     - L1 For every sequence of creates and deletes, the store holds exactly the tasks created and not yet deleted.
-       Authority: the PRD, section "Deleting a task"
+     Rules:
+     - R1 For every sequence of creates and deletes, the store holds exactly the tasks created and not yet deleted.
+       Source: the PRD, section "Deleting a task"
        Limits: says nothing about the order in which the store lists the tasks
   ```
 - **Scope** — What's in.
@@ -239,8 +243,12 @@ Before saving, check the draft against four rules:
 1. Every DoD check is binary — a reader can say pass or fail without asking.
 2. Where the project has a detectable test runner, every functional check names
    its test or carries a `Scenarios:` field.
-3. The open `[NEEDS CLARIFICATION]` markers are counted against the cap above.
-4. Every law has `Authority:` and `Limits:`, and predicts a new case.
+3. The open `[NEEDS CLARIFICATION]` markers are counted against the cap above,
+   and a marker on a rule with no written source or on an edge the input does
+   not decide is asked in this round.
+4. Every rule has `Source:` and `Limits:`, and predicts a new case; its
+   `Source:` points at a written source or at a decision of the user, never at
+   what the code does today.
 
 All four pass → save, without comment. A failure you can repair from the
 input and `.vibeflow/`, repair. What is left needs the user: ask up to 2
