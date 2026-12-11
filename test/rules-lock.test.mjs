@@ -265,6 +265,64 @@ test('the DoD field labels end a rule: Risk code: and Documents to read: are not
   });
 });
 
+// RA1 (fix 2): a numbered line ends the block only as the next DoD item, at the column of the
+// Rules: label or left of it; deeper than the label, inside a rule, it is text of the rule.
+test('a numbered list deeper than the Rules: label is part of the rule, with the Source: and Limits: after it', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    const rule = [
+      '   - R1 For every sequence of deletes, the store holds the tasks not deleted, in two cases:',
+      '     1. a task deleted twice stays deleted',
+      '     2. a task never created is not-found',
+      '     Source: the PRD',
+      '     Limits: says nothing about the order',
+    ];
+    writeFileSync(specPath, spec({ rule1: rule, rule2: [] }));
+    assert.equal(run(dir, 'record', specPath, ledger).status, 0);
+    assert.equal(lockLine(ledger).split(' — ')[1], `R1 ${sha(normalize(rule)).slice(0, 8)}`);
+    for (const [from, to] of [['stays deleted', 'comes back'], ['the PRD', 'an old ticket'], ['the order', 'the count']]) {
+      writeFileSync(specPath, spec({ rule1: rule.map((line) => line.replace(from, to)), rule2: [] }));
+      const result = run(dir, 'check', specPath, ledger);
+      assert.equal(result.status, 1, `${from}: ${result.out}`);
+      assert.match(result.stdout, /^changed: R1$/m);
+    }
+  });
+});
+
+test('--help and the README say the column at which a numbered line ends the block (RA1)', () => {
+  scratch((dir) => {
+    const help = flat(run(dir, '--help').stdout);
+    assert.match(help, /[Aa] numbered line ends the block only at the column of the Rules: label or left of it; deeper, inside a rule, it is text of the rule/);
+  });
+  const detail = /`rules-lock\.mjs` in detail:.*$/m.exec(readFileSync(join(LOOP, 'README.md'), 'utf8'))?.[0] ?? '';
+  assert.match(flat(detail), /[Aa] numbered line ends the block only at the column of the `Rules:` label or left of it; deeper, inside a rule, it is text of the rule/);
+});
+
+for (const [where, pad] of [['column 0', ''], ['column 3', '   ']]) {
+  test(`the next DoD item at the column of the Rules: label (${where}) still ends the block`, () => {
+    scratch((dir) => {
+      const specPath = join(dir, 'spec.md');
+      const ledger = join(dir, 'ledger.md');
+      const text = (last) => [
+        '# Spec: tasks', '', '## Definition of Done', '',
+        `${pad}1. Deleting a task removes it from the store.`,
+        `${pad}Rules:`,
+        `${pad}- R1 For every sequence of deletes, the store holds the tasks not deleted.`,
+        `${pad}  Source: the PRD`,
+        `${pad}  Limits: none`,
+        `${pad}2. ${last}`,
+        '', '## Scope', '', 'Deleting.', '',
+      ].join('\n');
+      writeFileSync(specPath, text('The suite passes.'));
+      assert.equal(run(dir, 'record', specPath, ledger).status, 0);
+      writeFileSync(specPath, text('The whole suite passes, twice.'));
+      const result = run(dir, 'check', specPath, ledger);
+      assert.equal(result.status, 0, result.out);
+    });
+  });
+}
+
 test('check names a rule that came in and one that went out', () => {
   scratch((dir) => {
     const specPath = join(dir, 'spec.md');

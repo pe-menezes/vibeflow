@@ -274,7 +274,7 @@ test('rules that only swap places need a decision that names every rule that mov
 // Contract: a numbered list nested inside a rule, deeper than its dash, is part of the rule, and so are the Source: and Limits: after it (fix briefing, D1: the rule runs to "o próximo item numerado do DoD", not to any numbered line); a change there makes `check` exit 1 naming the rule, or the shape is refused with 64. Never a silent 0.
 // Breaks when: any numbered line in any column ends the block (today: `NUMBERED` in `feed`), so the sub-items, the Source: and the Limits: after them leave the lock and a change in them passes `check` with 0. Round 0 (70592dc) locked them, as lines deeper than the dash.
 // Not covered by: no rule in test/rules-lock.test.mjs or in this file holds a numbered list.
-test('RA1: a numbered list nested in a rule keeps it and the Source: and Limits: after it in the lock', { todo: 'RA1 (re-audit 1 of 3a), defect: open; today the nested "1." ends the block and check exits 0' }, () => {
+test('RA1: a numbered list nested in a rule keeps it and the Source: and Limits: after it in the lock', () => {
   const before = specWith(['   Rules:', '   - R1 For every sequence of deletes, the store holds the tasks not deleted, in two cases:', '     1. a task deleted twice stays deleted', '     2. a task never created is not-found', '     Source: the PRD', '     Limits: says nothing about the order']);
   for (const after of [before.replace('the PRD', 'an old ticket'), before.replace('about the order', 'about the count'), before.replace('stays deleted', 'comes back')]) {
     scratch((dir) => {

@@ -20,7 +20,8 @@ A rule is a bullet "- R<n> ..." under a "Rules:" label of the spec (also "**Rule
 "- Rules:" or "Rules: <note>"), in any column, with every line after it up to the next
 bullet, the next DoD field label (Scenarios:, Rules:, Risk code:, Documents to read:), the
 next numbered DoD item or the next heading: its Source:, its Limits: and any other line, a
-Note: or free text, in any column. Its text
+Note: or free text, in any column. A numbered line ends the block only at the column of the
+Rules: label or left of it; deeper, inside a rule, it is text of the rule. Its text
 is normalized: each line without the spaces at its ends, inner runs of spaces joined into
 one, the lines joined with a line break. A "Rules:" inside a code fence is an example, not
 a field; a fence left open exits 64. A "Rules:" label with no "- R<n>" bullet under it is
@@ -86,7 +87,8 @@ function closesFence(line, open) {
 }
 
 // Feeds one line to the open Rules: block. Returns false when the line ends the block: the
-// next numbered DoD item, another Rules: label, or another DoD field label (Scenarios:,
+// next numbered DoD item (a numbered line at the label's column or left of it, or any numbered
+// line before the first rule), another Rules: label, or another DoD field label (Scenarios:,
 // Risk code:, Documents to read:). A `- R<n>` bullet in any column opens a rule; every other
 // line after it, in any column, belongs to it (its Source:, its Limits:, a Note:, free text)
 // up to the next bullet at the dash's column or left of it; a bullet deeper than the dash is
@@ -95,8 +97,11 @@ function closesFence(line, open) {
 // the block.
 function feed(block, line, number, inDod) {
   if (!line.trim()) return true;
-  if (NUMBERED.test(line) || RULES_LABEL.test(line) || DOD_LABEL.test(line)) return false;
+  if (RULES_LABEL.test(line) || DOD_LABEL.test(line)) return false;
   const indent = indentOf(line);
+  // A numbered line is the next DoD item only at the label's column or left of it; deeper, once
+  // a rule is open, it is text of the rule. Before the first rule, any numbered line ends the block.
+  if (NUMBERED.test(line) && (indent <= block.indent || block.rules.length === 0)) return false;
   const rule = RULE_LINE.exec(line);
   if (rule) {
     block.rule = { id: rule[1], lines: [line], line: number, dash: indent };
