@@ -402,9 +402,11 @@ restore.
    in the rule's proof (step 6).
 
    **D. Rules** — for each rule of the spec's `Rules:` fields, by its id
-   `R<n>`: a test that cites the id; in an oracle test, its sabotage case; and
-   a model that neither imports the production code that runs the behavior
-   nor copies expected values from production output. Three patterns of the
+   `R<n>`: a test that cites the id; in an oracle test, its sabotage case and a
+   model that neither imports the production code that runs the behavior nor
+   copies expected values from production output. A rule proven by example
+   tests, in a project without a property-testing library, owes tests that
+   cite its id and cover the edges the rule names, and no model. Three patterns of the
    model and the check are banned: a check whose only assertion is "does not
    throw", "exists" or "settles", unless the rule itself promises only that;
    the same expression on both sides of a comparison; a model that branches
@@ -424,7 +426,8 @@ restore.
 6. **Sabotage, only in risk code**, and the mutation check on the code a
    rule covers (`6/7 sabotage`). A standalone audit
    without `--probes` records `Sabotage: skipped (standalone audit; --probes runs it)`
-   under `### Sabotage` and skips the stage. Risk code is money and
+   under `### Sabotage` and skips the stage. Each line of `### Rules` then
+   says `mutants: not run (<why>)`. Risk code is money and
    totals, credentials and permissions, deleting or overwriting data, date and
    time boundaries. Sabotage the paths on the spec's `Risk code:` line; with
    no `Risk code:` line, classify the changed code under the four categories
@@ -436,10 +439,15 @@ restore.
    express (SQL inside a string, a constant from another file, a domain rule).
    - The mutation check on the code each rule covers: the target also takes
      the functions the rule's oracle driver calls (or its example tests call),
-     changed in the part or not. The tool runs only on those functions, never
-     on the whole project. With no mutation tool, the mutation check is done
-     by hand there: small wrong changes to the rule's code, each under the
-     same copy, hash and record rules as a sabotage below. A spec without
+     changed in the part or not, and the project's own functions those call,
+     down to each decision the rule depends on (a comparison, a condition, a
+     sort key); outside libraries stay out. The tool runs only on those
+     functions, never on the whole project. With no mutation tool, the
+     mutation check is done by hand there: small wrong changes to the rule's
+     code, each under the same copy, hash and record rules as a sabotage
+     below. At least one mutant targets each of those decisions, from the
+     tool or by hand. The mutation check on the code a rule covers is the
+     same technique as sabotage, with its own target. A spec without
      `Rules:` keeps this stage on risk code only.
    - A survivor in code a rule covers has one of four outcomes, written next
      to it under `### Sabotage`: an action sequence that does not reach the
@@ -448,8 +456,12 @@ restore.
      person; no legal action sequence observes the change: dead code, a `low`
      finding that recommends removing it, only after a missing sequence,
      observation and rule were ruled out; the rule allows both answers: an
-     allowed alternative, reported with the rule's clause and no finding. A
-     survivor is never labeled an equivalent mutant: one that fits none of
+     allowed alternative, reported with the rule's clause and no finding.
+     The allowed alternative cites a clause of the rule's promise, never of its
+     `Limits:`: a stated limit closes no survivor, and one that only the
+     `Limits:` would explain is a `risk-gap`, or a finding with cause `spec`
+     when the rule that would cover it is missing. A survivor is never
+     labeled an equivalent mutant: one that fits none of
      the four is reported with the sequences tried and what they showed, as a
      `risk-gap`.
    - Each sabotage is a small wrong change that a sound suite should catch,
@@ -474,7 +486,12 @@ restore.
    - Each sabotage runs only the tests of that code; the full suite runs once
      at the end, after the last restore.
    - A survivor is a proof gap: a `risk-gap` finding, unless your probe closes
-     it. List every sabotage and every survivor under `### Sabotage`; with no
+     it outside code a rule covers. In code a rule covers, your probe does not
+     close it: only extending the rule's proof in a fix round does (an action
+     sequence that reaches the change, an observation that sees it, or a new
+     rule), so it is never `closed-by-probe` and holds the verdict below PASS;
+     your example probe may enter as the probe of that open finding, marked
+     and named as step 7 says. List every sabotage and every survivor under `### Sabotage`; with no
      risk code in the diff and no rule in the spec, say so and skip the stage.
 
 7. **Probes** (`7/7 probes`). Behavior probes go in one new test file for
@@ -514,15 +531,19 @@ Every finding is one line:
 
 `- [<id>] <severity> · <cause> · confidence <high|medium|low> — <what> — evidence: <file:line or failing test> — probe: <path::case | report only>`
 
-- Severity: `defect` (wrong behavior), `risk-gap` (code right, proof missing,
-  in risk code), `low` (anything else).
+- Severity: `defect` (wrong behavior), which includes a rule of the spec
+  without the proof that item D of step 5 asks for; `risk-gap` (code right,
+  proof missing, in risk code), which also holds in code a rule covers
+  (step 6); `low` (anything else).
 - Cause: `spec` (the spec did not foresee it or foresaw it wrong),
   `implementation` (the spec asked, the code did not do it), `proof` (code
   right, test missing or weak), `fix` (introduced by an earlier fix round of
   the same part).
 - Covered gap: a proof gap that the auditor's own probe already closes, with
   the probe entering the suite with its three pruning answers, is reported as
-  `closed-by-probe` and does not hold the verdict by itself.
+  `closed-by-probe` and does not hold the verdict by itself. A survivor in
+  code a rule covers is never `closed-by-probe`: the auditor's probe does not
+  close it (step 6).
 - A line from a file listed under `WITHHELD` is cited, in the report and in
   its prompt pack, by its path, its line number and the rule it matched, never
   by its text: the report lives in `.vibeflow/audits/`, a folder the project
@@ -580,6 +601,7 @@ Scanned: <n> of <m> changed file(s); not scanned: <path> (<why>), <path> (<why>)
 
 ### Rules
 - R<n> — <test> — sabotage case: <case | missing> — mutants: <killed> killed, <survived> survived (<finding ids>)
+- R<n> — <test> — sabotage case: <case | missing> — mutants: not run (<why>)
 - property (written before `Rules:`, no id) — <test> — checked as a DoD criterion
 (or "The spec has no rules.")
 

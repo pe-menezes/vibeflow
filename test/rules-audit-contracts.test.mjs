@@ -262,3 +262,78 @@ test('the part 2 texts use the rule vocabulary, not the earlier one', () => {
     assert.doesNotMatch(templateSection(content, 'Rules'), /\blaws?\b|calibration/i, `${edition}: ### Rules keeps an earlier name`);
   });
 });
+
+// ------------------------------------------------------------ fix 1 (audit A3 to A7)
+// Each contract pins where its clause ends, not only how it opens: the audit
+// of part 2 measured that an exception appended at the end of a sentence
+// leaves an opening-only regex green (finding A8).
+
+// The rest of `text` after `opening`, up to the first of `stops`.
+function after(text, opening, stops = ['.']) {
+  const at = text.indexOf(opening);
+  if (at === -1) return null;
+  const rest = text.slice(at + opening.length);
+  const ends = stops.map((s) => rest.indexOf(s)).filter((i) => i !== -1);
+  return rest.slice(0, ends.length ? Math.min(...ends) : undefined);
+}
+
+test('A3: a rule\'s Limits: never closes a survivor; the allowed alternative cites the rule\'s promise', () => {
+  forEachEdition((content, edition) => {
+    const text = flat(step(content, 6));
+    const rest = after(text, 'The allowed alternative cites a clause of the rule\'s promise, never of its `Limits:`');
+    assert.equal(rest,
+      ': a stated limit closes no survivor, and one that only the `Limits:` would explain is a `risk-gap`, or a finding with cause `spec` when the rule that would cover it is missing',
+      `${edition}: the Limits: clause, to its end`);
+  });
+});
+
+test('A4: the mutation check on rule code is sabotage with its own target, and the kit\'s "only" lines say so', () => {
+  forEachEdition((content, edition) => {
+    const rest = after(flat(step(content, 6)), 'The mutation check on the code a rule covers is the same technique as sabotage');
+    assert.equal(rest, ', with its own target', `${edition}: the sentence, to its end`);
+  });
+  const principles = read(`${KIT}/principles.md`).split('\n').find((l) => l.includes('Sabotage is done only by the auditor'));
+  assert.match(principles ?? '', /only in risk code, outside the mutation check on the code a rule covers:/,
+    'principles: sabotage only in risk code, outside the mutation check');
+  const briefings = read(`${KIT}/briefings.md`).split('\n').find((l) => l.startsWith('* sabotage only there'));
+  assert.match(briefings ?? '', /^\* sabotage only there, outside the mutation check on the code a rule covers \(next item\), each undone/,
+    'auditor briefing: sabotage only there, outside the mutation check');
+});
+
+test('A5: the severity definitions cover a rule without its proof and a risk-gap in code a rule covers', () => {
+  forEachEdition((content, edition) => {
+    const findings = flat(content.slice(content.indexOf('## Findings'), content.indexOf('## Output format')));
+    const severity = after(findings, '- Severity: ', ['- Cause:']);
+    assert.equal(severity?.trim(),
+      '`defect` (wrong behavior), which includes a rule of the spec without the proof that item D of step 5 asks for; `risk-gap` (code right, proof missing, in risk code), which also holds in code a rule covers (step 6); `low` (anything else).',
+      `${edition}: the severity line, to its end`);
+    assert.match(findings, /`proof` \(code right, test missing or weak\),/, `${edition}: the proof cause is unchanged`);
+  });
+});
+
+test('A6: the target runs down to each decision a rule depends on, with a mutant on each', () => {
+  forEachEdition((content, edition) => {
+    const text = flat(step(content, 6));
+    const target = after(text, 'functions the rule\'s oracle driver calls (or its example tests call), changed in the part or not');
+    assert.equal(target,
+      ', and the project\'s own functions those call, down to each decision the rule depends on (a comparison, a condition, a sort key); outside libraries stay out',
+      `${edition}: the target, to its end`);
+    const each = after(text, 'At least one mutant targets each of those decisions');
+    assert.equal(each, ', from the tool or by hand', `${edition}: a mutant on each decision`);
+  });
+  const principles = read(`${KIT}/principles.md`).split('\n').find((l) => l.includes('mutation tool'));
+  assert.match(principles ?? '', /oracle driver calls, changed or not, and the project's functions they call, down to each decision the rule depends on, before the audit/,
+    'principles: the target down to each decision');
+  const briefings = read(`${KIT}/briefings.md`).split('\n').find((l) => l.startsWith('* rules of this part:'));
+  assert.match(briefings ?? '', /functions its oracle driver calls and the project's functions they call, down to each decision the rule depends on>/,
+    'auditor briefing: the target down to each decision');
+});
+
+test('A7: when the mutation check did not run, the ### Rules line says not run, with why', () => {
+  forEachEdition((content, edition) => {
+    assert.ok(templateSection(content, 'Rules').split('\n').includes('- R<n> — <test> — sabotage case: <case | missing> — mutants: not run (<why>)'),
+      `${edition}: the not-run line in the template`);
+    const rest = after(flat(step(content, 6)), 'Each line of `### Rules` then says `mutants: not run (<why>)`');
+    assert.equal(rest, '', `${edition}: step 6 says what ### Rules writes when the stage is skipped, and nothing more`);
+  });
+});
