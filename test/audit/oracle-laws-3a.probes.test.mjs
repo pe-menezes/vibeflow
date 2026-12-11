@@ -272,7 +272,7 @@ test('rules that only swap places need a decision that names every rule that mov
 });
 
 // Contract: a numbered list nested inside a rule, deeper than its dash, is part of the rule, and so are the Source: and Limits: after it (fix briefing, D1: the rule runs to "o próximo item numerado do DoD", not to any numbered line); a change there makes `check` exit 1 naming the rule, or the shape is refused with 64. Never a silent 0.
-// Breaks when: any numbered line in any column ends the block (today: `NUMBERED` in `feed`), so the sub-items, the Source: and the Limits: after them leave the lock and a change in them passes `check` with 0. Round 0 (70592dc) locked them, as lines deeper than the dash.
+// Breaks when: any numbered line in any column ends the block (as fix 1, d605adb, did: `NUMBERED` in `feed` with no column; closed by fix 2, d9e0b62; sabotage S1 of re-audit 2 brings it back and this probe dies), so the sub-items, the Source: and the Limits: after them leave the lock and a change in them passes `check` with 0. Round 0 (70592dc) locked them, as lines deeper than the dash.
 // Not covered by: no rule in test/rules-lock.test.mjs or in this file holds a numbered list.
 test('RA1: a numbered list nested in a rule keeps it and the Source: and Limits: after it in the lock', () => {
   const before = specWith(['   Rules:', '   - R1 For every sequence of deletes, the store holds the tasks not deleted, in two cases:', '     1. a task deleted twice stays deleted', '     2. a task never created is not-found', '     Source: the PRD', '     Limits: says nothing about the order']);
@@ -316,4 +316,42 @@ test('RA3: in a DoD written as bullets, the next DoD bullet ends a "- Rules:" bl
     assert.equal(check.status, 1, check.out);
     assert.match(check.stdout, /^changed: R1$/m);
   });
+});
+
+// Contract: the column that decides is the `Rules:` label's, not the dash's (fix briefing 2, RA1: "uma linha numerada fecha o bloco só quando a coluna dela é igual ou menor que a coluna do rótulo `Rules:`"; loop/README.md and --help: "A numbered line ends the block only at the column of the Rules: label or left of it"). A numbered list deeper than the label is text of the rule even when it is not deeper than the dash, and so are the Source: and Limits: after it: a change in any of them makes `check` exit 1 naming R1.
+// Breaks when: the condition compares with the rule's dash instead of the label (sabotage S4 of re-audit 2: `indent <= block.rule.dash`), so with the label at column 0 and the dash at column 2 or 4, the list at column 2 ends the block and the sub-items, the Source: and the Limits: leave the lock; `check` exits 0 on a change in them.
+// Not covered by: every rule in test/rules-lock.test.mjs and in the RA1 probe has its dash at the label's column, where the two readings agree; S4 survived them (59/59).
+test('a numbered list deeper than the Rules: label but not deeper than the dash is text of the rule', () => {
+  const shapes = {
+    'dash at column 4, list at column 2': ['Rules:', '    - R1 For every sequence of deletes, the store holds the tasks not deleted, in two cases:', '  1. a task deleted twice stays deleted', '  2. a task never created is not-found', '    Source: the PRD', '    Limits: says nothing about the order'],
+    'dash at column 2, list at column 2': ['Rules:', '  - R1 For every sequence of deletes, the store holds the tasks not deleted, in two cases:', '  1. a task deleted twice stays deleted', '  2. a task never created is not-found', '     Source: the PRD', '     Limits: says nothing about the order'],
+  };
+  for (const [shape, body] of Object.entries(shapes)) {
+    const before = specWith(body);
+    for (const after of [before.replace('about the order', 'about the count'), before.replace('stays deleted', 'comes back'), before.replace('the PRD', 'an old ticket')]) {
+      scratch((dir) => {
+        const { record, check } = recordThenCheck(dir, before, after);
+        assert.equal(record.status, 0, `${shape}: ${record.out}`);
+        assert.match(record.stdout, /^Rules lock: [0-9a-f]{64} — R1 [0-9a-f]{8}$/m, shape);
+        assert.equal(check.status, 1, `${shape}: ${check.out}`);
+        assert.match(check.stdout, /^changed: R1$/m, shape);
+      });
+    }
+  }
+});
+
+// Contract: a `- R<n>` bullet under a `Rules:` label is a rule, and a rule never leaves the lock in silence (I4; loop/README.md and --help: "A numbered line ends the block only at the column of the Rules: label or left of it"): a numbered line deeper than the label written before the first rule does not take the rules below it out of the lock. A change in R1 makes `check` exit 1 naming it, or the shape is refused with 64.
+// Breaks when: a numbered line deeper than the label ends the block while the block has no rule yet (`|| block.rules.length === 0` in `feed`, kept by fix briefing 2 as "o comportamento de hoje"), so the block closes empty, `record` writes `Rules lock: none` with an `ignored:` line that says the label "has no - R<n> bullet under it", R1 is read outside any block, and every later change to R1 passes `check` with 0. Same in round 0 (70592dc) and fix 1 (5ff4321).
+// Not covered by: no spec in test/rules-lock.test.mjs or in this file has a numbered line between `Rules:` and its first rule; sabotage S3 of re-audit 2 (dropping that clause) survived every test and, over 59 scenarios, changed only this shape, from 0 to 1.
+test('RB1: a numbered line deeper than the Rules: label before the first rule keeps the rules below it in the lock', { todo: 'RB1 (re-audit 2 of 3a), low: open; today record writes "Rules lock: none" with an ignored: line and check exits 0' }, () => {
+  const before = specWith(['   Rules:', '     1. read the two cases below', '   - R1 For every sequence of deletes, the store holds the tasks not deleted.', '     Source: the PRD', '     Limits: none']);
+  for (const after of [before.replace('not deleted.', 'deleted.'), before.replace('Limits: none', 'Limits: the order')]) {
+    scratch((dir) => {
+      const { record, check } = recordThenCheck(dir, before, after);
+      if (record.status === 64) return;
+      assert.equal(record.status, 0, record.out);
+      assert.equal(check.status, 1, check.out);
+      assert.match(check.stdout, /^changed: R1$/m);
+    });
+  }
 });
