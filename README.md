@@ -30,10 +30,10 @@ Run `analyze` once, then `gen-spec` → `implement` for each feature. That's it.
 |---------|-------------|-------------|
 | **analyze** | Deep-scans codebase → `.vibeflow/` knowledge base | Setup, or after major changes |
 | **discover** | Dialogue that turns a vague idea into a PRD | Idea isn't clear yet |
-| **gen-spec** | Generates spec with binary DoD, scope, anti-scope | Ready to specify |
-| **implement** | Implements from spec with guardrails (budget, DoD, patterns); `--loop` runs the execution loop below | Spec approved, ready to code |
-| **prompt-pack** | Self-contained prompt for another agent/session | Need to delegate |
-| **audit** | Verifies DoD + patterns + tests + destructive-op gate from a review package of the diff, with a severity and a cause on every finding; `--reaudit` checks a fix round, `--probes` writes probe tests and sabotages risk code when run by hand, `--consolidate-hotfixes` reclassifies hotfix trace docs | After implementation |
+| **gen-spec** | Generates spec with binary DoD (including optional `Rules:` with source and limits), scope, anti-scope | Ready to specify |
+| **implement** | Implements from spec with guardrails (budget, DoD, patterns, oracle tests for `Rules:`); `--loop` runs the execution loop below | Spec approved, ready to code |
+| **prompt-pack** | Self-contained prompt for another agent/session (carries `Rules:` and their proof instructions) | Need to delegate |
+| **audit** | Verifies DoD + patterns + tests + destructive-op gate from a review package of the diff, with a severity and a cause on every finding, plus a mutation check on code covered by `Rules:`; `--reaudit` checks a fix round, `--probes` writes probe tests and sabotages risk code when run by hand, `--consolidate-hotfixes` reclassifies hotfix trace docs | After implementation |
 | **hotfix** | Traceable fix in one call: trace doc + fix + regression test written before the fix | Observed defect with reproducible evidence |
 
 **Utility:** `quick` (fast-track small tasks), `teach` (update knowledge base), `stats` (audit trends, plus the loop's numbers when you use it).
@@ -55,6 +55,8 @@ carries the evidence (verdicts, DoD, findings, probes, commands run), opened
 after the suite runs in the CI's environment when your machine differs from it
 (when that run is not possible, the PR opens anyway and says why). The agent
 never merges, deploys, migrates a shared environment or reads production.
+
+When a spec carries `Rules:`, `implement --loop` locks them per part with `rules-lock.mjs` (each rule from `- R<n>` to the next bullet, DoD label, numbered item or heading, including `Source:`, `Limits:` and any `Note:` inside) and checks the lock on every round: changing a rule requires a ledger line starting with `Decision:` that cites `Rules:` and names each rule id that changed, entered or left, accepting only that change, followed immediately by `rules-lock.mjs record` again. Specs without `Rules:`, including older specs with property lines, keep running unchanged.
 
 The loop is off by default and runs only when you turn it on:
 `implement --loop` for one run, or `loop: true` in `.vibeflow/loop/config.md`

@@ -265,6 +265,12 @@ keeps (preservation), the sabotage case is the proof that the check rejects.
 Where the rule and the code disagree, the rule decides: the failing check is a
 finding, never a reason to fit the model to production.
 
+A spec without `Rules:` runs as before, with no oracle test. A property line
+in the form "for any <input space>, <invariant>" under a DoD check (written
+before `Rules:`) is proven as before: a property test where the project has a
+property-testing library, example tests where it has none, with no `Source:`,
+id or sabotage case required.
+
 ## Phase 5: Run tests
 
 Prefer test commands listed in the spec. Otherwise detect the project's

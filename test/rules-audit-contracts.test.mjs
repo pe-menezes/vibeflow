@@ -293,7 +293,7 @@ test('A4: the mutation check on rule code is sabotage with its own target, and t
     assert.equal(rest, ', with its own target', `${edition}: the sentence, to its end`);
   });
   const principles = read(`${KIT}/principles.md`).split('\n').find((l) => l.includes('Sabotage is done only by the auditor'));
-  assert.match(principles ?? '', /only in risk code, outside the mutation check on the code a rule covers:/,
+  assert.match(principles ?? '', /outside the mutation check on the code a rule covers, and only in risk code: money and totals, credentials and permissions, deleting or overwriting data, date and time boundaries\./,
     'principles: sabotage only in risk code, outside the mutation check');
   const briefings = read(`${KIT}/briefings.md`).split('\n').find((l) => l.startsWith('* sabotage only there'));
   assert.match(briefings ?? '', /^\* sabotage only there, outside the mutation check on the code a rule covers \(next item\), each undone/,
