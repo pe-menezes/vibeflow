@@ -14,6 +14,7 @@
     "scripts/perimeter.mjs",
     "scripts/preflight.mjs",
     "scripts/review-package.mjs",
+    "scripts/rules-lock.mjs",
     "scripts/watch-pr.mjs",
     "scripts/watch-round.mjs",
     "scripts/who-reads.mjs"

@@ -34,6 +34,18 @@ Knowledge base: .vibeflow/index.md | none (no .vibeflow/index.md); patterns and 
 **Follow-ups**
 - [<id>] low · <cause> — <what> — in the ledger's follow-ups
 
+## Rules
+
+<!-- from: the ### Rules section of each part's last audit or re-audit report: one table row per rule line with its mutant counts; a rule line whose mutants were not run and the line of a property written before Rules: are copied below the table as they are; "The spec has no rules." when no part has a rule -->
+| Rule | Test | Sabotage case | Mutants killed | Mutants survived |
+|---|---|---|---|---|
+| <part>.R<n> | <test> | <case, or missing> | <killed> | <survived> (<finding ids>) |
+
+- R<n> — <test> — sabotage case: <case | missing> — mutants: not run (<why>)
+- property (written before `Rules:`, no id) — <test> — checked as a DoD criterion
+
+(or "The spec has no rules.")
+
 ## Probes
 
 <!-- from: the Probes sections of the reports, and check-probes.mjs before the PR -->
