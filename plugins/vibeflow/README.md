@@ -175,8 +175,9 @@ merge request by hand. On GitHub Enterprise, the watch of the checks takes the
 `origin` host in `--repo`; that host form was checked only against a fake
 `gh`, not against a real GitHub Enterprise.
 
-A standalone `audit` writes the probe file and sabotages risk code only with
-`--probes`; without it, the report lists the probe cases as code and records
+A standalone `audit` writes the probe file, sabotages risk code and runs the
+mutation check on code covered by `Rules:` only with `--probes`; without it,
+the report lists the probe cases as code and records
 `Sabotage: skipped (standalone audit; --probes runs it)`. The copy each
 sabotage is undone from goes to a temporary folder outside the project, never
 to `.vibeflow/`; each copy is deleted once its file is restored and its hash

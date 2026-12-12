@@ -1,0 +1,182 @@
+// Checks on the four editions' command descriptions and the three file-based edition READMEs
+// (Cursor, Copilot, OpenCode) for cohesion with oracle-laws:
+//
+// * `audit` frontmatter description in all four editions pairs risk-code sabotage with the
+//   mutation check on code covered by `Rules:`;
+// * the `--probes` / `audit` line in `cursor/README.md`, `copilot/README.md` and
+//   `opencode/README.md` pairs risk-code sabotage with the mutation check on code covered by
+//   `Rules:`;
+// * `gen-spec` frontmatter description in all four editions mentions optional `Rules:` with
+//   source and limits;
+// * `implement` frontmatter description in all four editions mentions oracle tests for `Rules:`;
+// * none of these texts claims that `Rules:` are mandatory or leaks earlier vocabulary.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => readFileSync(join(ROOT, p), 'utf8');
+
+function descriptionText(content, file) {
+  const frontmatter = content.match(/^---\n([\s\S]*?)\n---\n/);
+  assert.ok(frontmatter, `${file} must start with YAML frontmatter`);
+  const lines = frontmatter[1].split('\n');
+  const at = lines.findIndex((line) => /^description:(?:[ \t]|$)/.test(line));
+  if (at === -1) return undefined;
+  const unread = (why) => assert.fail(`${file}: the description is in a form this test does not read (${why})`);
+  const blank = (line) => /^[ \t]*$/.test(line);
+  const value = lines[at].slice('description:'.length).replace(/^[ \t]+|[ \t]+$/g, '');
+  const after = lines.slice(at + 1);
+  const indented = after.findIndex((line) => !blank(line) && !/^[ \t]/.test(line));
+  const body = indented === -1 ? after : after.slice(0, indented);
+  const block = /^([>|])[+-]?(?:[ \t]+#.*)?$/.exec(value);
+  if (block) {
+    while (body.length && blank(body.at(-1))) body.pop();
+    const first = body.find((line) => !blank(line));
+    if (!first) return '';
+    const indent = first.match(/^ */)[0];
+    if (!indent) unread('a block line indented with a tab');
+    const text = body.map((line) => {
+      if (blank(line)) {
+        if (line.includes('\t')) unread('a blank block line with a tab');
+        return '';
+      }
+      if (!line.startsWith(indent)) unread('a block line indented less than its first line');
+      return line.slice(indent.length).replace(/[ \t]+$/, '');
+    });
+    if (block[1] === '|') return text.join('\n');
+    let out = '';
+    let empty = 0;
+    let previous;
+    for (const line of text) {
+      if (!line) {
+        empty += 1;
+        continue;
+      }
+      if (previous === undefined) out += '\n'.repeat(empty);
+      else if (/^[ \t]/.test(line) || /^[ \t]/.test(previous)) out += '\n'.repeat(empty + 1);
+      else out += empty ? '\n'.repeat(empty) : ' ';
+      out += line;
+      previous = line;
+      empty = 0;
+    }
+    return out;
+  }
+  if (/^[>|]/.test(value)) unread(`block header \`${value}\``);
+  if (body.some((line) => !blank(line))) unread('the value continues on the next line');
+  const commentOnly = (rest) => /^(?:[ \t]+#.*)?$/.test(rest);
+  if (value.startsWith("'")) {
+    const single = /^'((?:[^']|'')*)'(.*)$/.exec(value);
+    if (!single) unread('a single-quoted value that does not close on its line');
+    if (!commentOnly(single[2])) unread('text after the closing quote');
+    return single[1].replace(/''/g, "'");
+  }
+  if (value.startsWith('"')) {
+    const double = /^("(?:[^"\\]|\\.)*")(.*)$/.exec(value);
+    if (!double) unread('a double-quoted value that does not close on its line');
+    if (!commentOnly(double[2])) unread('text after the closing quote');
+    try {
+      return JSON.parse(double[1]);
+    } catch {
+      return unread('a double-quoted value with an escape outside JSON');
+    }
+  }
+  if (value.startsWith('#')) return '';
+  if (/^(?:[,[\]{}&*!%@`]|[-?:](?:[ \t]|$))/.test(value)) unread(`a value starting with \`${value[0]}\``);
+  const plain = value.replace(/[ \t]+#.*$/, '');
+  if (/:(?:[ \t]|$)/.test(plain)) unread('a plain value with `: ` inside or `:` at the end');
+  return plain;
+}
+
+function editionFiles(workflow) {
+  return [
+    ['shared', `plugins/vibeflow/skills/${workflow}/SKILL.md`],
+    ['cursor', `cursor/skills/vibeflow-${workflow}/SKILL.md`],
+    ['copilot', `copilot/github/prompts/vibeflow-${workflow}.prompt.md`],
+    ['opencode', `opencode/commands/vibeflow-${workflow}.md`],
+  ];
+}
+
+const EDITION_READMES = [
+  'cursor/README.md',
+  'copilot/README.md',
+  'opencode/README.md',
+];
+
+test('audit description in all four editions pairs risk-code sabotage with mutation check on Rules:', () => {
+  for (const [edition, file] of editionFiles('audit')) {
+    const desc = descriptionText(read(file), file);
+    assert.ok(desc, `${edition} (${file}) must have a description`);
+    assert.match(desc, /sabotages risk code/i, `${edition}: audit description mentions sabotaging risk code`);
+    assert.match(desc, /mutation check/i, `${edition}: audit description mentions mutation check alongside risk-code sabotage`);
+    assert.ok(desc.includes('Rules:'), `${edition}: audit description mentions Rules:`);
+  }
+});
+
+test('edition READMEs pair --probes risk-code sabotage with mutation check on Rules:', () => {
+  for (const file of EDITION_READMES) {
+    const lines = read(file).split('\n');
+    const probeLines = lines.filter((line) => /--probes/.test(line) && /sabotages risk code/i.test(line));
+    assert.ok(probeLines.length > 0, `${file} must have an audit --probes line mentioning risk-code sabotage`);
+    for (const line of probeLines) {
+      assert.match(line, /mutation check/i, `${file}: --probes line mentions mutation check alongside risk-code sabotage`);
+      assert.ok(line.includes('Rules:'), `${file}: --probes line mentions Rules:`);
+    }
+  }
+});
+
+test('gen-spec description in all four editions mentions optional Rules: with source and limits', () => {
+  for (const [edition, file] of editionFiles('gen-spec')) {
+    const desc = descriptionText(read(file), file);
+    assert.ok(desc, `${edition} (${file}) must have a description`);
+    assert.ok(desc.includes('Rules:'), `${edition}: gen-spec description mentions Rules:`);
+    assert.match(desc, /optional/i, `${edition}: gen-spec description states Rules: are optional`);
+    assert.match(desc, /source and limits/i, `${edition}: gen-spec description mentions source and limits`);
+  }
+});
+
+test('implement description in all four editions mentions oracle tests for Rules:', () => {
+  for (const [edition, file] of editionFiles('implement')) {
+    const desc = descriptionText(read(file), file);
+    assert.ok(desc, `${edition} (${file}) must have a description`);
+    assert.ok(desc.includes('Rules:'), `${edition}: implement description mentions Rules:`);
+    assert.match(desc, /oracle tests?/i, `${edition}: implement description mentions oracle tests`);
+    assert.match(
+      desc,
+      /when the spec carries Rules:|optional|for Rules:/i,
+      `${edition}: implement description does not present Rules: as mandatory`,
+    );
+  }
+});
+
+test('no edition description or README claims Rules: are mandatory or leaks earlier vocabulary', () => {
+  const texts = [];
+  for (const workflow of ['audit', 'gen-spec', 'implement']) {
+    for (const [, file] of editionFiles(workflow)) {
+      texts.push([file, descriptionText(read(file), file)]);
+    }
+  }
+  for (const file of EDITION_READMES) {
+    texts.push([file, read(file)]);
+  }
+
+  for (const [file, text] of texts) {
+    assert.doesNotMatch(
+      text,
+      /\b(Rules:|rules)\s+(are|is)\s+(mandatory|required)\b/i,
+      `${file}: must not claim Rules: are mandatory`,
+    );
+    assert.doesNotMatch(
+      text,
+      /\b(every|all)\s+(spec|DoD)[^.\n]{0,60}\b(must|requires?)\b[^.\n]{0,40}\bRules:/i,
+      `${file}: must not claim every spec requires Rules:`,
+    );
+    assert.doesNotMatch(
+      text,
+      /\bLaws:|\bL<n>|\bAuthority:/,
+      `${file}: no earlier vocabulary (Laws:, L<n>, Authority:)`,
+    );
+  }
+});

@@ -33,7 +33,7 @@ Run `analyze` once, then `gen-spec` → `implement` for each feature. That's it.
 | **gen-spec** | Generates spec with binary DoD (including optional `Rules:` with source and limits), scope, anti-scope | Ready to specify |
 | **implement** | Implements from spec with guardrails (budget, DoD, patterns, oracle tests for `Rules:`); `--loop` runs the execution loop below | Spec approved, ready to code |
 | **prompt-pack** | Self-contained prompt for another agent/session (carries `Rules:` and their proof instructions) | Need to delegate |
-| **audit** | Verifies DoD + patterns + tests + destructive-op gate from a review package of the diff, with a severity and a cause on every finding, plus a mutation check on code covered by `Rules:`; `--reaudit` checks a fix round, `--probes` writes probe tests and sabotages risk code when run by hand, `--consolidate-hotfixes` reclassifies hotfix trace docs | After implementation |
+| **audit** | Verifies DoD + patterns + tests + destructive-op gate from a review package of the diff, with a severity and a cause on every finding, plus a mutation check on code covered by `Rules:`; `--reaudit` checks a fix round, `--probes` writes probe tests, sabotages risk code and runs the mutation check on code covered by `Rules:` when run by hand, `--consolidate-hotfixes` reclassifies hotfix trace docs | After implementation |
 | **hotfix** | Traceable fix in one call: trace doc + fix + regression test written before the fix | Observed defect with reproducible evidence |
 
 **Utility:** `quick` (fast-track small tasks), `teach` (update knowledge base), `stats` (audit trends, plus the loop's numbers when you use it).

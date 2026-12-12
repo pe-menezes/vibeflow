@@ -75,12 +75,12 @@ Type `/` in OpenCode's interactive terminal and pick the command (`opencode run`
 
 **Core:**
 - `/vibeflow-analyze` — analyzes the codebase and generates `.vibeflow/` (flags: `--fresh`, `--scope`, `--interactive`, `--satellite`, `--measure`)
-- `/vibeflow-gen-spec` — generates a spec with DoD, scope, anti-scope and applicable patterns
-- `/vibeflow-implement` — implements the spec with guardrails (budget, DoD, patterns); `--loop` turns on the execution loop (below), `--no-loop` turns it off for one run
+- `/vibeflow-gen-spec` — generates a spec with DoD (including optional `Rules:` with source and limits), scope, anti-scope and applicable patterns
+- `/vibeflow-implement` — implements the spec with guardrails (budget, DoD, patterns, oracle tests for `Rules:`); `--loop` turns on the execution loop (below), `--no-loop` turns it off for one run
 - `/vibeflow-prompt-pack` — generates a self-contained prompt pack with embedded patterns
 
 **Secondary:**
-- `/vibeflow-audit` — audits the implementation against DoD + patterns + tests + Critical Gate (PASS / PARTIAL / FAIL), from a review package of the diff (`--package`, `--base <ref>`); `--reaudit <commit>` checks a fix round; `--probes` writes the probes and sabotages risk code when run by hand; `--consolidate-hotfixes` reclassifies hotfix trace docs
+- `/vibeflow-audit` — audits the implementation against DoD + patterns + tests + Critical Gate (PASS / PARTIAL / FAIL), from a review package of the diff (`--package`, `--base <ref>`), plus a mutation check on code covered by `Rules:`; `--reaudit <commit>` checks a fix round; `--probes` writes the probes, sabotages risk code and runs the mutation check on code covered by `Rules:` when run by hand; `--consolidate-hotfixes` reclassifies hotfix trace docs
 - `/vibeflow-discover` — interactive dialogue (1–5 rounds) that turns a vague idea into a PRD
 - `/vibeflow-hotfix` — observed defect with reproducible evidence: trace doc + fix + regression test written before the fix, in one call
 

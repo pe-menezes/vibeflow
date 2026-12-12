@@ -1,11 +1,11 @@
 ---
 name: gen-spec
 description: >
-  Generates a technical spec with objective, Definition of Done (3–7 binary checks),
-  scope, anti-scope, technical decisions, and applicable patterns. Grounded in the
-  project's real patterns from .vibeflow/. Auto-splits specs that exceed budget or
-  DoD limits. Use when requirements are clear and you're ready to define the
-  implementation contract.
+  Generates a technical spec with objective, Definition of Done (3–7 binary checks,
+  including optional Rules: with source and limits), scope, anti-scope, technical
+  decisions, and applicable patterns. Grounded in the project's real patterns from
+  .vibeflow/. Auto-splits specs that exceed budget or DoD limits. Use when
+  requirements are clear and you're ready to define the implementation contract.
 allowed-tools: Read, Grep, Glob, WebSearch, WebFetch
 ---
 
