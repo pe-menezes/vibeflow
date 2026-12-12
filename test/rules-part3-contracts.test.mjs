@@ -153,7 +153,7 @@ test('hotfix: a bug in rule- or oracle-covered code enters the oracle first and 
     const rest = after(time1, "When a spec rule or an oracle test already covers the bug's code");
     assert.equal(
       rest,
-      ', add the regression first as a sequence in that oracle so it fails before the fix, and record in `## Deviations` why the oracle missed it: the action sequence did not reach the bug, the check did not look at the effect, or a rule was missing',
+      ", add the regression first as a sequence in that oracle (or, without a property-testing library, as an example test that cites the rule's id) so it fails before the fix, and record in `## Deviations` why the oracle missed it: the action sequence did not reach the bug, the check did not look at the effect, or a rule was missing",
       `${edition}/hotfix: oracle regression clause, to its end`,
     );
     clauses.push(rest);
@@ -176,7 +176,7 @@ test('quick: a task touching rule-covered code keeps its oracle test green and d
     const phase2 = flat(section(read(path), '## Phase 2: Generate the ephemeral spec'));
     assert.equal(
       after(phase2, 'A task that changes code covered by a spec rule'),
-      ' keeps its oracle test green and does not change the rule',
+      ' keeps its oracle test green and does not change the rule; list this as an item in Anti-scope so it reaches the pack',
       `${edition}/quick: rule-covered code line, to its end`,
     );
   }
@@ -190,7 +190,7 @@ test('prompt-pack (F6): carries Rules: verbatim together with the phase-4 proof 
     const obj = flat(section(read(path), '### 1. Objective and Definition of Done'));
     assert.equal(
       after(obj, 'When the spec carries a `Rules:` field under a DoD check'),
-      ", include it verbatim together with the proof instruction, because the receiving agent reads nothing outside this pack: where the project has a property-testing library, prove each rule with an oracle test (generated action sequences for stateful code or a single generated input for a pure function, a driver over the public API, an independent model that neither imports production code nor copies production output, a check after every step that shrinks a failing sequence, a sabotage case that hands the check a wrong observation and expects rejection, and the rule's id `R<n>` in the test's name); without a property-testing library, prove it with example tests that cite the id and cover the rule's edges",
+      ", include it verbatim together with the proof instruction, because the receiving agent reads nothing outside this pack: where the project has a property-testing library, prove each rule with an oracle test (generated action sequences for stateful code or a single generated input for a pure function, a driver over the public API, an independent model that neither imports production code nor copies production output, a check after every step so the library shrinks a failing sequence, a sabotage case that hands the check a wrong observation and expects rejection, and the rule's id `R<n>` in the test's name); without a property-testing library, prove it with example tests that cite the id and cover the rule's edges",
       `${edition}/prompt-pack: Rules: + proof instruction clause, to its end`,
     );
     sections.push(obj);
@@ -211,4 +211,94 @@ test('the part 3b workflows use the rule vocabulary, not the earlier one', () =>
     assert.doesNotMatch(read(path), /\blaws?\b|`Laws:`|`L<n>`|`L1`|Authority:|calibration|histories/i,
       `${path}: an earlier name is left`);
   }
+});
+
+// ------------------------------------------------------------ 3b fix 1 (L1-L4)
+
+test('L1 (prompt-pack): carries preservation sabotage proof, rule-decides clause, and library shrinking in every edition', () => {
+  const sections = [];
+  for (const [edition, path] of Object.entries(EDITIONS('prompt-pack'))) {
+    const obj = flat(section(read(path), '### 1. Objective and Definition of Done'));
+    assert.ok(
+      obj.includes('a check after every step so the library shrinks a failing sequence'),
+      `${edition}/prompt-pack: library shrinks a failing sequence`,
+    );
+    assert.equal(
+      after(obj, 'For a rule the code already keeps'),
+      ' (preservation), the sabotage case is the proof that the check rejects',
+      `${edition}/prompt-pack: preservation sabotage clause, to its end`,
+    );
+    assert.equal(
+      after(obj, 'Where the rule and the code disagree'),
+      ', the rule decides: the failing check is a finding, never a reason to fit the model to production',
+      `${edition}/prompt-pack: rule decides clause, to its end`,
+    );
+    sections.push(obj);
+  }
+  assert.equal(sections[1], sections[0], 'cursor prompt-pack section 1 matches shared');
+  assert.equal(sections[2], sections[0], 'copilot prompt-pack section 1 matches shared');
+});
+
+test('L2 (quick): places the rule-covered code constraint as an item in Anti-scope in every edition', () => {
+  const clauses = [];
+  for (const [edition, path] of Object.entries(EDITIONS('quick'))) {
+    const phase2 = flat(section(read(path), '## Phase 2: Generate the ephemeral spec'));
+    const rest = after(phase2, 'A task that changes code covered by a spec rule');
+    assert.equal(
+      rest,
+      ' keeps its oracle test green and does not change the rule; list this as an item in Anti-scope so it reaches the pack',
+      `${edition}/quick: rule-covered code Anti-scope clause, to its end`,
+    );
+    clauses.push(rest);
+  }
+  assert.equal(clauses[1], clauses[0], 'cursor quick matches shared');
+  assert.equal(clauses[2], clauses[0], 'copilot quick matches shared');
+});
+
+test('L3 (docs): rule-boundary descriptions match rules-lock.mjs column rules without the loose form', () => {
+  const docs = ['README.md', 'plugins/vibeflow/README.md', 'MANUAL.md', 'CHANGELOG.md'];
+  for (const path of docs) {
+    const text = flat(read(path));
+    assert.doesNotMatch(
+      text,
+      /next bullet,\s*DoD (?:field )?label[^.]*numbered item/i,
+      `${path}: loose English rule-boundary wording removed`,
+    );
+    assert.doesNotMatch(
+      text,
+      /próximo bullet,\s*rótulo do DoD[^.]*item numerado/i,
+      `${path}: loose Portuguese rule-boundary wording removed`,
+    );
+  }
+  assert.match(
+    flat(read('plugins/vibeflow/README.md')),
+    /numbered item at the column of the `Rules:` label or left of it/,
+    'plugins/vibeflow/README.md: column caveat for numbered lines',
+  );
+  assert.match(
+    flat(read('MANUAL.md')),
+    /linha numerada na coluna do rótulo `Rules:` ou à esquerda/,
+    'MANUAL.md: column caveat for numbered lines',
+  );
+  assert.match(
+    flat(read('CHANGELOG.md')),
+    /numbered line at the column of `Rules:` or left of it/,
+    'CHANGELOG.md: column caveat for numbered lines',
+  );
+});
+
+test('L4 (hotfix): includes the no-library example-test regression path in every edition', () => {
+  const clauses = [];
+  for (const [edition, path] of Object.entries(EDITIONS('hotfix'))) {
+    const time1 = flat(section(read(path), '## Time 1 — before touching code'));
+    const rest = after(time1, "When a spec rule or an oracle test already covers the bug's code");
+    assert.equal(
+      rest,
+      ", add the regression first as a sequence in that oracle (or, without a property-testing library, as an example test that cites the rule's id) so it fails before the fix, and record in `## Deviations` why the oracle missed it: the action sequence did not reach the bug, the check did not look at the effect, or a rule was missing",
+      `${edition}/hotfix: oracle and no-library regression clause, to its end`,
+    );
+    clauses.push(rest);
+  }
+  assert.equal(clauses[1], clauses[0], 'cursor hotfix matches shared');
+  assert.equal(clauses[2], clauses[0], 'copilot hotfix matches shared');
 });

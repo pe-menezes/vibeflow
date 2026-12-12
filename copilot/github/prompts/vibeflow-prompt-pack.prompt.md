@@ -115,11 +115,14 @@ receiving agent reads nothing outside this pack: where the project has a
 property-testing library, prove each rule with an oracle test (generated action
 sequences for stateful code or a single generated input for a pure function, a
 driver over the public API, an independent model that neither imports
-production code nor copies production output, a check after every step that
-shrinks a failing sequence, a sabotage case that hands the check a wrong
-observation and expects rejection, and the rule's id `R<n>` in the test's
+production code nor copies production output, a check after every step so the
+library shrinks a failing sequence, a sabotage case that hands the check a
+wrong observation and expects rejection, and the rule's id `R<n>` in the test's
 name); without a property-testing library, prove it with example tests that
-cite the id and cover the rule's edges.
+cite the id and cover the rule's edges. For a rule the code already keeps
+(preservation), the sabotage case is the proof that the check rejects. Where
+the rule and the code disagree, the rule decides: the failing check is a
+finding, never a reason to fit the model to production.
 
 ### 2. Anti-scope
 What not to do, from the spec.

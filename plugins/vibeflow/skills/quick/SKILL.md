@@ -125,7 +125,7 @@ never saved to a file — containing:
 
 No Technical Decisions and no Risks sections — this is the fast track. A task
 that changes code covered by a spec rule keeps its oracle test green and does
-not change the rule.
+not change the rule; list this as an item in Anti-scope so it reaches the pack.
 
 When the base is `present`, the documents the pack draws on are
 `.vibeflow/conventions.md` and each pattern doc the ephemeral spec lists. Read

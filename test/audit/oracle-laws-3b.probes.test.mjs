@@ -86,8 +86,7 @@ test('F6: the pack carries every element of the phase-4 oracle list, and its no-
 // Contract: the same F6 decision, for the two sentences of phase 4 that say what to do when the oracle test and the code meet: a rule the code already keeps is proven red by its sabotage case, and where the rule and the code disagree the rule decides, the failing check is a finding and never a reason to fit the model to production. The agent that receives a pack reads only the pack.
 // Breaks when: (today) the pack's section 1 lists the parts of an oracle test but not these two sentences, so a delegated agent whose oracle fails on code that keeps the rule's opposite can make it pass by moving the model toward production, which nothing in the pack forbids beyond "copies production output".
 // Not covered by: test/rules-part3-contracts.test.mjs pins the pack's sentence as written, without them.
-test('F6: the pack carries "the rule decides" and the preservation red of phase 4, in every edition',
-  { todo: 'L1 (audit of 3b), low: open; the pack omits two sentences of phase 4' }, () => {
+test('F6: the pack carries "the rule decides" and the preservation red of phase 4, in every edition', () => {
     for (const [edition, path] of Object.entries(EDITIONS('prompt-pack'))) {
       const section1 = flat(section(read(path), '### 1. Objective and Definition of Done'));
       assert.match(section1, /the rule and the code disagree, the rule decides/, `${edition}: the rule decides`);
