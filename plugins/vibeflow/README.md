@@ -184,9 +184,11 @@ checked, and the folder after the last restore.
 
 When a spec carries `Rules:`, `implement --loop` locks them at each part's
 dispatch with `rules-lock.mjs` and checks the lock on every outside check. Each
-locked rule spans from `- R<n>` up to the next bullet, DoD field label
-(`Scenarios:`, `Rules:`, `Risk code:`, `Documents to read:`), numbered item or
-heading, so its `Source:`, `Limits:` and any `Note:` inside are locked too. A
+locked rule spans from `- R<n>` up to the next bullet at the same or a shallower
+column, DoD field label (`Scenarios:`, `Rules:`, `Risk code:`, `Documents to
+read:`), numbered item at the column of the `Rules:` label or left of it, or
+heading, so its `Source:`, `Limits:` and any deeper bullet, numbered line or
+`Note:` inside are locked too. A
 change to a rule requires a ledger line starting with `Decision:` that cites
 `Rules:` and names the id of each rule that changed, came in or went out; it
 accepts only the change in front of it, and `rules-lock.mjs record` runs again
