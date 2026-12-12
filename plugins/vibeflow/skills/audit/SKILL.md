@@ -16,7 +16,7 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 
 ## Description and examples
 
-**What it does:** Finds the spec (in `.vibeflow/specs/` or by path), reads the change from a review package, checks each DoD item and pattern compliance, runs the project's test suite, tests scenarios and sabotages risk code (by hand, with `--probes`), and reports PASS / PARTIAL / FAIL. If tests fail, the result is FAIL regardless of DoD. It works best in a session that did not implement the work.
+**What it does:** Finds the spec (in `.vibeflow/specs/` or by path), reads the change from a review package, checks each DoD item and pattern compliance, runs the project's test suite, tests scenarios, sabotages risk code and runs a mutation check on code covered by `Rules:` when the spec carries them (by hand, with `--probes`), and reports PASS / PARTIAL / FAIL. If tests fail, the result is FAIL regardless of DoD. It works best in a session that did not implement the work.
 
 **Examples:**
 - `audit .vibeflow/specs/login-flow.md` — Audit implementation against the login-flow spec.

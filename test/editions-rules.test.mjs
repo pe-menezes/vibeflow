@@ -137,18 +137,45 @@ test('gen-spec description in all four editions mentions optional Rules: with so
   }
 });
 
-test('implement description in all four editions mentions oracle tests for Rules:', () => {
+test('implement description in all four editions mentions oracle tests and no-library example tests for Rules:', () => {
   for (const [edition, file] of editionFiles('implement')) {
     const desc = descriptionText(read(file), file);
     assert.ok(desc, `${edition} (${file}) must have a description`);
     assert.ok(desc.includes('Rules:'), `${edition}: implement description mentions Rules:`);
     assert.match(desc, /oracle tests?/i, `${edition}: implement description mentions oracle tests`);
+    assert.match(desc, /example tests?/i, `${edition}: implement description mentions example tests without a property-testing library`);
+    assert.match(desc, /without a property-testing library/i, `${edition}: implement description qualifies the no-library path`);
+    assert.match(desc, /\bid\b/i, `${edition}: implement description mentions citing the rule id`);
     assert.match(
       desc,
       /when the spec carries Rules:|optional|for Rules:/i,
       `${edition}: implement description does not present Rules: as mandatory`,
     );
   }
+});
+
+test('cursor and opencode READMEs implement line mentions oracle tests and no-library example tests', () => {
+  for (const file of ['cursor/README.md', 'opencode/README.md']) {
+    const lines = read(file).split('\n');
+    const implLines = lines.filter((line) => /\/vibeflow-implement\b/.test(line) && line.includes('Rules:'));
+    assert.ok(implLines.length > 0, `${file} must have an implement line mentioning Rules:`);
+    for (const line of implLines) {
+      assert.match(line, /oracle tests?/i, `${file}: implement line mentions oracle tests`);
+      assert.match(line, /example tests?/i, `${file}: implement line mentions example tests without a property-testing library`);
+      assert.match(line, /without a property-testing library/i, `${file}: implement line qualifies the no-library path`);
+      assert.match(line, /\bid\b/i, `${file}: implement line mentions citing the rule id`);
+    }
+  }
+});
+
+test('shared audit skill "What it does" summary names the mutation check on code covered by Rules:', () => {
+  const file = 'plugins/vibeflow/skills/audit/SKILL.md';
+  const lines = read(file).split('\n');
+  const summary = lines.find((line) => line.startsWith('**What it does:**'));
+  assert.ok(summary, `${file} must have a **What it does:** summary line`);
+  assert.match(summary, /sabotages risk code/i, `${file}: summary mentions sabotaging risk code`);
+  assert.match(summary, /mutation check/i, `${file}: summary mentions mutation check on code covered by Rules:`);
+  assert.ok(summary.includes('Rules:'), `${file}: summary mentions Rules:`);
 });
 
 test('no edition description or README claims Rules: are mandatory or leaks earlier vocabulary', () => {

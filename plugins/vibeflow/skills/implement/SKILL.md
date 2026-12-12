@@ -2,7 +2,8 @@
 name: implement
 description: >
   Implements a feature from its spec following all guardrails: budget, DoD,
-  anti-scope, pattern compliance, and oracle tests when the spec carries Rules:.
+  anti-scope, pattern compliance, and oracle tests (or example tests citing the
+  rule id without a property-testing library) when the spec carries Rules:.
   Runs a 9-phase pipeline, phases 0 to 8 (find spec → extract guardrails → load
   patterns → plan → implement → test → refine → self-verify DoD → finish).
   Use after gen-spec when you're ready to code. The agent
