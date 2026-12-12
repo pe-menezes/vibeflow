@@ -1,6 +1,6 @@
 ---
 name: vibeflow-gen-spec
-description: "Generates a technical spec with DoD (3-7 binary checks), scope, anti-scope, and applicable patterns. Grounded in .vibeflow/. Auto-splits specs that exceed budget or DoD limits. Use when requirements are clear and you're ready to define the implementation contract."
+description: "Generates a technical spec with DoD (3-7 binary checks, including optional Rules: with source and limits), scope, anti-scope, and applicable patterns. Grounded in .vibeflow/. Auto-splits specs that exceed budget or DoD limits. Use when requirements are clear and you're ready to define the implementation contract."
 ---
 
 # Vibeflow: Gen-Spec

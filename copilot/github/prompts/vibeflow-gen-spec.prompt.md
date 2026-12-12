@@ -1,6 +1,6 @@
 ---
 name: 'vibeflow-gen-spec'
-description: 'Generates a technical spec with DoD, scope, anti-scope, and applicable patterns from .vibeflow/.'
+description: 'Generates a technical spec with DoD (including optional Rules: with source and limits), scope, anti-scope, and applicable patterns from .vibeflow/.'
 agent: 'vibeflow-architect'
 ---
 
