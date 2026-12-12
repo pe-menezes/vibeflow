@@ -54,6 +54,11 @@ for (const lang of LANGS) {
     assert.ok(scenarios.includes('Source:'), `${lang}: cmdGenSpecScenarios mentions Source:`);
     assert.ok(scenarios.includes('Limits:'), `${lang}: cmdGenSpecScenarios mentions Limits:`);
     assert.ok(scenarios.includes('## Clarifications'), `${lang}: cmdGenSpecScenarios mentions ## Clarifications for unsourced rules`);
+    assert.match(
+      scenarios,
+      lang === 'en' ? /\buser decision\b/i : /\bdecisão do usuário\b/i,
+      `${lang}: cmdGenSpecScenarios names a user decision as a Source:`,
+    );
     assert.doesNotMatch(
       scenarios,
       /property that names its oracle|propriedade com o oráculo nomeado/i,
@@ -119,10 +124,15 @@ for (const lang of LANGS) {
     assert.ok(hotfix.includes('## Deviations'), `${lang}: cmdHotfixRedProof mentions ## Deviations`);
   });
 
-  test(`${lang}: prompt-pack carries Rules: from the DoD and the proof instruction`, () => {
+  test(`${lang}: prompt-pack carries Rules: verbatim from the DoD and the proof instruction`, () => {
     const t = load(lang);
     const pack = t.cmdPromptPackDesc;
     assert.ok(pack.includes('Rules:'), `${lang}: cmdPromptPackDesc mentions Rules:`);
+    assert.match(
+      pack,
+      lang === 'en' ? /\bverbatim\b/i : /\bliteralmente\b|\bliterais?\b|como estão/i,
+      `${lang}: cmdPromptPackDesc states Rules: are carried verbatim`,
+    );
     assert.match(pack, /\boracle\b/i, `${lang}: cmdPromptPackDesc mentions oracle proof instruction`);
   });
 

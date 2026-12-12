@@ -1,6 +1,6 @@
 ---
 name: 'vibeflow-implement'
-description: 'Implements a feature from its spec with guardrails: budget, DoD, anti-scope, pattern compliance, and oracle tests when the spec carries Rules:.'
+description: 'Implements a feature from its spec with guardrails: budget, DoD, anti-scope, pattern compliance, and oracle tests (or example tests citing the rule id without a property-testing library) when the spec carries Rules:.'
 agent: 'agent'
 ---
 
