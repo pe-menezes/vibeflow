@@ -153,7 +153,7 @@ test('hotfix: a bug in rule- or oracle-covered code enters the oracle first and 
     const rest = after(time1, "When a spec rule or an oracle test already covers the bug's code");
     assert.equal(
       rest,
-      ", add the regression first as a sequence in that oracle (or, without a property-testing library, as an example test that cites the rule's id) so it fails before the fix, and record in `## Deviations` why the oracle missed it: the action sequence did not reach the bug, the check did not look at the effect, or a rule was missing",
+      ", add the regression first as a sequence in that oracle (or, without a property-testing library, as an example test that cites the rule's id) so it fails before the fix, and record in `## Deviations` why the test missed it: the action sequence (in an example test, the case) did not reach the bug, the check (in an example test, the assertion) did not look at the effect, or a rule was missing",
       `${edition}/hotfix: oracle regression clause, to its end`,
     );
     clauses.push(rest);
@@ -294,8 +294,40 @@ test('L4 (hotfix): includes the no-library example-test regression path in every
     const rest = after(time1, "When a spec rule or an oracle test already covers the bug's code");
     assert.equal(
       rest,
-      ", add the regression first as a sequence in that oracle (or, without a property-testing library, as an example test that cites the rule's id) so it fails before the fix, and record in `## Deviations` why the oracle missed it: the action sequence did not reach the bug, the check did not look at the effect, or a rule was missing",
+      ", add the regression first as a sequence in that oracle (or, without a property-testing library, as an example test that cites the rule's id) so it fails before the fix, and record in `## Deviations` why the test missed it: the action sequence (in an example test, the case) did not reach the bug, the check (in an example test, the assertion) did not look at the effect, or a rule was missing",
       `${edition}/hotfix: oracle and no-library regression clause, to its end`,
+    );
+    clauses.push(rest);
+  }
+  assert.equal(clauses[1], clauses[0], 'cursor hotfix matches shared');
+  assert.equal(clauses[2], clauses[0], 'copilot hotfix matches shared');
+});
+
+// ------------------------------------------------------------ part 5c (N2, N3)
+
+test('N2 (CHANGELOG): the Unreleased hotfix line names the no-library regression path', () => {
+  const changelog = read('CHANGELOG.md');
+  const unreleased = changelog.slice(changelog.indexOf('### Unreleased'), changelog.indexOf('\n### ', changelog.indexOf('### Unreleased') + 1));
+  const line = unreleased.split('\n').find((l) => l.startsWith('- **`hotfix`, `quick` and `prompt-pack`**'));
+  assert.ok(line, 'CHANGELOG.md: the Unreleased hotfix line');
+  // Dropping the no-library clause from the hotfix line fails this.
+  assert.match(
+    line,
+    /without a property-testing library, as an example test that cites the rule's id/,
+    'CHANGELOG.md: hotfix line carries the no-library example-test path',
+  );
+});
+
+test('N3 (hotfix): Deviations gives the three reasons for an example test as well as for an oracle, in every edition', () => {
+  const clauses = [];
+  for (const [edition, path] of Object.entries(EDITIONS('hotfix'))) {
+    const time1 = flat(section(read(path), '## Time 1 — before touching code'));
+    const rest = after(time1, 'record in `## Deviations` why');
+    // Reverting to the oracle-only reasons (sequence/check) without the example-test ones fails this.
+    assert.equal(
+      rest,
+      ' the test missed it: the action sequence (in an example test, the case) did not reach the bug, the check (in an example test, the assertion) did not look at the effect, or a rule was missing',
+      `${edition}/hotfix: Deviations reasons for oracle and example test, to its end`,
     );
     clauses.push(rest);
   }

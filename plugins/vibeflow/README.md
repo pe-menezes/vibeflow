@@ -118,7 +118,7 @@ them, and the expansion in that terminal was not checked for this edition.
 | `analyze` | Deep-analyzes the codebase and builds `.vibeflow/` project knowledge |
 | `discover` | Turns a vague idea into a focused PRD through a short dialogue |
 | `gen-spec` | Produces an implementation contract with binary DoD (including optional `Rules:` with source and limits) and anti-scope |
-| `implement` | Implements an approved spec within its budget and patterns, proving `Rules:` with oracle tests; `--loop` runs the execution loop |
+| `implement` | Implements an approved spec within its budget and patterns, proving `Rules:` with oracle tests (or example tests citing the rule id without a property-testing library); `--loop` runs the execution loop |
 | `audit` | Checks DoD, patterns, tests, `Rules:` proofs with a mutation check on rule-covered code, and the destructive-operation Critical Gate from a review package; `--reaudit` checks a fix round |
 | `hotfix` | Fixes an evidenced defect with a trace document and regression test |
 | `prompt-pack` | Creates a self-contained handoff for another agent or task (carries `Rules:` and their proof instructions) |
