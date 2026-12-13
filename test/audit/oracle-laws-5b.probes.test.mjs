@@ -250,3 +250,98 @@ test('N5: a numbered line deeper than the label, after a bullet ended the block,
 test('N6: a fenced example under a rule keeps the rules after it in the lock', () => {
   heldOrRefused(dod(['1. Deleting works.', '   Rules:', ...R1('   '), '     ```js', '     deleteTask(id)', '     ```', `   - R2 ${T2}`]), 'fence under R1');
 });
+
+// Probes of the 5b re-audit 3 (.vibeflow/audits/oracle-laws-5b-reaudit-3.md), on the invariant of
+// fix 3 (`refuseLooseRules` in rules-lock.mjs). Each case is a rule the author wrote as a rule that
+// today's code leaves out of the lock in silence; `heldOrRefused` above is the contract of decision
+// 17:57 ("a trava pode recusar a mais, mas nunca perder regra em silêncio").
+const lockedR2 = ['1. Deleting works.', '   Rules:', ...R1('   '), '   - R2 For every list, the order of the tasks is kept.', '     Source: the PRD', '     Limits: none'];
+
+// Contract: a rule written under a later heading with an id the lock already holds for another rule (a spec whose second part numbers its rules from R1 again) is refused with 64 or held, as the reader refuses the same id written twice under Rules: labels ("rule id R2 appears twice"); in the bulleted DoD of a later part, after the next DoD bullet ended its block, e56e2a3 and fe2d802 refused it with 64.
+// Breaks when: the invariant passes every rule-like line whose id is locked once a heading sits between the locked rule and the line (rules-lock.mjs, `heading < ruleAt.get(id)` in refuseLooseRules), today's code: a citation and a second rule with the same id read the same, `record` locks the first R2 only and a change in the second passes `check` with 0.
+// Not covered by: the executor's tests and the A2 narrow probe write the held id under a later heading only as a citation ("- R1 is covered by ..."), and the fix's fuzz (f3/fuzz3.mjs) checks the invariant from outside by id, so a reused id always reads as held.
+test('F1: a rule that reuses a locked id under a later heading is refused or held, not passed as a citation', { todo: 'finding F1 of the 5b re-audit 3: a locked id written again as a rule under a later heading passes as a citation; in the bullet-end shape e56e2a3 and fe2d802 exited 64' }, () => {
+  heldOrRefused(dod([...lockedR2, '', '### Undo', '', '- Undoing works.', '  - Rules:', '    - R3 For every undo, the task comes back.', '- The suite passes.', `    - R2 ${T2}`, '      Source: the PRD'], []), 'bullet end in a later section');
+  heldOrRefused(dod([...lockedR2, '', '### Part 2', '', '#### Rules', '', `- R2 ${T2}`, '  Source: the PRD'], []), '"#### Rules" in a later section');
+  heldOrRefused(dod([...lockedR2, '', '### Part 2', '', '2. Undoing works.', '   rules:', `   - R2 ${T2}`, '     Source: the PRD'], []), '"rules:" in a later section');
+});
+
+// Contract: rules written under a label that reads as a rules label to a person ("Rule:" over a single rule, "Rules (from the PRD):", "**Rules (R1-R2):**", "Rules for deleting:", a heading "### Rules (R1-R2)") are refused with 64 or held, as decision 19:28 asked for the labels of L1 ("é regra saindo da trava em silêncio, a classe que faz a reauditoria completa parar a frente").
+// Breaks when: the scan starts only at a line LABEL_LIKE matches (rules-lock.mjs: "rules" alone after the markers, with an optional colon), today's code: with no other label above, nothing is scanned, `record` writes `Rules lock: none` with no ignored: line and a change in R2 passes `check` with 0.
+// Not covered by: the executor's ten label tests write only the forms LABEL_LIKE was written from ("> Rules:", "rules:", "*Rules:*", "_Rules:_", "1. Rules:", "2. **Rules:**", "Rules", "Rules :", "### Rules").
+test('F2: rules under a label LABEL_LIKE does not match are refused or held', { todo: 'finding F2 of the 5b re-audit 3: a label with a word or a note after "Rules", or "Rule:", starts no scan, and its rules leave the lock in silence, as at e56e2a3' }, () => {
+  for (const label of ['Rule:', 'Rules (from the PRD):', '**Rules (R1-R2):**', 'Rules for deleting:']) {
+    heldOrRefused(dod(['1. Deleting works.', `   ${label}`, ...R1('   '), `   - R2 ${T2}`, '     Source: the PRD']), label);
+  }
+  heldOrRefused(dod(['1. Deleting works.', '', '### Rules (R1-R2)', '', `- R2 ${T2}`, '  Source: the PRD']), '### Rules (R1-R2)');
+});
+
+// Contract: after the next DoD bullet ended a Rules: block, a rule the author wrote in a list or table form the reader does not read ("- [ ] R2" in a checklist DoD, "- (R2)", "R2" with no marker, "• R2" pasted from a document, "-R2", a table row "| R2 |") is refused with 64 or held; at e56e2a3 every one of these specs exited 64 (the bullet without an id mixed into the block), as the N4 forms did.
+// Breaks when: the invariant reads only RULE_LIKE (rules-lock.mjs: a list marker, at most three of `*_\`[` and the id), today's code: each line is outside every block and outside the scan, `record` locks R1 only and a change in R2 passes `check` with 0.
+// Not covered by: the N4 tests and probe write only forms RULE_LIKE was written from; fix 3's progress counts "| R2 |", "-R2" and "• R2" as held in R1, which is true only inside the block.
+test('F3: after a bullet ended a Rules: block, a rule written in a form RULE_LIKE does not read is refused or held', { todo: 'finding F3 of the 5b re-audit 3: these rule forms leave the lock in silence after a bullet end; e56e2a3 exited 64' }, () => {
+  for (const bullet of ['- [ ] R2', '- (R2)', 'R2', '• R2', '-R2', '| R2 |']) {
+    heldOrRefused(dod([...endedByBullet, `    ${bullet} ${T2}`], []), bullet);
+  }
+});
+
+// Probes of the 5b re-audit 3 that close sabotages of the fix 3 code that survived test/rules-lock.test.mjs,
+// the 3a, 3b, 4 and 5b probes, the loop probes, test/loop-scripts.test.mjs, test/rules-part3-contracts.test.mjs
+// and test/site-rules.test.mjs (Z2, Z4, Z9, Z13 and Z24 in the report). They pass today.
+
+// Contract: --help, "Under a label the reader does not read, the refusal also says to write that label "Rules:"", and decision 19:23 (the refusal says how to resolve): the hint names the label right above the refused line, also when a label the reader reads came first in the spec.
+// Breaks when: the scan keeps the first label it met (`label = label || {...}` in refuseLooseRules): after a read Rules: block, a rule under a later "#### Rules" heading is refused without the hint, and the person is told to write under a Rules: label, which the line already sits under.
+// Not covered by: the executor's ten label tests have one label per spec, the unread one.
+test('Z2: under an unread label that follows a read one, the refusal names the unread label', () => {
+  scratch((dir) => {
+    const before = dod([...lockedR2, '', '### Undo', '', '#### Rules', '', '- R3 For every undo, the task comes back.'], []);
+    const at = before.split('\n').indexOf('#### Rules') + 1;
+    const spec = join(dir, 'spec.md');
+    writeFileSync(spec, before);
+    const record = lock(dir, 'record', spec, join(dir, 'ledger.md'));
+    assert.equal(record.status, 64, record.out);
+    assert.match(record.stderr.replace(/\s+/g, ' '), new RegExp(`rule R3 sits outside every Rules: block.* The label at line ${at} is not read as one`));
+  });
+});
+
+// Contract: the rule-like line of fix 3 takes up to three decoration characters before the id (`**`, `__`, `*`, `_`, a backtick or `[`, as "- **[R2]**", "- ***R2***", "- __*R2*__"), so after a bullet ended the block these ids are refused or held, as N4's forms are.
+// Breaks when: the decoration takes two characters at most (`[*_\`[]{0,2}` in RULE_LIKE): each of these lines is outside the scan, `record` locks R1 only and a change in R2 passes `check` with 0.
+// Not covered by: the N4 tests and probe use one or two decoration characters.
+test('Z4: after a bullet ended the block, an id under three decoration characters is refused or held', () => {
+  for (const bullet of ['- **[R2]**', '- ***R2***', '- __*R2*__']) {
+    heldOrRefused(dod([...endedByBullet, `    ${bullet} ${T2}`], []), bullet);
+  }
+});
+
+// Contract: --help, "a line that opens with a list marker ... and an id R<n> ... names a rule the lock holds, or record and check exit 64 with that id and line": a "+ R3" line the reader keeps as text of R1 still names R3, which the lock does not hold.
+// Breaks when: the invariant lets an id the lock does not hold pass inside a rule's text (`!ruleAt.has(id) && !lockText.has(i + 1)`): `record` locks R1 with "+ R3 ..." inside it and says nothing of R3.
+// Not covered by: the executor's tests put the unheld id outside every rule, after a bullet end or in a later section.
+test('Z9: a "+ R3" line inside the text of R1 names a rule the lock does not hold and exits 64', () => {
+  scratch((dir) => {
+    const before = dod(['1. Deleting works.', '   Rules:', ...R1('   '), '     + R3 For every undo, the task comes back.']);
+    const spec = join(dir, 'spec.md');
+    writeFileSync(spec, before);
+    const record = lock(dir, 'record', spec, join(dir, 'ledger.md'));
+    assert.equal(record.status, 64, record.out);
+    assert.match(record.stderr, /rule R3 sits outside every Rules: block/);
+  });
+});
+
+// Contract: a locked id written again as a rule in its own section is refused (the executor's "a locked id written again outside its rule in the same section exits 64"), and a line inside a code fence is an example, not a heading: a "# run it" comment in a fence between the two does not make them two sections.
+// Breaks when: the scan reads headings inside fences (the heading test before the fence skip in refuseLooseRules): the shell comment counts as a later heading, the second R2 passes as a citation, and a change in it passes `check` with 0.
+// Not covered by: the executor's same-section test has no fence between the rule and the line written again.
+test('Z13: a "#" comment inside a code fence does not start a new section for the same-section refusal', () => {
+  heldOrRefused(dod([...lockedR2, '```sh', '# run it', 'npm test', '```', `   - R2 ${T2}`], []), 'fence with a shell comment');
+});
+
+// Contract: I4 and decision 18:29: a Decision: accepts a rule change only when it starts the line, cites Rules: and names the id; a Decision: line that names R1 without citing Rules: accepts nothing.
+// Breaks when: `check` takes every Decision: line after the lock, Rules: cited or not (`DECISION.test(ledger[i])` alone): a change in R1 passes with 0 under "Decision: R1 amended".
+// Not covered by: every Decision: line in the executor's tests and in the 3a probes cites Rules:; the probe on a Decision: on another subject (L3 of the 3a probes) cites Rules: in passing and names no id.
+test('Z24: a Decision: that names R1 without citing Rules: accepts no change to R1', () => {
+  scratch((dir) => {
+    const before = dod(['1. Deleting works.', '   Rules:', ...R1('   ')]);
+    const { check } = scenario(dir, { before, after: changeR1(before), ledgerAfter: 'Decision: R1 amended — why: the user said so — cost if wrong: one round\n' });
+    assert.equal(check.status, 1, check.out);
+    assert.match(check.stdout, /^changed: R1$/m);
+  });
+});
