@@ -323,6 +323,93 @@ for (const [where, pad] of [['column 0', ''], ['column 3', '   ']]) {
   });
 }
 
+// RB1 (part 5b): a numbered line deeper than the label, written before the first rule, is text
+// of the block, so the rules below it stay in the lock.
+// Breaks when: `feed` ends the block at any numbered line while the block has no rule yet
+// (`|| block.rules.length === 0` back in the end condition): record writes "Rules lock: none".
+test('RB1: a numbered line deeper than the Rules: label before the first rule keeps R1 in the lock', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    const text = (limits) => spec({ rule1: ['     1. read the case below', ...RULE_1.map((line) => line.replace('the order', limits))], rule2: [] });
+    writeFileSync(specPath, text('the order'));
+    const record = run(dir, 'record', specPath, ledger);
+    assert.equal(record.status, 0, record.out);
+    assert.doesNotMatch(record.stdout, /^ignored:/m);
+    assert.match(lockLine(ledger), /^Rules lock: [0-9a-f]{64} — R1 [0-9a-f]{8}$/);
+    writeFileSync(specPath, text('the count'));
+    const result = run(dir, 'check', specPath, ledger);
+    assert.equal(result.status, 1, result.out);
+    assert.match(result.stdout, /^changed: R1$/m);
+  });
+});
+
+// RA3 (part 5b): in a DoD written as bullets, the next DoD bullet ends the Rules: block: at the
+// column of a "- Rules:" label or left of it, or left of a "Rules:" label, and left of every rule's dash.
+// Breaks when: only a numbered line, a field label or a heading ends the block, so the next DoD
+// bullet is read as a bullet without an id under Rules: and record exits 64.
+for (const [shape, label, dash] of [['"- Rules:" label', '  - Rules:', '    '], ['"Rules:" label', '  Rules:', '  ']]) {
+  test(`RA3: in a DoD written as bullets, the next DoD bullet ends a ${shape} block`, () => {
+    scratch((dir) => {
+      const specPath = join(dir, 'spec.md');
+      const ledger = join(dir, 'ledger.md');
+      const text = (limits, last) => [
+        '# Spec', '', '## Definition of Done', '',
+        '- Deleting works — tests pass.',
+        label,
+        `${dash}- R1 For every sequence of deletes, the store holds the tasks not deleted.`,
+        `${dash}  Source: the PRD`,
+        `${dash}  Limits: ${limits}`,
+        `- ${last}`,
+        '', '## Scope', '', 'Deleting.', '',
+      ].join('\n');
+      writeFileSync(specPath, text('none', 'The suite passes.'));
+      const record = run(dir, 'record', specPath, ledger);
+      assert.equal(record.status, 0, record.out);
+      assert.match(lockLine(ledger), /^Rules lock: [0-9a-f]{64} — R1 [0-9a-f]{8}$/);
+      writeFileSync(specPath, text('none', 'The whole suite passes, twice.'));
+      assert.equal(run(dir, 'check', specPath, ledger).status, 0, 'the next DoD bullet is not part of R1');
+      writeFileSync(specPath, text('the order', 'The suite passes.'));
+      const result = run(dir, 'check', specPath, ledger);
+      assert.equal(result.status, 1, result.out);
+      assert.match(result.stdout, /^changed: R1$/m);
+    });
+  });
+}
+
+// RA3 (part 5b), the other side: a bullet without an id at a rule's dash column is still a
+// malformed rule, even when that column is the label's.
+// Breaks when: the RA3 condition ends the block at the label's column without asking that the
+// bullet sit left of every rule's dash, so "- **R2** ..." under "- Rules:" leaves the lock in silence.
+test('RA3: a bullet without an id at the dash column of the rules still exits 64', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    writeFileSync(specPath, [
+      '# Spec', '', '## Definition of Done', '',
+      '- Rules:',
+      '- R1 For every sequence of deletes, the store holds the tasks not deleted.',
+      '  Source: the PRD',
+      '- **R2** For every task id, deleting it twice equals deleting it once.',
+      '', '## Scope', '', 'Deleting.', '',
+    ].join('\n'));
+    const record = run(dir, 'record', specPath, ledger);
+    assert.equal(record.status, 64, record.out);
+    assert.match(record.stderr, /spec\.md:8: a line under Rules: that is not a rule/);
+  });
+});
+
+// RH1 and RA3 (part 5b): --help says where the bullet that ends a rule sits, and that the next
+// DoD bullet ends the block.
+// Breaks when: the top paragraph of --help goes back to "up to the next bullet" with no column.
+test('--help says a bullet deeper than the dash is text of the rule, and where a DoD bullet ends the block', () => {
+  scratch((dir) => {
+    const help = flat(run(dir, '--help').stdout);
+    assert.match(help, /up to the next bullet at the dash's column or left of it \(a bullet deeper than the dash is text of the rule\)/);
+    assert.match(help, /A bullet without an id ends the block when it sits left of every rule's dash and at the column of a "- Rules:" label or left of it, or left of a "Rules:" label: it is the next DoD item\./);
+  });
+});
+
 test('check names a rule that came in and one that went out', () => {
   scratch((dir) => {
     const specPath = join(dir, 'spec.md');
@@ -466,6 +553,24 @@ test('a spec that loses its rules after the lock names each one as removed', () 
     assert.match(result.stdout, /^removed: R1$/m);
     assert.match(result.stdout, /^removed: R2$/m);
   });
+});
+
+// RA2 (part 5b): a change that carries no rule id is never accepted, Decision: or not.
+// Breaks when: check accepts whenever no id is left open, without asking for at least one id, so
+// a lock without per-rule hashes and a spec that lost every rule pass with 0 and a "Run now:" line.
+test('RA2: a lock without per-rule hashes and a spec that lost every rule exits 1, even with a Decision:', () => {
+  for (const decision of ['', 'Decision: amended `Rules:` — why: the user said so — cost if wrong: one round\n']) {
+    scratch((dir) => {
+      const specPath = join(dir, 'spec.md');
+      const ledger = join(dir, 'ledger.md');
+      writeFileSync(specPath, spec({ rule1: [], rule2: [] }).replace('   Rules:\n', ''));
+      writeFileSync(ledger, `Rules lock: ${'a'.repeat(64)}\n${decision}`);
+      const result = run(dir, 'check', specPath, ledger);
+      assert.equal(result.status, 1, result.out);
+      assert.doesNotMatch(result.stdout, /^Run now:/m);
+      assert.match(result.stdout, /with no Decision: line that cites Rules:/);
+    });
+  }
 });
 
 // --- errors in the call ---

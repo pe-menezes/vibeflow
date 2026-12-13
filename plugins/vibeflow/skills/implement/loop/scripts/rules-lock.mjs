@@ -18,10 +18,13 @@ const USAGE = `usage: rules-lock.mjs record <spec> <ledger>
 
 A rule is a bullet "- R<n> ..." under a "Rules:" label of the spec (also "**Rules:**",
 "- Rules:" or "Rules: <note>"), in any column, with every line after it up to the next
-bullet, the next DoD field label (Scenarios:, Rules:, Risk code:, Documents to read:), the
+bullet at the dash's column or left of it (a bullet deeper than the dash is text of the
+rule), the next DoD field label (Scenarios:, Rules:, Risk code:, Documents to read:), the
 next numbered DoD item or the next heading: its Source:, its Limits: and any other line, a
 Note: or free text, in any column. A numbered line ends the block only at the column of the
-Rules: label or left of it; deeper, inside a rule, it is text of the rule. Its text
+Rules: label or left of it; deeper, inside a rule, it is text of the rule. A bullet without
+an id ends the block when it sits left of every rule's dash and at the column of a
+"- Rules:" label or left of it, or left of a "Rules:" label: it is the next DoD item. Its text
 is normalized: each line without the spaces at its ends, inner runs of spaces joined into
 one, the lines joined with a line break. A "Rules:" inside a code fence is an example, not
 a field; a fence left open exits 64. A "Rules:" label with no "- R<n>" bullet under it is
@@ -87,27 +90,32 @@ function closesFence(line, open) {
 }
 
 // Feeds one line to the open Rules: block. Returns false when the line ends the block: the
-// next numbered DoD item (a numbered line at the label's column or left of it, or any numbered
-// line before the first rule), another Rules: label, or another DoD field label (Scenarios:,
-// Risk code:, Documents to read:). A `- R<n>` bullet in any column opens a rule; every other
-// line after it, in any column, belongs to it (its Source:, its Limits:, a Note:, free text)
-// up to the next bullet at the dash's column or left of it; a bullet deeper than the dash is
-// part of the rule. Any other bullet is kept aside: a block that mixes it with rules is
-// refused when the block closes. Before the first rule, a line of text left of the label ends
-// the block.
+// next numbered DoD item (a numbered line at the label's column or left of it), the next DoD
+// bullet (see below), another Rules: label, or another DoD field label (Scenarios:, Risk code:,
+// Documents to read:). A `- R<n>` bullet in any column opens a rule; every other line after
+// it, in any column, belongs to it (its Source:, its Limits:, a Note:, free text) up to the
+// next bullet at the dash's column or left of it; a bullet deeper than the dash is part of the
+// rule. A bullet without an id is the next DoD item, and ends the block, when it sits left of
+// every rule's dash and at the column of a "- Rules:" label or left of it, or left of a
+// "Rules:" label (whose rules may hang at its own column). Any other bullet is kept aside: a
+// block that mixes it with rules is refused when the block closes. Before the first rule, a
+// line of text left of the label ends the block.
 function feed(block, line, number, inDod) {
   if (!line.trim()) return true;
   if (RULES_LABEL.test(line) || DOD_LABEL.test(line)) return false;
   const indent = indentOf(line);
-  // A numbered line is the next DoD item only at the label's column or left of it; deeper, once
-  // a rule is open, it is text of the rule. Before the first rule, any numbered line ends the block.
-  if (NUMBERED.test(line) && (indent <= block.indent || block.rules.length === 0)) return false;
+  // A numbered line is the next DoD item only at the label's column or left of it; deeper, before
+  // or inside a rule, it is text of the block.
+  if (NUMBERED.test(line) && indent <= block.indent) return false;
   const rule = RULE_LINE.exec(line);
   if (rule) {
     block.rule = { id: rule[1], lines: [line], line: number, dash: indent };
     block.rules.push(block.rule);
     return true;
   }
+  if (BULLET.test(line)
+    && (block.bulleted ? indent <= block.indent : indent < block.indent)
+    && block.rules.every((open) => indent < open.dash)) return false;
   if (inDod && PROPERTY.test(line)) block.properties += 1;
   if (BULLET.test(line) && !(block.rule && indent > block.rule.dash)) {
     block.others.push({ line: number, text: line.trim().slice(0, 80) });
@@ -133,7 +141,7 @@ function parseSpec(text, path) {
   const hasDod = lines.some((line) => DOD_HEADING.test(line));
   let dodLevel = 0;
   let inDod = !hasDod;
-  let block = null; // { label, line, indent, rule, rules, others, properties }
+  let block = null; // { label, line, indent, bulleted, rule, rules, others, properties }
 
   const close = () => {
     if (!block) return;
@@ -187,7 +195,7 @@ function parseSpec(text, path) {
     }
 
     if (RULES_LABEL.test(line)) {
-      block = { label: line.trim().slice(0, 80), line: i + 1, indent: indentOf(line), rule: null, rules: [], others: [], properties: 0 };
+      block = { label: line.trim().slice(0, 80), line: i + 1, indent: indentOf(line), bulleted: BULLET.test(line), rule: null, rules: [], others: [], properties: 0 };
       continue;
     }
     if (inDod && PROPERTY.test(line)) properties += 1;
@@ -301,14 +309,16 @@ function check(specPath, ledgerPath) {
   }
   const ids = [...new Set(changes.flatMap((change) => change.ids))];
   const open = ids.filter((id) => !decisions.some((decision) => names(decision.line, id)));
-  if (open.length === 0) {
+  // A Decision: accepts a change only by naming its ids: a change with no id to name (a lock
+  // without per-rule hashes and a spec with no rules left) is never accepted.
+  if (ids.length > 0 && open.length === 0) {
     const at = decisions.filter((decision) => ids.some((id) => names(decision.line, id))).map((decision) => decision.at);
     console.log(`The rules changed after the lock (ledger line ${lockAt + 1}); the Decision: line(s) citing Rules: at ledger line(s) ${at.join(', ')} name ${ids.join(', ')} and accept the change.`);
     console.log('A Decision: accepts only the change in front of it: record the lock again now, so the next change needs a decision of its own.');
     console.log(`Run now: rules-lock.mjs record ${specPath} ${ledgerPath}`);
     return 0;
   }
-  console.log(`The rules changed after the lock (ledger line ${lockAt + 1}) with no Decision: line that cites Rules: and names ${open.join(', ')}. Take the change to the person, or amend the spec with a Decision: line that cites Rules: and names the id of each rule that changed, came in or went out.`);
+  console.log(`The rules changed after the lock (ledger line ${lockAt + 1}) with no Decision: line that cites Rules: and names ${open.length ? open.join(', ') : 'the rules (the change has no rule id a Decision: could name: record the lock again with the person)'}. Take the change to the person, or amend the spec with a Decision: line that cites Rules: and names the id of each rule that changed, came in or went out.`);
   return 1;
 }
 
