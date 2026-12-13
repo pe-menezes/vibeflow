@@ -235,8 +235,10 @@ test('L3: a Decision: on another subject that quotes Rules: in passing accepts n
 
 // Re-audit 1 of part 3a (fix commit d605adb). Two sabotages on the paths the fix changed survived
 // test/rules-lock.test.mjs, this file and test/audit/implement-loop.probes.test.mjs (M7 and M8 of the
-// re-audit report); the two probes right below kill them. The three after them are `todo` probes of
-// gaps the fix opened or left (RA1, RA2 and RA3 of that report).
+// re-audit report); the two probes right below kill them. The three after them are probes of gaps
+// the fix opened or left (RA1, RA2 and RA3 of that report), written as `todo`; all three are closed:
+// RA1 by fix 2 (d9e0b62), RA2 and RA3 by part 5b, which also closed RB1 (re-audit 2, the last probe
+// of this file), and each now runs as a test.
 
 // Contract: a `Decision:` names a rule by its id as a whole word (I4, decision of 18:29: it "names the id of each rule that changed"), so a decision about R10 does not accept a change to R1.
 // Breaks when: the id test loses its right boundary (sabotage M7: `R1` matches inside `R10`), so a decision on one rule opens the gate for every rule whose id is a prefix of it.
@@ -290,7 +292,7 @@ test('RA1: a numbered list nested in a rule keeps it and the Source: and Limits:
 // Contract: a change with no rule id to name is never accepted without a decision: a lock line without per-rule hashes (the shape `parseLock` still reads) followed by a spec that lost every rule exits 1, as in round 0.
 // Breaks when: acceptance is "no id left open" and the change carries no ids, so the empty list counts as accepted and `check` exits 0 with "at ledger line(s)  name  and accept the change" and a `Run now:` line, with no `Decision:` in the ledger.
 // Not covered by: every ledger in test/rules-lock.test.mjs is written by `record`, which always writes per-rule hashes when the spec has rules.
-test('RA2: a lock without per-rule hashes and a spec that lost every rule exits 1 with no decision', { todo: 'RA2 (re-audit 1 of 3a), low: open; today check exits 0 and prints Run now' }, () => {
+test('RA2: a lock without per-rule hashes and a spec that lost every rule exits 1 with no decision', () => {
   const before = specWith(['   Rules:', '   - R1 For every sequence of deletes, the store holds the tasks not deleted.', '     Source: the PRD', '     Limits: none']);
   const after = specWith(['   Scenarios:', '   WHEN the task exists THE SYSTEM SHALL remove it']);
   scratch((dir) => {
@@ -308,7 +310,7 @@ test('RA2: a lock without per-rule hashes and a spec that lost every rule exits 
 // Contract: the label `- Rules:` counts (I4, decision of 18:29), and its bullets belong to the block "até o próximo rótulo, item do DoD ou título": in a DoD written as bullets, the next DoD bullet ends the block, so `record` locks R1 and a change in its Limits: makes `check` exit 1.
 // Breaks when: only a numbered line ends the block, so the next DoD bullet, left of the rule's dash, is read as a bullet without an id under Rules: and `record` exits 64 naming a DoD check ("- The suite passes.") as a malformed rule.
 // Not covered by: every spec in test/rules-lock.test.mjs and in this file numbers its DoD checks.
-test('RA3: in a DoD written as bullets, the next DoD bullet ends a "- Rules:" block', { todo: 'RA3 (re-audit 1 of 3a), low: open; today record exits 64 on the next DoD bullet' }, () => {
+test('RA3: in a DoD written as bullets, the next DoD bullet ends a "- Rules:" block', () => {
   const before = '# Spec\n\n## Definition of Done\n\n- Deleting works — tests pass.\n  - Rules:\n    - R1 For every sequence of deletes, the store holds the tasks not deleted.\n      Source: the PRD\n      Limits: none\n- The suite passes.\n\n## Scope\n\nDeleting.\n';
   scratch((dir) => {
     const { record, check } = recordThenCheck(dir, before, before.replace('Limits: none', 'Limits: the order'));
@@ -343,7 +345,7 @@ test('a numbered list deeper than the Rules: label but not deeper than the dash 
 // Contract: a `- R<n>` bullet under a `Rules:` label is a rule, and a rule never leaves the lock in silence (I4; loop/README.md and --help: "A numbered line ends the block only at the column of the Rules: label or left of it"): a numbered line deeper than the label written before the first rule does not take the rules below it out of the lock. A change in R1 makes `check` exit 1 naming it, or the shape is refused with 64.
 // Breaks when: a numbered line deeper than the label ends the block while the block has no rule yet (`|| block.rules.length === 0` in `feed`, kept by fix briefing 2 as "o comportamento de hoje"), so the block closes empty, `record` writes `Rules lock: none` with an `ignored:` line that says the label "has no - R<n> bullet under it", R1 is read outside any block, and every later change to R1 passes `check` with 0. Same in round 0 (70592dc) and fix 1 (5ff4321).
 // Not covered by: no spec in test/rules-lock.test.mjs or in this file has a numbered line between `Rules:` and its first rule; sabotage S3 of re-audit 2 (dropping that clause) survived every test and, over 59 scenarios, changed only this shape, from 0 to 1.
-test('RB1: a numbered line deeper than the Rules: label before the first rule keeps the rules below it in the lock', { todo: 'RB1 (re-audit 2 of 3a), low: open; today record writes "Rules lock: none" with an ignored: line and check exits 0' }, () => {
+test('RB1: a numbered line deeper than the Rules: label before the first rule keeps the rules below it in the lock', () => {
   const before = specWith(['   Rules:', '     1. read the two cases below', '   - R1 For every sequence of deletes, the store holds the tasks not deleted.', '     Source: the PRD', '     Limits: none']);
   for (const after of [before.replace('not deleted.', 'deleted.'), before.replace('Limits: none', 'Limits: the order')]) {
     scratch((dir) => {
