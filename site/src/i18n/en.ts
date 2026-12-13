@@ -367,7 +367,7 @@ export default {
   cmdImplementPhase7: 'Self-verify DoD: checks each DoD item with evidence. Reports overall status.',
   cmdImplementPhase8: 'Finish: summarizes DoD, budget, and tests, and suggests /vibeflow:audit as the next step.',
   cmdLoopMode: 'Loop mode',
-  cmdImplementLoop: 'Phases 0 to 3 run as above; in place of phases 4 to 8, the session becomes the orchestrator of the execution loop: an executor implements in a fresh session and the independent audit runs in another. When the spec carries Rules:, rules-lock.mjs locks the approved rules across rounds; specs without Rules: keep running as before.',
+  cmdImplementLoop: 'Phases 0 to 3 run as above; in place of phases 4 to 8, the session becomes the orchestrator of the execution loop: an executor implements in a fresh session and the independent audit runs in another. rules-lock.mjs freezes the whole spec during each part, its Rules: included, and a change to the spec needs a Decision: line in the ledger that cites the new hash of the spec; specs without Rules: keep running as before.',
   cmdImplementLoopConfig: 'In the front matter of .vibeflow/loop/config.md, turns the loop on for the project.',
   cmdImplementNoLoop: 'Turns the loop off for one run, even with the config on.',
   cmdImplementLoopStopLabel: 'Before phase 0',

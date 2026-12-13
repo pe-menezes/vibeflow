@@ -10,7 +10,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,7 +22,6 @@ const EDITIONS = (workflow) => ({
   cursor: `cursor/skills/vibeflow-${workflow}/SKILL.md`,
   copilot: `copilot/github/prompts/vibeflow-${workflow}.prompt.md`,
 });
-const LOCK = 'plugins/vibeflow/skills/implement/loop/scripts/rules-lock.mjs';
 
 // The text under a heading, up to the next heading of the same or a higher level,
 // headings inside a code fence not counted.
@@ -95,20 +93,17 @@ test('F6: the pack carries "the rule decides" and the preservation red of phase 
     }
   });
 
-// Contract: I5 of the spec: a spec written before `Rules:` is one thing for the three readers that meet it. The line the lock counts as "written before Rules:" (`rules-lock.mjs`) is the line implement proves as before (phase 4) and gen-spec converts when it rewrites the spec, so each names the same form, "for any <input space>, <invariant>", under a DoD check.
-// Breaks when: one reader rewords the form (gen-spec converts "for all …", implement proves "for any …") and an older spec is converted by one, proven by another and recorded by the third under different names, so a property line can be locked as a rule, dropped, or proven with the oracle's demands.
-// Not covered by: test/rules-part3-contracts.test.mjs pins implement's and gen-spec's sentences to constants written by hand, and test/rules-lock.test.mjs pins the script's ledger line; no test reads the three forms side by side, and the script's own statement of the form is its --help.
-test('I5: implement, gen-spec and rules-lock name the same pre-Rules: property line, in every edition', () => {
-  const help = spawnSync(process.execPath, [join(ROOT, LOCK), '--help'], { encoding: 'utf8' });
-  const helpText = flat(`${help.stdout}${help.stderr}`);
-  const lockForm = /\("(for any [^"]+)" under a DoD check\)/.exec(helpText)?.[1];
-  assert.ok(lockForm, 'rules-lock --help names the property form it counts');
+// Contract: I5 of the spec: a spec written before `Rules:` is one thing for the two readers that meet it. The line implement proves as before (phase 4) is the line gen-spec converts when it rewrites the spec, so both name the same form, "for any <input space>, <invariant>", under a DoD check, in every edition. Rewritten in part 5b (hash): the lock stopped counting property lines when it began to freeze the whole spec by its sha256, so its leg of this contract left with its reader; the two prompts keep theirs with the same strength.
+// Breaks when: one reader rewords the form (gen-spec converts "for all …", implement proves "for any …") and an older spec is converted by one and proven by the other under different names, so a property line can be dropped or proven with the oracle's demands.
+// Not covered by: test/rules-part3-contracts.test.mjs pins implement's and gen-spec's sentences to constants written by hand; no test reads the two forms side by side.
+test('I5: implement and gen-spec name the same pre-Rules: property line, in every edition', () => {
+  const form = 'for any <input space>, <invariant>';
   for (const edition of Object.keys(EDITIONS('implement'))) {
     const phase4 = flat(section(read(EDITIONS('implement')[edition]), '## Phase 4: Implement'));
     const implementForm = /A property line in the form "([^"]+)" under a DoD check/.exec(phase4)?.[1];
-    assert.equal(implementForm, lockForm, `${edition}: implement proves the form the lock counts`);
+    assert.equal(implementForm, form, `${edition}: implement proves the I5 form`);
     const genSpec = flat(read(EDITIONS('gen-spec')[edition]));
     const genSpecForm = /When rewriting a spec that carries a property line in the form "([^"]+)"/.exec(genSpec)?.[1];
-    assert.equal(genSpecForm, lockForm, `${edition}: gen-spec converts the form the lock counts`);
+    assert.equal(genSpecForm, implementForm, `${edition}: gen-spec converts the form implement proves`);
   }
 });
