@@ -207,3 +207,25 @@ test('no edition description or README claims Rules: are mandatory or leaks earl
     );
   }
 });
+
+test('R1 (part 5c): shared audit "What it does" says who runs sabotage and mutation check, without the ambiguous "by hand" parenthesis', () => {
+  const file = 'plugins/vibeflow/skills/audit/SKILL.md';
+  const summary = read(file).split('\n').find((line) => line.startsWith('**What it does:**'));
+  assert.ok(summary, `${file} must have a **What it does:** summary line`);
+  // Restoring "(by hand, with `--probes`)" fails this.
+  assert.doesNotMatch(summary, /\(by hand, with `--probes`\)/, `${file}: ambiguous "(by hand, with --probes)" removed`);
+  // Dropping the project's mutation tool from the summary fails this.
+  assert.match(summary, /the project's mutation tool first where it has one, hand sabotage for the rest/, `${file}: summary names the mutation tool and hand sabotage`);
+  // Dropping the standalone-audit `--probes` condition fails this.
+  assert.match(summary, /a standalone audit runs this stage only with `--probes`/, `${file}: summary keeps the --probes condition`);
+});
+
+test('R2 (part 5c): root and plugin READMEs implement line name the no-library example-test path', () => {
+  for (const [file, marker] of [['README.md', '| **implement** |'], ['plugins/vibeflow/README.md', '| `implement` |']]) {
+    const line = read(file).split('\n').find((l) => l.startsWith(marker));
+    assert.ok(line, `${file}: implement table line`);
+    // Removing "(or) example tests citing the rule id without a property-testing library" fails this.
+    assert.match(line, /oracle tests/, `${file}: implement line mentions oracle tests`);
+    assert.match(line, /example tests citing the rule id without a property-testing library/, `${file}: implement line names the no-library path`);
+  }
+});

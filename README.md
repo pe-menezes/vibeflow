@@ -31,7 +31,7 @@ Run `analyze` once, then `gen-spec` → `implement` for each feature. That's it.
 | **analyze** | Deep-scans codebase → `.vibeflow/` knowledge base | Setup, or after major changes |
 | **discover** | Dialogue that turns a vague idea into a PRD | Idea isn't clear yet |
 | **gen-spec** | Generates spec with binary DoD (including optional `Rules:` with source and limits), scope, anti-scope | Ready to specify |
-| **implement** | Implements from spec with guardrails (budget, DoD, patterns, oracle tests for `Rules:`); `--loop` runs the execution loop below | Spec approved, ready to code |
+| **implement** | Implements from spec with guardrails (budget, DoD, patterns, oracle tests for `Rules:` or example tests citing the rule id without a property-testing library); `--loop` runs the execution loop below | Spec approved, ready to code |
 | **prompt-pack** | Self-contained prompt for another agent/session (carries `Rules:` and their proof instructions) | Need to delegate |
 | **audit** | Verifies DoD + patterns + tests + destructive-op gate from a review package of the diff, with a severity and a cause on every finding, plus a mutation check on code covered by `Rules:`; `--reaudit` checks a fix round, `--probes` writes probe tests, sabotages risk code and runs the mutation check on code covered by `Rules:` when run by hand, `--consolidate-hotfixes` reclassifies hotfix trace docs | After implementation |
 | **hotfix** | Traceable fix in one call: trace doc + fix + regression test written before the fix | Observed defect with reproducible evidence |
