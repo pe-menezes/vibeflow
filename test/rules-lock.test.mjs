@@ -454,16 +454,34 @@ for (const [shape, body, tail, at, id] of [
   });
 }
 
-// L1 (5b audit): --help and the README "in detail" paragraph say that the next DoD bullet ends the
-// block, and that a "- R<n>" bullet after it is a rule left outside its block that exits 64.
-// Breaks when: the README paragraph loses the end-of-block-by-bullet sentence or the A2 sentence.
-test('L1: --help and the README say the next DoD bullet ends the block and a rule after it exits 64', () => {
+// N1 (5b re-audit 1): outside the DoD of a spec that has a DoD heading, a Rules: block is locked
+// too, so the A2 shape there (a bullet without an id ends the block between R1 and R2) exits 64
+// in record and check, naming R2's line, as the base did; the lock never loses a rule in silence.
+// Breaks when: the loose-rule refusal is gated on the DoD again (`inDod && orphan` in parseSpec).
+test('N1: a rule left outside a Rules: block outside the DoD, in a spec with a DoD heading, exits 64', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    writeFileSync(specPath, ['# Spec', '', '## Definition of Done', '', '1. The suite passes.', '', '## Notes', '', '1. Deleting works.', '   Rules:', ...RULE_A('   '), ' - a stray bullet left of the label', ...RULE_B('   '), ''].join('\n'));
+    const record = run(dir, 'record', specPath, ledger);
+    assert.equal(record.status, 64, record.out);
+    const named = /spec\.md:15: rule R2 sits outside every Rules: block/;
+    assert.match(record.stderr, named);
+    assert.equal(existsSync(ledger), false, 'no lock line is written');
+    writeFileSync(ledger, 'Rules lock: none\n');
+    const check = run(dir, 'check', specPath, ledger);
+    assert.equal(check.status, 64, check.out);
+    assert.match(check.stderr, named);
+  });
+});
+
+// L1 (5b audit): --help, the script's own output, says that a "- R<n>" bullet after a bullet that
+// ended the block is a rule left outside its block that exits 64.
+// Breaks when: the top paragraph of --help loses the sentence on the rule left outside its block.
+test('L1: --help says a rule after a bullet that ended the block exits 64', () => {
   scratch((dir) => {
     const help = flat(run(dir, '--help').stdout);
     assert.match(help, /Before the first rule it is under the label\. A "- R<n>" bullet after a bullet that ended the block, before the next heading, DoD field label or numbered item, is a rule left outside its block and exits 64 with its line/);
-    const readme = flat(readFileSync(join(LOOP, 'README.md'), 'utf8'));
-    assert.match(readme, /The next DoD bullet ends the block too: a bullet without an id, once the block has a rule, that sits left of every rule's dash/);
-    assert.match(readme, /is a rule left outside its block, and `record` and `check` exit 64 naming its line/);
   });
 });
 

@@ -147,7 +147,7 @@ test('RA3: a bullet without an id must sit left of every rule\'s dash, not of on
 });
 
 // Contract: a `- R<n>` bullet under a `Rules:` label never leaves the lock in silence or under a false `ignored:` line (the RB1 contract of the 3a probes, closed in 5b for a numbered line): a bullet without an id written between the label and its first rule, at the column of a "- Rules:" label or left of a "Rules:" label, does not take the rules below it out of the lock. A change in R1 makes `check` exit 1 naming it, or the shape is refused with 64, as it was before 5b.
-// Breaks when: the RA3 end-of-block condition holds before the first rule (`block.rules.every(...)` is true over no rules), so the bullet closes the block empty, `record` writes `Rules lock: none` with an `ignored:` line saying the label "has no - R<n> bullet under it" while R1 sits right below, and every later change to R1 passes `check` with 0. Today's code (finding A1 of the 5b audit); at e56e2a3 the same spec exited 64.
+// Breaks when: the RA3 end-of-block condition holds before the first rule (`block.rules.every(...)` is true over no rules), so the bullet closes the block empty, `record` writes `Rules lock: none` with an `ignored:` line saying the label "has no - R<n> bullet under it" while R1 sits right below, and every later change to R1 passes `check` with 0. That was the code of cd641c1 (finding A1 of the 5b audit), fixed in f39d40b; at e56e2a3 the same spec exited 64.
 // Not covered by: every spec of test/rules-lock.test.mjs and of the 3a probes opens the block with its first rule, so no test writes a bullet between the label and R1.
 test('A1: a bullet without an id between the Rules: label and its first rule keeps the rules below it in the lock', () => {
   const shapes = [

@@ -51,8 +51,8 @@ exit 0 recorded or holds · 1 changed without a decision, or no lock · 64 bad a
 
 const RULE_LINE = /^\s*[-*]\s+(R\d+)\b/;
 const BULLET = /^\s*[-*]\s+/;
-// A rule bullet as a reader sees it, its id also in bold ("- **R2** ..."); in the DoD, below a
-// bullet without an id that ended a Rules: block, it is refused (A2 of the 5b audit).
+// A rule bullet as a reader sees it, its id also in bold ("- **R2** ..."); below a bullet without
+// an id that ended a Rules: block, in the DoD or outside it, it is refused (A2 of the 5b audit).
 const LOOSE_RULE = /^\s*[-*]\s+(?:\*\*)?(R\d+)\b/;
 const FENCE = /^\s*(`{3,}|~{3,})/;
 const DOD_HEADING = /^(#{1,6})\s+Definition of Done\b/i;
@@ -207,11 +207,11 @@ function parseSpec(text, path) {
     }
     if (RULES_LABEL.test(line) || DOD_LABEL.test(line) || NUMBERED.test(line)) orphan = false;
 
-    // A rule bullet of the DoD after a bullet without an id ended a Rules: block, and before the
-    // next heading, label or numbered item, is a rule of that block left out of the lock in
-    // silence: refuse it by line. Elsewhere a "- R<n>" bullet with no Rules: label above it (the
-    // label of a test case) is not a rule.
-    const loose = inDod && orphan ? LOOSE_RULE.exec(line) : null;
+    // A rule bullet after a bullet without an id ended a Rules: block, and before the next heading,
+    // label or numbered item, is a rule of that block left out of the lock in silence: refuse it
+    // by line, in the DoD or outside it, since a Rules: block is locked wherever it sits. Elsewhere
+    // a "- R<n>" bullet with no Rules: label above it (the label of a test case) is not a rule.
+    const loose = orphan ? LOOSE_RULE.exec(line) : null;
     if (loose) {
       fail(`${path}:${i + 1}: rule ${loose[1]} sits outside every Rules: block, after a bullet without an id that ended the block above it, so the lock would not hold it: write it under a Rules: label, above any bullet without an id at the label's column or left of it, which ends the block`);
     }
