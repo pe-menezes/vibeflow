@@ -195,3 +195,42 @@ test('A2 narrow: after a bullet ended a Rules: block, a "- R<n>" case label past
     });
   }
 });
+
+// Probes of the 5b re-audit 2 (.vibeflow/audits/oracle-laws-5b-reaudit-2.md). `heldOrRefused` is the
+// contract of decision 17:57 ("a trava pode recusar a mais, mas nunca perder regra em silêncio"):
+// a spec is either refused with 64, or a change in the text of the rule-like line passes `check`
+// only with exit 1, with no Decision: in the ledger.
+const T2 = 'For every task id, deleting it twice equals deleting it once.';
+function heldOrRefused(before, where) {
+  scratch((dir) => {
+    const { record, check } = scenario(dir, { before, after: before.replace(T2, 'For every task id, deleting it twice deletes two tasks.') });
+    if (record.status === 64) return;
+    assert.equal(record.status, 0, `${where}: ${record.out}`);
+    assert.equal(check.status, 1, `${where}: the rule changed and check passed: ${check.out}`);
+  });
+}
+const endedByBullet = ['- Deleting works.', '  - Rules:', ...R1('    '), '- The suite passes.'];
+
+// Contract: after a bullet without an id ended a Rules: block, a rule bullet the author wrote with its id in another common form ("+ R2", "- R2a", "- *R2*", "- `R2`", "- [R2]", "- __R2__") never leaves the lock in silence: `record` refuses it with 64, as it does "- R2" and "- **R2**", or it is held and its change makes `check` exit 1. At e56e2a3 every one of these specs exited 64 (the bullet without an id mixed into the block).
+// Breaks when: the loose-rule pattern stays `^\s*[-*]\s+(?:\*\*)?(R\d+)\b` (rules-lock.mjs, LOOSE_RULE), today's code: only a dash or star bullet with a plain or bold id is refused, so each of these shapes records R1 only and a change in R2 passes `check` with 0.
+// Not covered by: the A2 tests and probes write the loose rule only as "- R2" and "- **R2**".
+test('N4: after a bullet ended a Rules: block, a rule id in another common form is refused or held', { todo: 'finding N4 of the 5b re-audit 2: these id forms leave the lock in silence after a bullet end; e56e2a3 exited 64' }, () => {
+  for (const bullet of ['+ R2', '- R2a', '- *R2*', '- `R2`', '- [R2]', '- __R2__']) {
+    heldOrRefused(dod([...endedByBullet, `    ${bullet} ${T2}`], []), bullet);
+  }
+});
+
+// Contract: the state that refuses a rule left below a bullet-ended block clears at a numbered line only where the block itself ends at one (--help: "A numbered line ends the block only at the column of the Rules: label or left of it; deeper, inside a rule, it is text of the rule"): a numbered line deeper than the ended block's label, between the bullet end and "- R2", does not let R2 leave the lock in silence. At e56e2a3 both specs exited 64.
+// Breaks when: the reset is `NUMBERED.test(line)` at any column (rules-lock.mjs, the `orphan = false` line after the block), today's code: the deep numbered line clears the state, R2 is read as a test-case label, `record` locks R1 only and a change in R2 passes `check` with 0.
+// Not covered by: the A2 narrow probe clears the state at a numbered DoD item at column 0, left of every label, where a column-aware reset reads the same; no test writes a numbered line deeper than the label after a bullet end.
+test('N5: a numbered line deeper than the label, after a bullet ended the block, does not let the next rule go', { todo: 'finding N5 of the 5b re-audit 2: a numbered line in any column clears the refusal state; e56e2a3 exited 64' }, () => {
+  heldOrRefused(dod([...endedByBullet, '      1. a numbered note', `    - R2 ${T2}`], []), 'bulleted DoD');
+  heldOrRefused(dod(['1. Deleting works.', '   Rules:', ...R1('   '), ' - see the PRD', '       1) a numbered note', `   - R2 ${T2}`], []), 'numbered DoD');
+});
+
+// Contract: a rule that carries a fenced code example under it does not take the rules after the fence out of the lock (the RB1 contract of the 3a probes: "rules written in a shape close to I1 never leave the lock ... in silence"): in the gen-spec layout, R2 after a fence under R1 is held (a change makes `check` exit 1) or the spec is refused with 64.
+// Breaks when: a fence that opens inside a Rules: block closes the block (rules-lock.mjs, `close()` where a fence opens), today's code and e56e2a3's: R2 sits after the fence outside any block, `record` locks R1 only and a change in R2 passes `check` with 0.
+// Not covered by: the fence tests of test/rules-lock.test.mjs put the Rules: label inside the fence (an example) or leave the fence open; none writes a closed fence between two rules of one block.
+test('N6: a fenced example under a rule keeps the rules after it in the lock', { todo: 'finding N6 of the 5b re-audit 2: a fence inside a Rules: block ends it and the rules after it leave the lock in silence, since part 3a' }, () => {
+  heldOrRefused(dod(['1. Deleting works.', '   Rules:', ...R1('   '), '     ```js', '     deleteTask(id)', '     ```', `   - R2 ${T2}`]), 'fence under R1');
+});
