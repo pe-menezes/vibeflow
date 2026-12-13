@@ -475,13 +475,199 @@ test('N1: a rule left outside a Rules: block outside the DoD, in a spec with a D
   });
 });
 
-// L1 (5b audit): --help, the script's own output, says that a "- R<n>" bullet after a bullet that
-// ended the block is a rule left outside its block that exits 64.
-// Breaks when: the top paragraph of --help loses the sentence on the rule left outside its block.
-test('L1: --help says a rule after a bullet that ended the block exits 64', () => {
+// The invariant of fix 3 of part 5b (decision of 13/12, 17:57: the lock may refuse more, but never
+// loses a rule in silence): from the first Rules: label of the spec on, outside code fences, every
+// line with a list marker, an optional decoration and an id R<n> (letter suffix allowed) names a
+// rule the lock holds, or `record` and `check` exit 64 naming the id and the line.
+const TWICE = 'For every task id, deleting it twice equals deleting it once.';
+const endedByBullet = ['- Deleting works.', '  - Rules:', ...RULE_A('    '), '- The suite passes.'];
+function refusedBoth(body, at, id) {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    writeFileSync(specPath, dodSpec(body, []));
+    const named = new RegExp(`spec\\.md:${at}: rule ${id} sits outside every Rules: block`);
+    const record = run(dir, 'record', specPath, ledger);
+    assert.equal(record.status, 64, record.out);
+    assert.match(record.stderr, named);
+    assert.equal(existsSync(ledger), false, 'no lock line is written');
+    writeFileSync(ledger, 'Rules lock: none\n');
+    const check = run(dir, 'check', specPath, ledger);
+    assert.equal(check.status, 64, check.out);
+    assert.match(check.stderr, named);
+  });
+}
+
+// N4 (5b re-audit 2): after a bullet ended the block, the id in another list marker or decoration.
+for (const [bullet, id, breaks] of [
+  ['+ R2', 'R2', 'the rule-like line pattern drops "+" from its list markers'],
+  ['- R2a', 'R2a', 'the rule-like id pattern drops the letter suffix (R\\d+ followed by a word boundary)'],
+  ['- *R2*', 'R2', 'the rule-like line pattern drops the single "*" decoration'],
+  ['- `R2`', 'R2', 'the rule-like line pattern drops the backtick decoration'],
+  ['- [R2]', 'R2', 'the rule-like line pattern drops the "[" decoration'],
+  ['- __R2__', 'R2', 'the rule-like line pattern drops the "__" decoration'],
+]) {
+  // Breaks when: (see the third field of each case) that form leaves the lock in silence again.
+  test(`N4: "${bullet}" after a bullet ended the Rules: block exits 64 in record and check (${breaks})`, () => {
+    refusedBoth([...endedByBullet, `    ${bullet} ${TWICE}`], 11, id);
+  });
+}
+
+// N5 (5b re-audit 2): a numbered line deeper than the label, between the bullet end and R2, never
+// lets R2 go: the scan has no state that a line clears.
+// Breaks when: the scan stops at a numbered line in any column (the reset of fix 1 comes back).
+test('N5: a deeper numbered line after a bullet ended the block does not let the next rule leave the lock', () => {
+  refusedBoth([...endedByBullet, '      1. a numbered note', `    - R2 ${TWICE}`], 12, 'R2');
+  refusedBoth(['1. Deleting works.', '   Rules:', ...RULE_A('   '), ' - see the PRD', '       1) a numbered note', `   - R2 ${TWICE}`], 12, 'R2');
+});
+
+// A numbered list marker ("1." or "1)") before the id is a rule-like line too.
+// Breaks when: the rule-like line pattern drops the numbered markers from its list markers.
+test('a numbered "1. R2" or "1) R2" after a bullet ended the block exits 64', () => {
+  refusedBoth([...endedByBullet, `    1. R2 ${TWICE}`], 11, 'R2');
+  refusedBoth([...endedByBullet, `    2) **R2** ${TWICE}`], 11, 'R2');
+});
+
+// After the first Rules: label, a rule-like line in another section whose id the lock does not hold
+// exits 64 too: the scan runs to the end of the spec, across headings and numbered items.
+// Breaks when: the scan ends at the next heading (a reset at headings, as the orphan state had).
+test('a rule-like line with an id the lock does not hold, in a later section, exits 64', () => {
+  refusedBoth(['1. Deleting works.', '   Rules:', ...RULE_A('   '), '2. The suite passes.', '', '### Cases', '', `- R3 ${TWICE}`], 14, 'R3');
+});
+
+// A rule-like line in a fence after the label is an example, and the scan reads on after the fence.
+// Breaks when: the scan treats the fenced "- R7" as a line to check, or stops at the fence.
+test('the scan skips a fenced example and reads on after the fence', () => {
+  refusedBoth(['1. Deleting works.', '   Rules:', ...RULE_A('   '), '2. The suite passes.', '```', '- R7 an example', '```', `- R2 ${TWICE}`], 14, 'R2');
+});
+
+// A locked id cited again in another section after the block passes: the scan refuses only ids the
+// lock does not hold.
+// Breaks when: the scan refuses every rule-like line outside a block, a held id included.
+test('a locked id cited again in another section after the block passes, plain or decorated', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    writeFileSync(specPath, ['# Spec', '', '## Definition of Done', '', '1. Deleting works.', '   Rules:', ...RULE_A('   '), ...RULE_B('   '), '2. The suite passes.', '', '## Tests', '', '- R1 is covered by test/delete.test.js', '- **R2** is covered by test/twice.test.js', '1. `R1` again, numbered', ''].join('\n'));
+    const record = run(dir, 'record', specPath, ledger);
+    assert.equal(record.status, 0, record.out);
+    assert.match(lockLine(ledger), /^Rules lock: [0-9a-f]{64} — R1 [0-9a-f]{8} · R2 [0-9a-f]{8}$/);
+    assert.equal(run(dir, 'check', specPath, ledger).status, 0);
+  });
+});
+
+// L1 of the 5b re-audit 2 (decision of the orchestrator, 13/12 19:28): a label the block reader does
+// not read as Rules: (in a quote, lower case, italic, numbered, without the colon, with a space before
+// it, as a heading) still starts the scan, case aside, so a rule under it exits 64 in record and check
+// with the three points of the refusal and the label's own line, which must be written "Rules:".
+const UNREAD_LABELS = [
+  ['"> Rules:" with the rules in the quote', ['> Rules:', ...RULE_A('> ')], 6, 5],
+  ['"> Rules:" with the rules outside the quote', ['> Rules:', ...RULE_A('')], 6, 5],
+  ['lower-case "rules:"', ['1. Deleting works.', '   rules:', ...RULE_A('   ')], 7, 6],
+  ['italic "*Rules:*"', ['1. Deleting works.', '   *Rules:*', ...RULE_A('   ')], 7, 6],
+  ['italic "_Rules:_"', ['1. Deleting works.', '   _Rules:_', ...RULE_A('   ')], 7, 6],
+  ['numbered "1. Rules:"', ['1. Rules:', ...RULE_A('   ')], 6, 5],
+  ['numbered bold "2. **Rules:**"', ['1. Deleting works.', '   2. **Rules:**', ...RULE_A('      ')], 7, 6],
+  ['"Rules" without the colon', ['1. Deleting works.', '   Rules', ...RULE_A('   ')], 7, 6],
+  ['"Rules :" with a space', ['1. Deleting works.', '   Rules :', ...RULE_A('   ')], 7, 6],
+  ['the heading "### Rules"', ['### Rules', '', ...RULE_A('')], 7, 5],
+];
+for (const [shape, body, at, label] of UNREAD_LABELS) {
+  // Breaks when: the scan starts only at a label the block reader reads (RULES_LABEL), or the hint on the label is dropped.
+  test(`L1: a rule under a label the lock does not read, ${shape}, exits 64 and says to write the label "Rules:"`, () => {
+    scratch((dir) => {
+      const specPath = join(dir, 'spec.md');
+      const ledger = join(dir, 'ledger.md');
+      writeFileSync(specPath, dodSpec(body));
+      const record = run(dir, 'record', specPath, ledger);
+      assert.equal(record.status, 64, record.out);
+      assert.equal(existsSync(ledger), false, 'no lock line is written');
+      writeFileSync(ledger, 'Rules lock: none\n');
+      const check = run(dir, 'check', specPath, ledger);
+      assert.equal(check.status, 64, check.out);
+      for (const out of [record.stderr, check.stderr]) {
+        const text = flat(out);
+        assert.match(text, new RegExp(`spec\\.md:${at}: rule R1 sits outside every Rules: block: this line looks like a rule \\(R<n>\\) that the lock does not hold\\.`));
+        assert.match(text, /If it is a rule, write it under a Rules: label, .* and run record again; if it is only a label, rename it to something that is not R<n>\./);
+        assert.match(text, new RegExp(`The label at line ${label} is not read as one: write it exactly "Rules:"`));
+      }
+    });
+  });
+}
+
+// A locked id written again in its rule's own section, outside the rule, is a second rule with that
+// id that the lock would not hold (the fuzz shape: "- R2" held, then "- **R2** …" after a bullet end).
+// Breaks when: any rule-like line whose id the lock holds passes, wherever it sits.
+test('a locked id written again outside its rule in the same section exits 64', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    writeFileSync(specPath, dodSpec(['- Deleting works.', '  - Rules:', ...RULE_A('    '), ...RULE_B('    '), '- The suite passes.', `- **R2** ${TWICE}`], []));
+    const named = /spec\.md:14: rule R2 is written again outside its Rules: block, in the section of the rule the lock holds \(line 10\): this line looks like a rule \(R<n>\) that the lock does not hold\. If it is a rule, write it under a Rules: label, .* and run record again; if it is only a label, rename it to something that is not R<n>\./;
+    const record = run(dir, 'record', specPath, ledger);
+    assert.equal(record.status, 64, record.out);
+    assert.match(record.stderr, named);
+    assert.equal(existsSync(ledger), false, 'no lock line is written');
+    writeFileSync(ledger, 'Rules lock: none\n');
+    const check = run(dir, 'check', specPath, ledger);
+    assert.equal(check.status, 64, check.out);
+    assert.match(check.stderr, named);
+  });
+});
+
+// The case of vibeflow-agnostico.md:352: "- R1" labels a test case in a spec with no Rules: label
+// outside a fence; a fenced Rules: example before it does not start the scan.
+// Breaks when: the scan starts at a Rules: label inside a fence, or at the top of the spec.
+test('a "- R1" test-case label with no Rules: label outside a fence records none', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    writeFileSync(specPath, dodSpec(['```', 'Rules:', '- R1 an example rule', '```', '1. The cases below pass.', '   - R1 an empty store returns an empty list', '   + `R2` one task returns a list of one'], []));
+    const record = run(dir, 'record', specPath, ledger);
+    assert.equal(record.status, 0, record.out);
+    assert.equal(lockLine(ledger), 'Rules lock: none');
+    assert.equal(run(dir, 'check', specPath, ledger).status, 0);
+  });
+});
+
+// N6 (5b re-audit 2): in the gen-spec layout, a fenced example under a rule, deeper than its dash,
+// is text of that rule: it does not end the block, so R2 after it is held, and a change inside the
+// fence changes R1's hash.
+// Breaks when: a fence that opens inside a rule closes the block again (`close()` at every fence).
+test('N6: a fenced example under a rule is text of the rule, the spec is accepted and the rules after it are held', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    const fence = ['     ```js', '     deleteTask(id)', '     Rules:', '     ```'];
+    const before = dodSpec(['1. Deleting works.', '   Rules:', ...RULE_A('   '), ...fence, ...RULE_B('   ')]);
+    writeFileSync(specPath, before);
+    const record = run(dir, 'record', specPath, ledger);
+    assert.equal(record.status, 0, record.out);
+    assert.doesNotMatch(record.stdout, /^ignored:/m);
+    const r1 = sha(normalize([...RULE_A('   '), ...fence])).slice(0, 8);
+    const r2 = sha(normalize(RULE_B('   '))).slice(0, 8);
+    assert.match(lockLine(ledger), new RegExp(`^Rules lock: [0-9a-f]{64} — R1 ${r1} · R2 ${r2}$`));
+    writeFileSync(specPath, before.replace('deleteTask(id)', 'deleteTask(id, { force: true })'));
+    const example = run(dir, 'check', specPath, ledger);
+    assert.equal(example.status, 1, example.out);
+    assert.match(example.stdout, /^changed: R1$/m);
+    assert.doesNotMatch(example.stdout, /R2/);
+    writeFileSync(specPath, before.replace('equals deleting it once', 'deletes two tasks'));
+    const second = run(dir, 'check', specPath, ledger);
+    assert.equal(second.status, 1, second.out);
+    assert.match(second.stdout, /^changed: R2$/m);
+  });
+});
+
+// L1 (5b audit), rewritten in fix 3: --help, the script's own output, says that a rule-like line
+// after the first Rules: label whose id the lock does not hold exits 64, and that a fence under a
+// rule is text of the rule.
+// Breaks when: --help loses the sentence on the rule-like line the lock does not hold, or the one on the fence inside a rule.
+test('L1: --help says a rule-like line the lock does not hold exits 64, and a fence inside a rule is its text', () => {
   scratch((dir) => {
     const help = flat(run(dir, '--help').stdout);
-    assert.match(help, /Before the first rule it is under the label\. A "- R<n>" bullet after a bullet that ended the block, before the next heading, DoD field label or numbered item, is a rule left outside its block and exits 64 with its line/);
+    assert.match(help, /from its first line with the look of a rules label on \(a "Rules:" label, or one the reader does not read, in any case: "> Rules:", "rules:", "\*Rules:\*", "1\. Rules:", "Rules", "Rules :", "### Rules"\), outside code fences: a line that opens with a list marker \(-, \*, \+, 1\. or 1\), after quote marks too\), an optional decoration \(\*\*, __, \*, _, a backtick or \[\) and an id R<n> \(a letter after it too, as R2a\) names a rule the lock holds, or record and check exit 64 with that id and line\./);
+    assert.match(help, /A code fence that opens inside a rule, deeper than its dash, is text of the rule and does not end the block\./);
   });
 });
 
