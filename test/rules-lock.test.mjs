@@ -399,6 +399,90 @@ test('RA3: a bullet without an id at the dash column of the rules still exits 64
   });
 });
 
+// The DoD shapes of the fix round of part 5b: the auditor's scenarios, with R1 and R2 under the
+// body of a "1." or "- " DoD item; the body starts at line 5 of the spec.
+const RULE_A = (pad) => [`${pad}- R1 For every sequence of deletes, the store holds the tasks not deleted.`, `${pad}  Source: the PRD`, `${pad}  Limits: none`];
+const RULE_B = (pad) => [`${pad}- R2 For every task id, deleting it twice equals deleting it once.`, `${pad}  Source: the PRD`, `${pad}  Limits: none`];
+const dodSpec = (body, tail = ['2. The suite passes.']) => ['# Spec', '', '## Definition of Done', '', ...body, ...tail, '', '## Scope', '', 'Deleting.', ''].join('\n');
+
+// A1 (5b audit): a bullet without an id between the label and the first rule is under Rules:, so
+// the block mixes it with rules and exits 64, as at e56e2a3; it never closes the block empty.
+// Breaks when: the RA3 end condition holds with no rule yet (`block.rules.length > 0 &&` dropped).
+for (const [shape, body, tail, at] of [
+  ['"- Rules:" with a bullet at its column (E5)', ['- Deleting works.', '  - Rules:', '  - see the PRD for the two rules', ...RULE_A('    '), ...RULE_B('    ')], ['- The suite passes.'], 7],
+  ['"Rules:" with a bullet left of it (E6)', ['1. Deleting works.', '   Rules:', ' - see the PRD', ...RULE_A('   ')], undefined, 7],
+]) {
+  test(`A1: a bullet without an id before the first rule, ${shape}, exits 64 and never records "none"`, () => {
+    scratch((dir) => {
+      const specPath = join(dir, 'spec.md');
+      const ledger = join(dir, 'ledger.md');
+      writeFileSync(specPath, dodSpec(body, tail));
+      const record = run(dir, 'record', specPath, ledger);
+      assert.equal(record.status, 64, record.out);
+      assert.doesNotMatch(record.stdout, /^ignored:/m);
+      assert.match(record.stderr, new RegExp(`spec\\.md:${at}: a line under Rules: that is not a rule`));
+      assert.equal(existsSync(ledger), false, 'no lock line is written');
+    });
+  });
+}
+
+// A2 (5b audit): a "- R<n>" bullet of the DoD left outside every Rules: block, because a bullet
+// without an id ended the block before it, exits 64 in record and in check, naming its line.
+// Breaks when: parseSpec reads a rule bullet outside a block as plain text again, so record
+// locks only the rules above the closing bullet and a change to the one below passes check with 0.
+for (const [shape, body, tail, at, id] of [
+  ['a bullet left of a "Rules:" label at column 3 between R1 and R2 (E3)', ['1. Deleting works.', '   Rules:', ...RULE_A('   '), ' - a stray bullet left of the label', ...RULE_B('   ')], undefined, 11, 'R2'],
+  ['a "- Note:" bullet at the column of "- Rules:" between R1 and R2 (E7)', ['1. Deleting works.', '   - Scenarios:', '     WHEN the task exists THE SYSTEM SHALL remove it', '   - Rules:', ...RULE_A('     '), '   - Note: reviewed by the user', ...RULE_B('     ')], undefined, 13, 'R2'],
+  ['a bullet left of a "Rules:" label at column 2 between R1 and R2 (E14)', ['- Deleting works.', '  Rules:', ...RULE_A('  '), ' - a bullet at col1 (left of plain label)', ...RULE_B('  ')], ['- The suite passes.'], 11, 'R2'],
+  ['"- **R2**" at the column of "- Rules:", left of the dash of R1 (E17)', ['- Deleting works.', '- Rules:', ...RULE_A('  '), '- **R2** For every task id, deleting it twice equals deleting it once.'], ['- The suite passes.'], 10, 'R2'],
+]) {
+  test(`A2: a rule outside every Rules: block exits 64 in record and check, ${shape}`, () => {
+    scratch((dir) => {
+      const specPath = join(dir, 'spec.md');
+      const ledger = join(dir, 'ledger.md');
+      writeFileSync(specPath, dodSpec(body, tail));
+      const record = run(dir, 'record', specPath, ledger);
+      assert.equal(record.status, 64, record.out);
+      const named = new RegExp(`spec\\.md:${at}: rule ${id} sits outside every Rules: block`);
+      assert.match(record.stderr, named);
+      assert.equal(existsSync(ledger), false, 'no lock line is written');
+      writeFileSync(ledger, 'Rules lock: none\n');
+      const check = run(dir, 'check', specPath, ledger);
+      assert.equal(check.status, 64, check.out);
+      assert.match(check.stderr, named);
+    });
+  });
+}
+
+// L1 (5b audit): --help and the README "in detail" paragraph say that the next DoD bullet ends the
+// block, and that a "- R<n>" bullet after it is a rule left outside its block that exits 64.
+// Breaks when: the README paragraph loses the end-of-block-by-bullet sentence or the A2 sentence.
+test('L1: --help and the README say the next DoD bullet ends the block and a rule after it exits 64', () => {
+  scratch((dir) => {
+    const help = flat(run(dir, '--help').stdout);
+    assert.match(help, /Before the first rule it is under the label\. A "- R<n>" bullet after a bullet that ended the block, before the next heading, DoD field label or numbered item, is a rule left outside its block and exits 64 with its line/);
+    const readme = flat(readFileSync(join(LOOP, 'README.md'), 'utf8'));
+    assert.match(readme, /The next DoD bullet ends the block too: a bullet without an id, once the block has a rule, that sits left of every rule's dash/);
+    assert.match(readme, /is a rule left outside its block, and `record` and `check` exit 64 naming its line/);
+  });
+});
+
+// A2, the other side (decision of 13/12, 18:06): a "- R1" bullet in the DoD with no Rules: label
+// above it is the label of a test case, not a rule, as in vibeflow-agnostico.md:352; it records "none".
+// Breaks when: every "- R<n>" bullet of the DoD outside a Rules: block exits 64, not only one below a block a bullet ended.
+test('A2: a "- R<n>" bullet in a DoD with no Rules: label is not a rule, and the lock is none', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec.md');
+    const ledger = join(dir, 'ledger.md');
+    writeFileSync(specPath, dodSpec(['1. The cases below pass.', '   - R1 an empty store returns an empty list', '   - R2 one task returns a list of one'], ['- R3 the suite passes.']));
+    const record = run(dir, 'record', specPath, ledger);
+    assert.equal(record.status, 0, record.out);
+    assert.doesNotMatch(record.stdout, /^ignored:/m);
+    assert.equal(lockLine(ledger), 'Rules lock: none');
+    assert.equal(run(dir, 'check', specPath, ledger).status, 0);
+  });
+});
+
 // RH1 and RA3 (part 5b): --help says where the bullet that ends a rule sits, and that the next
 // DoD bullet ends the block.
 // Breaks when: the top paragraph of --help goes back to "up to the next bullet" with no column.
