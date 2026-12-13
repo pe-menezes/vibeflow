@@ -255,36 +255,22 @@ test('L2 (quick): places the rule-covered code constraint as an item in Anti-sco
   assert.equal(clauses[2], clauses[0], 'copilot quick matches shared');
 });
 
-test('L3 (docs): rule-boundary descriptions match rules-lock.mjs column rules without the loose form', () => {
-  const docs = ['README.md', 'plugins/vibeflow/README.md', 'MANUAL.md', 'CHANGELOG.md'];
-  for (const path of docs) {
+// Rewritten in 5b-hash: the lock stopped reading rule boundaries and froze the whole spec by its sha256,
+// so the docs describe that, and none keeps the per-rule lock (its boundaries, its line, its Decision: by id).
+test('L3 (docs): the lock is described as freezing the whole spec, with a Decision: by the new hash, and no per-rule lock is left', () => {
+  const docs = {
+    'README.md': [/freezes the whole spec/, /`Decision:` that cites the spec's new hash/],
+    'plugins/vibeflow/README.md': [/freezes the whole spec/, /`Decision:` that cites the spec's new hash/],
+    'MANUAL.md': [/`Spec lock:`/, /`Decision:` cita o hash novo da spec/],
+    'CHANGELOG.md': [/freezes the whole spec/, /`Decision:` that cites the spec's new hash/],
+  };
+  for (const [path, facts] of Object.entries(docs)) {
     const text = flat(read(path));
-    assert.doesNotMatch(
-      text,
-      /next bullet,\s*DoD (?:field )?label[^.]*numbered item/i,
-      `${path}: loose English rule-boundary wording removed`,
-    );
-    assert.doesNotMatch(
-      text,
-      /próximo bullet,\s*rótulo do DoD[^.]*item numerado/i,
-      `${path}: loose Portuguese rule-boundary wording removed`,
-    );
+    for (const fact of facts) assert.match(text, fact, `${path}: ${fact}`);
+    assert.doesNotMatch(text, /next bullet,\s*DoD (?:field )?label[^.]*numbered item/i, `${path}: loose English rule-boundary wording removed`);
+    assert.doesNotMatch(text, /próximo bullet,\s*rótulo do DoD[^.]*item numerado/i, `${path}: loose Portuguese rule-boundary wording removed`);
+    assert.doesNotMatch(text, /cites? `Rules:` and names|cite `Rules:` e nomeie|Rules lock/, `${path}: no per-rule lock left`);
   }
-  assert.match(
-    flat(read('plugins/vibeflow/README.md')),
-    /numbered item at the column of the `Rules:` label or left of it/,
-    'plugins/vibeflow/README.md: column caveat for numbered lines',
-  );
-  assert.match(
-    flat(read('MANUAL.md')),
-    /linha numerada na coluna do rótulo `Rules:` ou à esquerda/,
-    'MANUAL.md: column caveat for numbered lines',
-  );
-  assert.match(
-    flat(read('CHANGELOG.md')),
-    /numbered line at the column of `Rules:` or left of it/,
-    'CHANGELOG.md: column caveat for numbered lines',
-  );
 });
 
 test('L4 (hotfix): includes the no-library example-test regression path in every edition', () => {

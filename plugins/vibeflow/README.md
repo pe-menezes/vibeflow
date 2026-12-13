@@ -183,18 +183,13 @@ sabotage is undone from goes to a temporary folder outside the project, never
 to `.vibeflow/`; each copy is deleted once its file is restored and its hash
 checked, and the folder after the last restore.
 
-When a spec carries `Rules:`, `implement --loop` locks them at each part's
-dispatch with `rules-lock.mjs` and checks the lock on every outside check. Each
-locked rule spans from `- R<n>` up to the next bullet at the same or a shallower
-column, DoD field label (`Scenarios:`, `Rules:`, `Risk code:`, `Documents to
-read:`), numbered item at the column of the `Rules:` label or left of it, or
-heading, so its `Source:`, `Limits:` and any deeper bullet, numbered line or
-`Note:` inside are locked too. A
-change to a rule requires a ledger line starting with `Decision:` that cites
-`Rules:` and names the id of each rule that changed, came in or went out; it
-accepts only the change in front of it, and `rules-lock.mjs record` runs again
-right after it. Specs without `Rules:`, including older specs with property
-lines, run unchanged.
+`implement --loop` freezes the whole spec during each part: `rules-lock.mjs`
+records the sha256 of the spec's bytes at the part's dispatch and checks it on
+every outside check, so any change to the spec, its rules included, stops the
+round. A change to the spec requires a ledger line starting with `Decision:`
+that cites the spec's new hash; it accepts only the change in front of it, and
+`rules-lock.mjs record` runs again right after it. Specs without `Rules:`,
+including older specs with property lines, run unchanged.
 
 ## Project knowledge
 

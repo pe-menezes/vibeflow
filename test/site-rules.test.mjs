@@ -97,11 +97,14 @@ for (const lang of LANGS) {
     );
   });
 
-  test(`${lang}: implement --loop describes rules-lock.mjs locking approved rules`, () => {
+  // Rewritten in 5b-hash: the lock freezes the whole spec, and a change needs a Decision: in the ledger with the new hash.
+  test(`${lang}: implement --loop describes rules-lock.mjs freezing the whole spec, with a Decision: by the new hash`, () => {
     const t = load(lang);
     const loop = t.cmdImplementLoop;
     assert.ok(loop.includes('rules-lock.mjs'), `${lang}: cmdImplementLoop mentions rules-lock.mjs`);
     assert.ok(loop.includes('Rules:'), `${lang}: cmdImplementLoop mentions Rules:`);
+    assert.match(loop, lang === 'en' ? /whole spec/ : /spec inteira/, `${lang}: the whole spec is frozen`);
+    assert.match(loop, /Decision:[^.;]*ledger[^.;]*hash|Decision:[^.;]*hash[^.;]*ledger/, `${lang}: a Decision: in the ledger with the new hash`);
   });
 
   test(`${lang}: audit describes mutation check on rule-covered code and ### Rules in the report`, () => {
