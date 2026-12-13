@@ -166,34 +166,50 @@ test('A1: a bullet without an id between the Rules: label and its first rule kee
   }
 });
 
-// Contract: the A2 refusal is narrow (decision of 13/12, 18:06, in the spec's Parte 5): a `- R<n>` bullet is refused with 64 only after a bullet without an id ended a Rules: block and before the next heading, DoD field label or numbered DoD item; past any of the three, a `- R<n>` bullet with no Rules: label above it is the label of a test case, not a rule, as a real spec uses "- R1" to label a test case, and a second Rules: block after the ended one is read whole into the lock.
-// Breaks when: the state that turns the refusal on is not cleared where the decision says (the `orphan = false` at a heading dropped, or the reset at a label or numbered line dropped or narrowed to the Rules: label), so a spec that closes a Rules: block with the next DoD bullet and labels its test cases "- R3 ..." under a later item, a Scenarios: label or a "### Cases" heading exits 64: the false positive the broad rule had on a real spec, back for every spec that has a Rules: block. Or the state turns on for a block that a line of text, not a bullet, ended before its first rule.
-// Not covered by: the executor's guard test for the narrow variant ("A2: a "- R<n>" bullet in a DoD with no Rules: label is not a rule") has no Rules: block, so the refusal state never turns on and no reset is reached; the four A2 tests stop at the first loose rule.
-test('A2 narrow: after a bullet ended a Rules: block, a "- R<n>" case label past the next numbered item, field label or heading is not a rule', () => {
+// Contract: from the first Rules: label of a spec on, a "- R<n>" line whose id the lock does not hold is refused with 64 in `record` and `check`, naming the id and its line, past a numbered DoD item, a field label (Scenarios:) or a heading as well (decision of the orchestrator, 13/12 19:24, over the narrow variant of 18:06: a case label "- R3" in a spec that has rules collides with the spec's own rule ids, and the lock refuses more rather than lose a rule in silence); a locked id cited again under a later heading passes. A spec with no Rules: label (vibeflow-agnostico.md:352) is not read at all, so its "- R1" case labels still pass.
+// Breaks when: the scan has a state that a numbered item, a field label or a heading clears (the reset of the narrow variant, rules-lock.mjs before fix 3), so the "- R3" below records R1 and R2 only and a change in R3 passes `check` with 0; or the scan refuses every rule-like line, a held id cited under a later heading included.
+// Not covered by: the executor's tests write the later-section refusal only under a heading ("a rule-like line with an id the lock does not hold, in a later section") and the cited id only in a "## Tests" section; none puts "- R3" past a numbered item, a Scenarios: label, a second Rules: block or a Rules: label that a line of text ended, and none reads the way out the refusal gives (write it under a Rules: label and record again, or rename the label).
+test('A2 narrow: after a Rules: block, a "- R<n>" case label the lock does not hold exits 64 past the next numbered item, field label or heading, and a held id cited later passes', () => {
   const ended = ['- Deleting works.', '  - Rules:', ...R1('    '), ...R2('    '), '- The suite passes.'];
   const shapes = [
     ['a numbered item', dod(['1. Deleting works.', '   - Rules:', ...R1('     '), ...R2('     '), '   - Note: reviewed by the user', '2. The cases below pass.', '   - R3 an empty store returns an empty list'], [])],
     ['a Scenarios: label', dod([...ended, '  Scenarios:', '  - R3 an empty store returns an empty list'], [])],
     ['a heading inside the DoD', dod([...ended, '', '### Cases', '', '- R3 an empty store returns an empty list'], [])],
     ['a second Rules: block, then a numbered item', dod(['1. Deleting works.', '   - Rules:', ...R1('     '), '   - Note: reviewed by the user', '   - Rules:', ...R2('     '), '2. The cases below pass.', '   - R3 an empty store returns an empty list'], [])],
+    ['a Rules: label a line of text ended', dod(['1. Deleting works.', '   Rules:', 'see the PRD for the rules', '- R3 an empty store returns an empty list'], [])],
   ];
-  // A Rules: label that a line of text, not a bullet, ends before any rule is read as no rules, and
-  // never turns the refusal on.
-  scratch((dir) => {
-    const spec = join(dir, 'spec.md');
-    writeFileSync(spec, dod(['1. Deleting works.', '   Rules:', 'see the PRD for the rules', '- R3 an empty store returns an empty list'], []));
-    const record = lock(dir, 'record', spec, join(dir, 'ledger.md'));
-    assert.equal(record.status, 0, `text end: ${record.out}`);
-    assert.match(record.stdout, /^Rules lock: none$/m);
-  });
   for (const [where, before] of shapes) {
     scratch((dir) => {
-      const { record, check } = scenario(dir, { before, after: before.replace('empty list', 'empty array') });
-      assert.equal(record.status, 0, `${where}: ${record.out}`);
-      assert.match(record.stdout, /^Rules lock: [0-9a-f]{64} — R1 [0-9a-f]{8} · R2 [0-9a-f]{8}$/m, where);
-      assert.equal(check.status, 0, `${where}: ${check.out}`);
+      const at = before.split('\n').findIndex((line) => line.includes('- R3 ')) + 1;
+      const named = new RegExp(`spec\\.md:${at}: rule R3 sits outside every Rules: block`);
+      const spec = join(dir, 'spec.md');
+      const ledger = join(dir, 'ledger.md');
+      writeFileSync(spec, before);
+      const record = lock(dir, 'record', spec, ledger);
+      assert.equal(record.status, 64, `${where}: ${record.out}`);
+      assert.doesNotMatch(record.stdout, /^Rules lock:/m, where);
+      writeFileSync(ledger, 'Rules lock: none\n');
+      const check = lock(dir, 'check', spec, ledger);
+      assert.equal(check.status, 64, `${where}: ${check.out}`);
+      // The refusal tells a person who does not know the lock the line, that it looks like a rule
+      // left out of the lock, and the two ways out; record refuses again until one is taken.
+      for (const [run, out] of [['record', record.stderr], ['check', check.stderr]]) {
+        const text = out.replace(/\s+/g, ' ');
+        assert.match(text, named, `${where}, ${run}: the file and the line`);
+        assert.match(text, /this line looks like a rule \(R<n>\) that the lock does not hold/, `${where}, ${run}: what is wrong`);
+        assert.match(text, /If it is a rule, write it under a Rules: label, above any bullet without an id at the label's column or left of it .*and run record again; if it is only a label, rename it to something that is not R<n>\./, `${where}, ${run}: how to fix it`);
+      }
     });
   }
+  // A held id cited again under a later heading is not a rule left out: the lock holds R1 and R2,
+  // and a change in the citing line passes `check`.
+  scratch((dir) => {
+    const before = dod([...ended, '', '### Cases', '', '- R1 is covered by test/delete.test.js'], []);
+    const { record, check } = scenario(dir, { before, after: before.replace('delete.test.js', 'store.test.js') });
+    assert.equal(record.status, 0, `held id cited: ${record.out}`);
+    assert.match(record.stdout, /^Rules lock: [0-9a-f]{64} — R1 [0-9a-f]{8} · R2 [0-9a-f]{8}$/m);
+    assert.equal(check.status, 0, `held id cited: ${check.out}`);
+  });
 });
 
 // Probes of the 5b re-audit 2 (.vibeflow/audits/oracle-laws-5b-reaudit-2.md). `heldOrRefused` is the
@@ -214,7 +230,7 @@ const endedByBullet = ['- Deleting works.', '  - Rules:', ...R1('    '), '- The 
 // Contract: after a bullet without an id ended a Rules: block, a rule bullet the author wrote with its id in another common form ("+ R2", "- R2a", "- *R2*", "- `R2`", "- [R2]", "- __R2__") never leaves the lock in silence: `record` refuses it with 64, as it does "- R2" and "- **R2**", or it is held and its change makes `check` exit 1. At e56e2a3 every one of these specs exited 64 (the bullet without an id mixed into the block).
 // Breaks when: the loose-rule pattern stays `^\s*[-*]\s+(?:\*\*)?(R\d+)\b` (rules-lock.mjs, LOOSE_RULE), today's code: only a dash or star bullet with a plain or bold id is refused, so each of these shapes records R1 only and a change in R2 passes `check` with 0.
 // Not covered by: the A2 tests and probes write the loose rule only as "- R2" and "- **R2**".
-test('N4: after a bullet ended a Rules: block, a rule id in another common form is refused or held', { todo: 'finding N4 of the 5b re-audit 2: these id forms leave the lock in silence after a bullet end; e56e2a3 exited 64' }, () => {
+test('N4: after a bullet ended a Rules: block, a rule id in another common form is refused or held', () => {
   for (const bullet of ['+ R2', '- R2a', '- *R2*', '- `R2`', '- [R2]', '- __R2__']) {
     heldOrRefused(dod([...endedByBullet, `    ${bullet} ${T2}`], []), bullet);
   }
@@ -223,7 +239,7 @@ test('N4: after a bullet ended a Rules: block, a rule id in another common form 
 // Contract: the state that refuses a rule left below a bullet-ended block clears at a numbered line only where the block itself ends at one (--help: "A numbered line ends the block only at the column of the Rules: label or left of it; deeper, inside a rule, it is text of the rule"): a numbered line deeper than the ended block's label, between the bullet end and "- R2", does not let R2 leave the lock in silence. At e56e2a3 both specs exited 64.
 // Breaks when: the reset is `NUMBERED.test(line)` at any column (rules-lock.mjs, the `orphan = false` line after the block), today's code: the deep numbered line clears the state, R2 is read as a test-case label, `record` locks R1 only and a change in R2 passes `check` with 0.
 // Not covered by: the A2 narrow probe clears the state at a numbered DoD item at column 0, left of every label, where a column-aware reset reads the same; no test writes a numbered line deeper than the label after a bullet end.
-test('N5: a numbered line deeper than the label, after a bullet ended the block, does not let the next rule go', { todo: 'finding N5 of the 5b re-audit 2: a numbered line in any column clears the refusal state; e56e2a3 exited 64' }, () => {
+test('N5: a numbered line deeper than the label, after a bullet ended the block, does not let the next rule go', () => {
   heldOrRefused(dod([...endedByBullet, '      1. a numbered note', `    - R2 ${T2}`], []), 'bulleted DoD');
   heldOrRefused(dod(['1. Deleting works.', '   Rules:', ...R1('   '), ' - see the PRD', '       1) a numbered note', `   - R2 ${T2}`], []), 'numbered DoD');
 });
@@ -231,6 +247,6 @@ test('N5: a numbered line deeper than the label, after a bullet ended the block,
 // Contract: a rule that carries a fenced code example under it does not take the rules after the fence out of the lock (the RB1 contract of the 3a probes: "rules written in a shape close to I1 never leave the lock ... in silence"): in the gen-spec layout, R2 after a fence under R1 is held (a change makes `check` exit 1) or the spec is refused with 64.
 // Breaks when: a fence that opens inside a Rules: block closes the block (rules-lock.mjs, `close()` where a fence opens), today's code and e56e2a3's: R2 sits after the fence outside any block, `record` locks R1 only and a change in R2 passes `check` with 0.
 // Not covered by: the fence tests of test/rules-lock.test.mjs put the Rules: label inside the fence (an example) or leave the fence open; none writes a closed fence between two rules of one block.
-test('N6: a fenced example under a rule keeps the rules after it in the lock', { todo: 'finding N6 of the 5b re-audit 2: a fence inside a Rules: block ends it and the rules after it leave the lock in silence, since part 3a' }, () => {
+test('N6: a fenced example under a rule keeps the rules after it in the lock', () => {
   heldOrRefused(dod(['1. Deleting works.', '   Rules:', ...R1('   '), '     ```js', '     deleteTask(id)', '     ```', `   - R2 ${T2}`]), 'fence under R1');
 });

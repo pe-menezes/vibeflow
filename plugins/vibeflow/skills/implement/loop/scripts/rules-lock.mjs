@@ -25,13 +25,23 @@ Note: or free text, in any column. A numbered line ends the block only at the co
 Rules: label or left of it; deeper, inside a rule, it is text of the rule. A bullet without
 an id ends the block when it sits left of every rule's dash and at the column of a
 "- Rules:" label or left of it, or left of a "Rules:" label: it is the next DoD item. Before
-the first rule it is under the label. A "- R<n>" bullet after a bullet that ended the block,
-before the next heading, DoD field label or numbered item, is a rule left outside its block
-and exits 64 with its line; one with no Rules: label above it is not a rule. Its text
-is normalized: each line without the spaces at its ends, inner runs of spaces joined into
-one, the lines joined with a line break. A "Rules:" inside a code fence is an example, not
-a field; a fence left open exits 64. A "Rules:" label with no "- R<n>" bullet under it is
-not a rules field: it is named on an "ignored:" line and read as no rules.
+the first rule it is under the label. A code fence that opens inside a rule, deeper than its
+dash, is text of the rule and does not end the block. Its text is normalized: each line
+without the spaces at its ends, inner runs of spaces joined into one, the lines joined with
+a line break. Any other "Rules:" inside a code fence is an example, not a field; a fence
+left open exits 64. A "Rules:" label with no "- R<n>" bullet under it is not a rules field:
+it is named on an "ignored:" line and read as no rules.
+
+After the rules are read, the whole spec is read again from its first line with the look of
+a rules label on (a "Rules:" label, or one the reader does not read, in any case: "> Rules:",
+"rules:", "*Rules:*", "1. Rules:", "Rules", "Rules :", "### Rules"), outside code fences: a
+line that opens with a list marker (-, *, +, 1. or 1), after quote marks too), an optional
+decoration (**, __, *, _, a backtick or [) and an id R<n> (a letter after it too, as R2a)
+names a rule the lock holds, or record and check exit 64 with that id and line. A locked id
+cited again under a later heading than its rule passes; written again outside its rule in the
+rule's own section, it exits 64 too. Under a label the reader does not read, the refusal also
+says to write that label "Rules:". Before the first such label nothing is read, so a "- R1"
+that labels a test case in a spec with no rules label is not a rule.
 
 record  appends one line to the ledger, creating it when it does not exist, and never
         rewrites a line already there:
@@ -51,10 +61,13 @@ exit 0 recorded or holds · 1 changed without a decision, or no lock · 64 bad a
 
 const RULE_LINE = /^\s*[-*]\s+(R\d+)\b/;
 const BULLET = /^\s*[-*]\s+/;
-// A rule bullet as a reader sees it, its id also in bold ("- **R2** ..."); below a bullet without
-// an id that ended a Rules: block, in the DoD or outside it, it is refused (A2 of the 5b audit).
-const LOOSE_RULE = /^\s*[-*]\s+(?:\*\*)?(R\d+)\b/;
+// A line with the look of a rule, as the invariant reads it: a list marker, an optional
+// decoration, an id R<n> with an optional letter after it ("+ R2", "- `R2a`", "1. **R2**").
+const RULE_LIKE = /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+[*_`[]{0,3}(R\d+[A-Za-z]?)(?![A-Za-z0-9])/;
 const FENCE = /^\s*(`{3,}|~{3,})/;
+// A line with the look of a rules label, read or not by the block reader, case aside: after quote
+// marks, a heading mark or a list marker, "Rules" in plain, bold or italic, with or without a colon.
+const LABEL_LIKE = /^\s*(?:>\s*)*(?:#{1,6}\s+)?(?:(?:[-*+]|\d+[.)])\s+)?[*_]{0,2}rules[*_]{0,2}\s*(?::[*_]{0,2}(?=\s|$)|$)/i;
 const DOD_HEADING = /^(#{1,6})\s+Definition of Done\b/i;
 const HEADING = /^(#{1,6})\s/;
 const NUMBERED = /^\s*\d+[.)]\s/;
@@ -116,7 +129,7 @@ function feed(block, line, number, inDod) {
   if (NUMBERED.test(line) && indent <= block.indent) return false;
   const rule = RULE_LINE.exec(line);
   if (rule) {
-    block.rule = { id: rule[1], lines: [line], line: number, dash: indent };
+    block.rule = { id: rule[1], lines: [line], at: [number], line: number, dash: indent };
     block.rules.push(block.rule);
     return true;
   }
@@ -131,6 +144,7 @@ function feed(block, line, number, inDod) {
   }
   if (block.rule) {
     block.rule.lines.push(line);
+    block.rule.at.push(number);
     return true;
   }
   return indent >= block.indent;
@@ -144,11 +158,10 @@ function parseSpec(text, path) {
   const ids = new Set();
   const notes = [];
   let properties = 0;
-  let fence = null; // { char, length, line }
+  let fence = null; // { char, length, line, rule }: `rule` is the rule a fence opened inside of
   const hasDod = lines.some((line) => DOD_HEADING.test(line));
   let dodLevel = 0;
   let inDod = !hasDod;
-  let orphan = false; // a bullet without an id ended the last Rules: block
   let block = null; // { label, line, indent, bulleted, rule, rules, others, properties }
 
   const close = () => {
@@ -174,20 +187,29 @@ function parseSpec(text, path) {
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
     if (fence) {
+      if (fence.rule) {
+        fence.rule.lines.push(line);
+        fence.rule.at.push(i + 1);
+      }
       if (closesFence(line, fence)) fence = null;
       continue;
     }
     const open = FENCE.exec(line);
     if (open) {
-      close();
-      fence = { char: open[1][0], length: open[1].length, line: i + 1 };
+      // A fence deeper than the dash of the rule above it is that rule's example (the gen-spec
+      // layout): its lines, the markers too, are text of the rule, and the block goes on after it.
+      const rule = block && block.rule && indentOf(line) > block.rule.dash ? block.rule : null;
+      if (rule) {
+        rule.lines.push(line);
+        rule.at.push(i + 1);
+      } else close();
+      fence = { char: open[1][0], length: open[1].length, line: i + 1, rule };
       continue;
     }
 
     const heading = HEADING.exec(line);
     if (heading) {
       close();
-      orphan = false;
       const dod = DOD_HEADING.exec(line);
       if (dod) {
         inDod = true;
@@ -200,20 +222,7 @@ function parseSpec(text, path) {
 
     if (block) {
       if (feed(block, line, i + 1, inDod)) continue;
-      // Ended by a bullet without an id (not by a label): the rules of that block may go on below it.
-      const bulletEnd = BULLET.test(line) && !RULES_LABEL.test(line) && !DOD_LABEL.test(line);
       close();
-      if (bulletEnd) orphan = true;
-    }
-    if (RULES_LABEL.test(line) || DOD_LABEL.test(line) || NUMBERED.test(line)) orphan = false;
-
-    // A rule bullet after a bullet without an id ended a Rules: block, and before the next heading,
-    // label or numbered item, is a rule of that block left out of the lock in silence: refuse it
-    // by line, in the DoD or outside it, since a Rules: block is locked wherever it sits. Elsewhere
-    // a "- R<n>" bullet with no Rules: label above it (the label of a test case) is not a rule.
-    const loose = orphan ? LOOSE_RULE.exec(line) : null;
-    if (loose) {
-      fail(`${path}:${i + 1}: rule ${loose[1]} sits outside every Rules: block, after a bullet without an id that ended the block above it, so the lock would not hold it: write it under a Rules: label, above any bullet without an id at the label's column or left of it, which ends the block`);
     }
     if (RULES_LABEL.test(line)) {
       block = { label: line.trim().slice(0, 80), line: i + 1, indent: indentOf(line), bulleted: BULLET.test(line), rule: null, rules: [], others: [], properties: 0 };
@@ -223,7 +232,55 @@ function parseSpec(text, path) {
   }
   if (fence) fail(`${path}:${fence.line}: a code fence opened here is never closed, so the rules after it cannot be read`);
   close();
+  refuseLooseRules(lines, rules, path);
   return { rules, properties, notes };
+}
+
+// What a person who does not know the lock does with a refused line; record refuses until the line
+// is inside a block or no longer looks like a rule.
+const FIX_LOOSE = 'If it is a rule, write it under a Rules: label, above any bullet without an id at the label\'s column or left of it (that bullet ends the block), with an id of its own, and run record again; if it is only a label, rename it to something that is not R<n>.';
+
+// The invariant, kept apart from the block reader above: from the first line with the look of a
+// rules label (LABEL_LIKE: a Rules: label the reader reads, or one it does not, as "> Rules:",
+// "rules:", "*Rules:*", "1. Rules:", "Rules", "### Rules") outside a fence to the end of the spec,
+// a line with the look of a rule (RULE_LIKE) outside a fence is held by the lock, or the spec is
+// refused with its id and line. It is held when its id is a locked rule and the line is that rule's
+// own text, or cites the id again under a later heading than the rule. A rule the reader left out,
+// in whatever shape, ends here, never in silence; the lock may refuse more than it needs to.
+function refuseLooseRules(lines, rules, path) {
+  const ruleAt = new Map(rules.map((rule) => [rule.id, rule.line]));
+  const lockText = new Set(rules.flatMap((rule) => rule.at));
+  let fence = null;
+  let label = null; // { line, read }: the last line with the look of a rules label
+  let heading = 0; // the line of the last heading outside a fence
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (fence) {
+      if (closesFence(line, fence)) fence = null;
+      continue;
+    }
+    const open = FENCE.exec(line);
+    if (open) {
+      fence = { char: open[1][0], length: open[1].length };
+      continue;
+    }
+    if (HEADING.test(line)) heading = i + 1;
+    if (LABEL_LIKE.test(line)) {
+      label = { line: i + 1, read: RULES_LABEL.test(line) };
+      continue;
+    }
+    if (!label) continue;
+    const like = RULE_LIKE.exec(line);
+    if (!like) continue;
+    const id = like[1];
+    const unread = label.read ? '' : ` The label at line ${label.line} is not read as one: write it exactly "Rules:" (or "**Rules:**", "- Rules:"), so the lock reads the rules under it.`;
+    if (!ruleAt.has(id)) {
+      fail(`${path}:${i + 1}: rule ${id} sits outside every Rules: block: this line looks like a rule (R<n>) that the lock does not hold. ${FIX_LOOSE}${unread}`);
+    }
+    if (!lockText.has(i + 1) && heading < ruleAt.get(id)) {
+      fail(`${path}:${i + 1}: rule ${id} is written again outside its Rules: block, in the section of the rule the lock holds (line ${ruleAt.get(id)}): this line looks like a rule (R<n>) that the lock does not hold. ${FIX_LOOSE}${unread}`);
+    }
+  }
 }
 
 function lockOf({ rules, properties }) {
