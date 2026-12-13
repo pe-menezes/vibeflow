@@ -4,13 +4,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { hermeticEnv, runScript } from './loop-helpers.mjs';
+import { hermeticEnv, runScript, SCRIPTS_DIR } from './loop-helpers.mjs';
 
 const SCRIPT = 'rules-lock.mjs';
 
@@ -94,13 +95,54 @@ test('record twice appends two lines, and check uses the last', () => {
     writeFileSync(specPath, SPEC);
     assert.equal(run(dir, 'record', specPath, ledger).status, 0);
     assert.ok(existsSync(ledger), 'the ledger and its folder are created');
-    writeFileSync(specPath, `${SPEC}3. Another check.\n`);
+    const changed = `${SPEC}3. Another check.\n`;
+    writeFileSync(specPath, changed);
+    appendFileSync(ledger, `Decision: add a check — sha256 ${sha(changed)}\n`);
     assert.equal(run(dir, 'record', specPath, ledger).status, 0);
     const lines = lockLines(ledger);
     assert.equal(lines.length, 2);
     assert.notEqual(lines[0], lines[1]);
     const result = run(dir, 'check', specPath, ledger);
     assert.equal(result.status, 0, `the last lock is the reference:\n${result.out}`);
+  });
+});
+
+// Breaks when: record appends an unapproved hash, modifies the ledger on refusal, or reports a different refusal from check.
+test('record refuses an unapproved change without writing to the ledger', () => {
+  scratch((dir) => {
+    const { specPath, ledger } = locked(dir);
+    writeFileSync(specPath, `${SPEC}Another draft.\n`);
+    const before = readFileSync(ledger);
+    const check = run(dir, 'check', specPath, ledger);
+    assert.equal(check.status, 1, check.out);
+    const record = run(dir, 'record', specPath, ledger);
+    assert.deepEqual(
+      { status: record.status, output: record.out, ledger: readFileSync(ledger, 'utf8') },
+      { status: 1, output: check.out, ledger: before.toString('utf8') },
+    );
+  });
+});
+
+// Breaks when: record requires a decision for unchanged bytes, rejects a decided change, or reuses a decision from before the latest lock.
+test('record accepts unchanged bytes and a decided change, then requires a fresh decision for the next change', () => {
+  scratch((dir) => {
+    const { specPath, ledger } = locked(dir);
+    const originalLock = `Spec lock: ${sha(SPEC)} ${specPath}`;
+    const unchanged = run(dir, 'record', specPath, ledger);
+    assert.equal(unchanged.status, 0, unchanged.out);
+    assert.deepEqual(lockLines(ledger), [originalLock, originalLock]);
+
+    const changed = `${SPEC}An approved edit.\n`;
+    appendFileSync(ledger, `Decision: original wording — sha256 ${sha(SPEC)}\n`);
+    appendFileSync(ledger, `Decision: amend — sha256 ${sha(changed).toUpperCase()}\n`);
+    writeFileSync(specPath, changed);
+    const decided = run(dir, 'record', specPath, ledger);
+    assert.equal(decided.status, 0, decided.out);
+    assert.deepEqual(lockLines(ledger), [originalLock, originalLock, `Spec lock: ${sha(changed)} ${specPath}`]);
+
+    writeFileSync(specPath, SPEC);
+    const stale = run(dir, 'record', specPath, ledger);
+    assert.equal(stale.status, 1, `the earlier decision cannot approve a new change:\n${stale.out}`);
   });
 });
 
@@ -179,6 +221,58 @@ test('a Decision: with the old, a wrong or a truncated hash, or written before t
       assert.doesNotMatch(result.stdout, /^Run now:/m, kind);
     });
   }
+});
+
+// Breaks when: an indented or bulleted marker moves the lock or approves the change, or a decorated decision gets no formatting hint.
+test('indented and bulleted Decision: and Spec lock: lines are ignored', () => {
+  const changed = `${SPEC}Another draft.\n`;
+  const results = [];
+  for (const prefix of ['    ', '- ', '* ', '+ ', '1. ']) {
+    for (const marker of ['Decision:', 'Spec lock:']) {
+      scratch((dir) => {
+        const { specPath, ledger } = locked(dir);
+        writeFileSync(specPath, changed);
+        appendFileSync(ledger, `${prefix}${marker} ${sha(changed)} ${specPath}\n`);
+        const check = run(dir, 'check', specPath, ledger);
+        const record = run(dir, 'record', specPath, ledger);
+        results.push({ prefix, marker, check, record });
+      });
+    }
+  }
+  assert.deepEqual(results.map(({ prefix, marker, check, record }) => [prefix, marker, check.status, record.status]),
+    results.map(({ prefix, marker }) => [prefix, marker, 1, 1]));
+  for (const { marker, check, record } of results) {
+    assert.match(check.stdout, /ledger line 1/);
+    assert.equal(record.out, check.out);
+    const hints = check.stdout.split('\n').filter((line) => /start the line with `Decision:`/.test(line));
+    assert.equal(hints.length, marker === 'Decision:' ? 1 : 0, check.out);
+  }
+});
+
+// Breaks when: the Run now command leaves a path exposed to shell splitting, expansion, or quote parsing.
+test('the Run now command can be copied with spaces and shell metacharacters in the paths', () => {
+  scratch((dir) => {
+    const specPath = join(dir, 'spec with spaces.md');
+    const ledger = join(dir, "ledger-$draft's.md");
+    writeFileSync(specPath, SPEC);
+    const first = run(dir, 'record', specPath, ledger);
+    assert.equal(first.status, 0, first.out);
+    const changed = `${SPEC}An approved edit.\n`;
+    writeFileSync(specPath, changed);
+    appendFileSync(ledger, `Decision: amend — sha256 ${sha(changed)}\n`);
+    const check = run(dir, 'check', specPath, ledger);
+    assert.equal(check.status, 0, check.out);
+    const args = /^Run now: rules-lock\.mjs (.+)$/m.exec(check.stdout)?.[1];
+    assert.ok(args, check.out);
+    const record = spawnSync('/bin/sh', ['-s', '--', process.execPath, join(SCRIPTS_DIR, SCRIPT)], {
+      cwd: dir,
+      env: hermeticEnv(dir),
+      input: `"$1" "$2" ${args}\n`,
+      encoding: 'utf8',
+    });
+    assert.equal(record.status, 0, `${check.stdout}${record.stdout}${record.stderr}`);
+    assert.equal(lockLines(ledger).at(-1), `Spec lock: ${sha(changed)} ${specPath}`);
+  });
 });
 
 // Breaks when: a missing spec is read as a call error (64) or a pass, or check takes another path to the spec for the recorded one.
