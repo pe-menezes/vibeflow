@@ -24,7 +24,10 @@ next numbered DoD item or the next heading: its Source:, its Limits: and any oth
 Note: or free text, in any column. A numbered line ends the block only at the column of the
 Rules: label or left of it; deeper, inside a rule, it is text of the rule. A bullet without
 an id ends the block when it sits left of every rule's dash and at the column of a
-"- Rules:" label or left of it, or left of a "Rules:" label: it is the next DoD item. Its text
+"- Rules:" label or left of it, or left of a "Rules:" label: it is the next DoD item. Before
+the first rule it is under the label. A "- R<n>" bullet after a bullet that ended the block,
+before the next heading, DoD field label or numbered item, is a rule left outside its block
+and exits 64 with its line; one with no Rules: label above it is not a rule. Its text
 is normalized: each line without the spaces at its ends, inner runs of spaces joined into
 one, the lines joined with a line break. A "Rules:" inside a code fence is an example, not
 a field; a fence left open exits 64. A "Rules:" label with no "- R<n>" bullet under it is
@@ -48,6 +51,9 @@ exit 0 recorded or holds · 1 changed without a decision, or no lock · 64 bad a
 
 const RULE_LINE = /^\s*[-*]\s+(R\d+)\b/;
 const BULLET = /^\s*[-*]\s+/;
+// A rule bullet as a reader sees it, its id also in bold ("- **R2** ..."); in the DoD, below a
+// bullet without an id that ended a Rules: block, it is refused (A2 of the 5b audit).
+const LOOSE_RULE = /^\s*[-*]\s+(?:\*\*)?(R\d+)\b/;
 const FENCE = /^\s*(`{3,}|~{3,})/;
 const DOD_HEADING = /^(#{1,6})\s+Definition of Done\b/i;
 const HEADING = /^(#{1,6})\s/;
@@ -95,9 +101,10 @@ function closesFence(line, open) {
 // Documents to read:). A `- R<n>` bullet in any column opens a rule; every other line after
 // it, in any column, belongs to it (its Source:, its Limits:, a Note:, free text) up to the
 // next bullet at the dash's column or left of it; a bullet deeper than the dash is part of the
-// rule. A bullet without an id is the next DoD item, and ends the block, when it sits left of
-// every rule's dash and at the column of a "- Rules:" label or left of it, or left of a
-// "Rules:" label (whose rules may hang at its own column). Any other bullet is kept aside: a
+// rule. A bullet without an id is the next DoD item, and ends the block, when the block has a
+// rule already and it sits left of every rule's dash and at the column of a "- Rules:" label or
+// left of it, or left of a "Rules:" label (whose rules may hang at its own column); before the
+// first rule it is under the label, so it never closes the block empty. Any other bullet is kept aside: a
 // block that mixes it with rules is refused when the block closes. Before the first rule, a
 // line of text left of the label ends the block.
 function feed(block, line, number, inDod) {
@@ -115,7 +122,7 @@ function feed(block, line, number, inDod) {
   }
   if (BULLET.test(line)
     && (block.bulleted ? indent <= block.indent : indent < block.indent)
-    && block.rules.every((open) => indent < open.dash)) return false;
+    && block.rules.length > 0 && block.rules.every((open) => indent < open.dash)) return false;
   if (inDod && PROPERTY.test(line)) block.properties += 1;
   if (BULLET.test(line) && !(block.rule && indent > block.rule.dash)) {
     block.others.push({ line: number, text: line.trim().slice(0, 80) });
@@ -141,6 +148,7 @@ function parseSpec(text, path) {
   const hasDod = lines.some((line) => DOD_HEADING.test(line));
   let dodLevel = 0;
   let inDod = !hasDod;
+  let orphan = false; // a bullet without an id ended the last Rules: block
   let block = null; // { label, line, indent, bulleted, rule, rules, others, properties }
 
   const close = () => {
@@ -179,6 +187,7 @@ function parseSpec(text, path) {
     const heading = HEADING.exec(line);
     if (heading) {
       close();
+      orphan = false;
       const dod = DOD_HEADING.exec(line);
       if (dod) {
         inDod = true;
@@ -191,9 +200,21 @@ function parseSpec(text, path) {
 
     if (block) {
       if (feed(block, line, i + 1, inDod)) continue;
+      // Ended by a bullet without an id (not by a label): the rules of that block may go on below it.
+      const bulletEnd = BULLET.test(line) && !RULES_LABEL.test(line) && !DOD_LABEL.test(line);
       close();
+      if (bulletEnd) orphan = true;
     }
+    if (RULES_LABEL.test(line) || DOD_LABEL.test(line) || NUMBERED.test(line)) orphan = false;
 
+    // A rule bullet of the DoD after a bullet without an id ended a Rules: block, and before the
+    // next heading, label or numbered item, is a rule of that block left out of the lock in
+    // silence: refuse it by line. Elsewhere a "- R<n>" bullet with no Rules: label above it (the
+    // label of a test case) is not a rule.
+    const loose = inDod && orphan ? LOOSE_RULE.exec(line) : null;
+    if (loose) {
+      fail(`${path}:${i + 1}: rule ${loose[1]} sits outside every Rules: block, after a bullet without an id that ended the block above it, so the lock would not hold it: write it under a Rules: label, above any bullet without an id at the label's column or left of it, which ends the block`);
+    }
     if (RULES_LABEL.test(line)) {
       block = { label: line.trim().slice(0, 80), line: i + 1, indent: indentOf(line), bulleted: BULLET.test(line), rule: null, rules: [], others: [], properties: 0 };
       continue;
