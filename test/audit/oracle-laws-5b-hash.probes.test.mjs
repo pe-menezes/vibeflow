@@ -95,16 +95,16 @@ function statusesWithLedgerExamples(line) {
 
 // Contract: only a ledger line starting with the literal Decision: marker can authorize a changed spec.
 // Breaks when: a Markdown example or a list item prefixed with Decision: is promoted to an approval.
-// Not covered by: test/rules-lock.test.mjs prefixes the marker with a prose label and the 3a probe does the same inside a bullet.
-test('an indented example or a Markdown bullet is not a Decision: line', { todo: 'F1: check accepts decorated decision markers' }, () => {
+// Also covered by: test/rules-lock.test.mjs checks both commands and the formatting hint.
+test('an indented example or a Markdown bullet is not a Decision: line', () => {
   const results = statusesWithLedgerExamples(() => `Decision: example for this draft ${sha256(AMENDED)}`);
   assert.deepEqual(results, [1, 1, 1], 'indented example, dash item, asterisk item');
 });
 
 // Contract: the last Spec lock: line recorded in the ledger is the reference for check.
 // Breaks when: a later indented or bulleted example with the draft digest replaces the actual lock.
-// Not covered by: test/rules-lock.test.mjs compares only lock lines appended by record.
-test('an indented example or a Markdown bullet cannot replace the recorded Spec lock:', { todo: 'F1: check accepts decorated lock markers' }, () => {
+// Also covered by: test/rules-lock.test.mjs checks both commands and identifies the real lock in the refusal.
+test('an indented example or a Markdown bullet cannot replace the recorded Spec lock:', () => {
   const results = statusesWithLedgerExamples((spec) => `Spec lock: ${sha256(AMENDED)} ${spec}`);
   assert.deepEqual(results, [1, 1, 1], 'indented example, dash item, asterisk item');
 });
@@ -112,7 +112,7 @@ test('an indented example or a Markdown bullet cannot replace the recorded Spec 
 // Contract: recording again after an accepted amendment preserves the digest that the Decision: approved.
 // Breaks when: a save between the accepting check and record silently locks another revision of the spec.
 // Not covered by: the earlier amendment tests make the second edit only after the new record.
-test('an edit between approval and recording again needs a decision of its own', { todo: 'F2: recording again can lock an unapproved digest' }, () => {
+test('an edit between approval and recording again needs a decision of its own', () => {
   withLock(({ lock, spec, ledger }) => {
     writeFileSync(spec, AMENDED);
     appendFileSync(ledger, `Decision: approved amendment — sha256 ${sha256(AMENDED)}\n`);

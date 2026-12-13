@@ -2,7 +2,7 @@
 
 ### Unreleased
 
-A rule the user approves in a spec now carries where it comes from and what it does not claim, `implement` proves it with an oracle test (generated action sequences run against the real code and an independent model, compared after every step), `audit` checks each rule's proof and runs a mutation check on the code it covers, and `implement --loop` locks the spec's rules across rounds and carries their table into the pull request body. Specs without `Rules:`, including older specs with property lines, keep running unchanged. All 3 editions updated (shared plugin, Cursor, Copilot); OpenCode runs the shared skill and its `executor` agent updates with the role.
+A rule the user approves in a spec now carries where it comes from and what it does not claim, `implement` proves it with an oracle test (generated action sequences run against the real code and an independent model, compared after every step), `audit` checks each rule's proof and runs a mutation check on the code it covers, and `implement --loop` freezes the whole spec during each part and carries the rules table into the pull request body. Specs without `Rules:`, including older specs with property lines, keep running unchanged. All 3 editions updated (shared plugin, Cursor, Copilot); OpenCode runs the shared skill and its `executor` agent updates with the role.
 
 **Changed**
 
