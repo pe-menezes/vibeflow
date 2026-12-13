@@ -1,0 +1,167 @@
+// vibeflow-probe: oracle-laws-5b
+// Behavior probes from the independent audit of oracle-laws part 5b: the four fixes to the rules
+// lock (`implement/loop/scripts/rules-lock.mjs`): RB1 (a deeper numbered line before the first rule
+// is text of the block), RA2 (a change with no rule id is never accepted), RA3 (the next DoD bullet
+// ends a Rules: block) and RH1 (--help). Each probe runs the real script on a spec in a scratch
+// folder and reads its exit and its output. The sabotages named below (X5, X6) were made in this
+// audit on the script, each undone from a copy verified by sha256, and survived
+// test/rules-lock.test.mjs, test/audit/oracle-laws-3a.probes.test.mjs and
+// test/audit/implement-loop.probes.test.mjs. A case marked `todo` asserts what an open finding of
+// the audit report (.vibeflow/audits/oracle-laws-5b-audit.md) asks for: it runs and prints without
+// failing the suite.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { hermeticEnv, runScript } from '../loop-helpers.mjs';
+
+function scratch(run) {
+  const dir = mkdtempSync(join(tmpdir(), 'vibeflow-5b-probe-'));
+  try {
+    return run(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const lock = (dir, ...args) => runScript('rules-lock.mjs', args, hermeticEnv(dir));
+
+// A spec with a Definition of Done made of `body` and `tail` (lines already indented).
+const dod = (body, tail = ['2. The suite passes.']) =>
+  ['# Spec: tasks', '', '## Definition of Done', '', ...body, ...tail, '', '## Scope', '', 'Deleting.', ''].join('\n');
+const R1 = (pad) => [`${pad}- R1 For every sequence of deletes, the store holds the tasks not deleted.`, `${pad}  Source: the PRD`, `${pad}  Limits: none`];
+const R2 = (pad) => [`${pad}- R2 For every task id, deleting it twice equals deleting it once.`, `${pad}  Source: the PRD`, `${pad}  Limits: none`];
+const changeR1 = (text) => text.replace('tasks not deleted.', 'tasks deleted.');
+const decision = (ids) => `Decision: ${ids} amended in \`Rules:\` — why: the user said so — cost if wrong: one round\n`;
+
+// Writes `before` and records it (or writes `handLock` as the ledger), applies `tamper` to the
+// ledger, appends `ledgerAfter`, writes `after` and checks.
+function scenario(dir, { before, after, handLock, tamper, ledgerAfter = '' }) {
+  const spec = join(dir, 'spec.md');
+  const ledger = join(dir, 'ledger.md');
+  let record = null;
+  if (handLock) writeFileSync(ledger, handLock);
+  else {
+    writeFileSync(spec, before);
+    record = lock(dir, 'record', spec, ledger);
+    if (tamper) writeFileSync(ledger, tamper(readFileSync(ledger, 'utf8')));
+  }
+  if (ledgerAfter) appendFileSync(ledger, ledgerAfter);
+  writeFileSync(spec, after);
+  return { record, check: lock(dir, 'check', spec, ledger) };
+}
+
+// Contract: a Decision: accepts a change exactly when the change carries rule ids and the decision names every one of them (I4, decisions of 18:29), and a change that carries no id is never accepted (RA2, spec "Fora do escopo": "só aceitar por Decision: quando a lista de ids da mudança não está vazia; sem ids, sair 1"). Every kind of change that names ids (changed, added, removed, reordered, rules that came in after a `none` lock, a lock line without per-rule hashes over a spec that has rules) still passes with a decision that names them and fails with one that does not; the two kinds with no id (a lock without per-rule hashes over a spec with no rules, and a lock whose full hash no longer matches while every per-rule hash and the order do) exit 1 even under a decision that names every rule.
+// Breaks when: the RA2 fix is written for its one reported shape instead of the empty id list (for example, accepting only when the lock line has per-rule hashes, `lock.ids.size > 0 && open.length === 0`): the hand lock without per-rule hashes over a spec that has R1 stops being accepted by a decision that names R1, and a lock with a wrong full hash and right per-rule hashes passes with no id named. Or the fix overreaches and refuses an id-bearing kind.
+// Not covered by: its RA2 test covers only the hand lock over a spec with no rules; no test of the executor or of the 3a probes reaches the second no-id shape (`changed: the order of the rules ()`, which exited 0 with no decision before 5b), and none re-checks that every id-bearing kind is still accepted after the acceptance condition changed.
+test('RA2 acceptance: a decision that names every id accepts each id-bearing change, and a change with no id exits 1 under any decision', () => {
+  const two = dod(['1. Deleting works.', '   Rules:', ...R1('   '), ...R2('   ')]);
+  const one = dod(['1. Deleting works.', '   Rules:', ...R1('   ')]);
+  const swapped = dod(['1. Deleting works.', '   Rules:', ...R2('   '), ...R1('   ')]);
+  const none = dod(['1. Deleting works.']);
+  const bare = `Rules lock: ${'a'.repeat(64)}\n`;
+  const withIds = [
+    ['changed', { before: two, after: changeR1(two) }, 'R1', 'R2', /^changed: R1$/m],
+    ['added', { before: one, after: two }, 'R2', 'R1', /^added: R2$/m],
+    ['removed', { before: two, after: one }, 'R2', 'R1', /^removed: R2$/m],
+    ['reordered', { before: two, after: swapped }, 'R1 and R2', 'R1', /^changed: the order of the rules \(R2, R1\)$/m],
+    ['rules after a none lock', { before: none, after: one }, 'R1', 'R2', /^added: R1$/m],
+    ['lock without per-rule hashes, spec with R1', { handLock: bare, after: one }, 'R1', 'R2', /^added: R1$/m],
+  ];
+  for (const [kind, shape, named, other, says] of withIds) {
+    scratch((dir) => {
+      const { check } = scenario(dir, { ...shape, ledgerAfter: decision(named) });
+      assert.equal(check.status, 0, `${kind}, decision names ${named}: ${check.out}`);
+      assert.match(check.stdout, says, kind);
+      assert.match(check.stdout, /^Run now: rules-lock\.mjs record /m, kind);
+    });
+    scratch((dir) => {
+      const { check } = scenario(dir, { ...shape, ledgerAfter: decision(other) });
+      assert.equal(check.status, 1, `${kind}, decision names only ${other}: ${check.out}`);
+      assert.doesNotMatch(check.stdout, /^Run now:/m, kind);
+    });
+  }
+  const tamper = (text) => text.replace(/Rules lock: [0-9a-f]{64}/, `Rules lock: ${'b'.repeat(64)}`);
+  const withoutIds = [
+    ['lock without per-rule hashes, spec with no rules', { handLock: bare, after: none }],
+    ['full hash off, per-rule hashes and order right', { before: one, after: one, tamper }],
+  ];
+  for (const [kind, shape] of withoutIds) {
+    for (const ledgerAfter of ['', decision('R1, R2 and R3')]) {
+      scratch((dir) => {
+        const { check } = scenario(dir, { ...shape, ledgerAfter });
+        assert.equal(check.status, 1, `${kind}${ledgerAfter ? ', with a decision' : ''}: ${check.out}`);
+        assert.doesNotMatch(check.stdout, /^Run now:/m, kind);
+        assert.match(check.stdout, /with no Decision: line that cites Rules:/, kind);
+      });
+    }
+  }
+});
+
+// Contract: the next DoD bullet ends a "- Rules:" block at the label's column too, not only left of it (--help: "at the column of a "- Rules:" label or left of it"; RA3 in the spec: "o próximo bullet na coluna do rótulo ou à esquerda dele fecha o bloco"). In a DoD written as bullets with "- Rules:" at the column of the DoD's own bullets, `record` locks R1 and R2, a change only in the next DoD bullet passes, and a change in R1 exits 1 naming it.
+// Breaks when: the bulleted-label branch compares with `<` instead of `<=` (sabotage X6), or the label's bullet is not remembered (`bulleted: false`): the next DoD bullet at the label's column is read as a bullet without an id under Rules: and `record` exits 64 again, the RA3 friction back for this shape.
+// Not covered by: in the "- Rules:" case of test/rules-lock.test.mjs and in the RA3 probe of 3a, the label sits at column 2 and the next DoD bullet at column 0, strictly left of it, so `<` and `<=` read them the same; X6 survived both files.
+test('RA3: the next DoD bullet at the column of a "- Rules:" label ends the block', () => {
+  const text = dod(['- Deleting works.', '- Rules:', ...R1('  '), ...R2('  ')], ['- The suite passes.']);
+  scratch((dir) => {
+    const { record, check } = scenario(dir, { before: text, after: text.replace('The suite passes.', 'The whole suite passes, twice.') });
+    assert.equal(record.status, 0, record.out);
+    assert.match(record.stdout, /^Rules lock: [0-9a-f]{64} — R1 [0-9a-f]{8} · R2 [0-9a-f]{8}$/m);
+    assert.equal(check.status, 0, check.out);
+  });
+  scratch((dir) => {
+    const { check } = scenario(dir, { before: text, after: changeR1(text) });
+    assert.equal(check.status, 1, check.out);
+    assert.match(check.stdout, /^changed: R1$/m);
+  });
+});
+
+// Contract: under a plain "Rules:" label, only a bullet strictly left of the label ends the block (--help: "or left of a "Rules:" label"); a bullet without an id at the label's column, with the rules hanging deeper, is a malformed rule in the block and `record` refuses the spec with 64 naming its line (decision of 18:29: a block that mixes `R<n>` with a bullet without an id exits 64).
+// Breaks when: the plain-label branch also accepts the label's column (`indent <= block.indent` for both labels, sabotage X5): "- **R2** ..." at the label's column ends the block, R2 leaves the lock in silence and `record` exits 0 with R1 only.
+// Not covered by: the guard test of test/rules-lock.test.mjs puts the rules at the label's column, so the "left of every rule's dash" clause alone refuses the bullet and the column test of the plain label never decides; X5 survived the three files.
+test('RA3: a bullet without an id at the column of a plain "Rules:" label, rules deeper, still exits 64', () => {
+  const text = dod(['1. Deleting works.', '   Rules:', ...R1('     '), '   - **R2** For every task id, deleting it twice equals deleting it once.', '     Source: the PRD']);
+  scratch((dir) => {
+    const spec = join(dir, 'spec.md');
+    writeFileSync(spec, text);
+    const record = lock(dir, 'record', spec, join(dir, 'ledger.md'));
+    assert.equal(record.status, 64, record.out);
+    assert.match(record.stderr, /spec\.md:10: a line under Rules: that is not a rule/);
+  });
+});
+
+// Contract: a bullet without an id ends the block only when it sits left of every rule's dash (--help: "when it sits left of every rule's dash"); with one rule at the label's column and another deeper, a bullet at the label's column is left of the deeper dash but not of the first, so it is a malformed rule in the block and `record` exits 64 naming its line.
+// Breaks when: the dash test asks for any rule instead of every rule (`block.rules.some(...)`, sabotage X7): the bullet ends the block, and a rule written after it leaves the lock in silence while `record` exits 0.
+// Not covered by: every spec of test/rules-lock.test.mjs and of the 3a probes writes all its rules at one column, where "every" and "some" read the same; X7 survived the three files.
+test('RA3: a bullet without an id must sit left of every rule\'s dash, not of one of them, to end the block', () => {
+  const text = dod(['- Deleting works.', '  - Rules:', ...R1('  '), ...R2('    '), '  - **R3** For every task, its id never changes.', '    Source: the PRD'], ['- The suite passes.']);
+  scratch((dir) => {
+    const spec = join(dir, 'spec.md');
+    writeFileSync(spec, text);
+    const record = lock(dir, 'record', spec, join(dir, 'ledger.md'));
+    assert.equal(record.status, 64, record.out);
+    assert.match(record.stderr, /spec\.md:13: a line under Rules: that is not a rule/);
+  });
+});
+
+// Contract: a `- R<n>` bullet under a `Rules:` label never leaves the lock in silence or under a false `ignored:` line (the RB1 contract of the 3a probes, closed in 5b for a numbered line): a bullet without an id written between the label and its first rule, at the column of a "- Rules:" label or left of a "Rules:" label, does not take the rules below it out of the lock. A change in R1 makes `check` exit 1 naming it, or the shape is refused with 64, as it was before 5b.
+// Breaks when: the RA3 end-of-block condition holds before the first rule (`block.rules.every(...)` is true over no rules), so the bullet closes the block empty, `record` writes `Rules lock: none` with an `ignored:` line saying the label "has no - R<n> bullet under it" while R1 sits right below, and every later change to R1 passes `check` with 0. Today's code (finding A1 of the 5b audit); at e56e2a3 the same spec exited 64.
+// Not covered by: every spec of test/rules-lock.test.mjs and of the 3a probes opens the block with its first rule, so no test writes a bullet between the label and R1.
+test('A1: a bullet without an id between the Rules: label and its first rule keeps the rules below it in the lock', { todo: 'A1 (5b audit), low: open; today record writes "Rules lock: none" with an ignored: line and check exits 0' }, () => {
+  const shapes = [
+    dod(['- Deleting works.', '  - Rules:', '  - see the PRD for the two rules', ...R1('    '), ...R2('    ')], ['- The suite passes.']),
+    dod(['1. Deleting works.', '   Rules:', ' - see the PRD', ...R1('   ')]),
+  ];
+  for (const before of shapes) {
+    scratch((dir) => {
+      const { record, check } = scenario(dir, { before, after: changeR1(before) });
+      if (record.status === 64) return;
+      assert.equal(record.status, 0, record.out);
+      assert.doesNotMatch(record.stdout, /^ignored:/m);
+      assert.equal(check.status, 1, check.out);
+      assert.match(check.stdout, /^changed: R1$/m);
+    });
+  }
+});
