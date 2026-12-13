@@ -165,3 +165,33 @@ test('A1: a bullet without an id between the Rules: label and its first rule kee
     });
   }
 });
+
+// Contract: the A2 refusal is narrow (decision of 13/12, 18:06, in the spec's Parte 5): a `- R<n>` bullet is refused with 64 only after a bullet without an id ended a Rules: block and before the next heading, DoD field label or numbered DoD item; past any of the three, a `- R<n>` bullet with no Rules: label above it is the label of a test case, not a rule, as a real spec uses "- R1" to label a test case, and a second Rules: block after the ended one is read whole into the lock.
+// Breaks when: the state that turns the refusal on is not cleared where the decision says (the `orphan = false` at a heading dropped, or the reset at a label or numbered line dropped or narrowed to the Rules: label), so a spec that closes a Rules: block with the next DoD bullet and labels its test cases "- R3 ..." under a later item, a Scenarios: label or a "### Cases" heading exits 64: the false positive the broad rule had on a real spec, back for every spec that has a Rules: block. Or the state turns on for a block that a line of text, not a bullet, ended before its first rule.
+// Not covered by: the executor's guard test for the narrow variant ("A2: a "- R<n>" bullet in a DoD with no Rules: label is not a rule") has no Rules: block, so the refusal state never turns on and no reset is reached; the four A2 tests stop at the first loose rule.
+test('A2 narrow: after a bullet ended a Rules: block, a "- R<n>" case label past the next numbered item, field label or heading is not a rule', () => {
+  const ended = ['- Deleting works.', '  - Rules:', ...R1('    '), ...R2('    '), '- The suite passes.'];
+  const shapes = [
+    ['a numbered item', dod(['1. Deleting works.', '   - Rules:', ...R1('     '), ...R2('     '), '   - Note: reviewed by the user', '2. The cases below pass.', '   - R3 an empty store returns an empty list'], [])],
+    ['a Scenarios: label', dod([...ended, '  Scenarios:', '  - R3 an empty store returns an empty list'], [])],
+    ['a heading inside the DoD', dod([...ended, '', '### Cases', '', '- R3 an empty store returns an empty list'], [])],
+    ['a second Rules: block, then a numbered item', dod(['1. Deleting works.', '   - Rules:', ...R1('     '), '   - Note: reviewed by the user', '   - Rules:', ...R2('     '), '2. The cases below pass.', '   - R3 an empty store returns an empty list'], [])],
+  ];
+  // A Rules: label that a line of text, not a bullet, ends before any rule is read as no rules, and
+  // never turns the refusal on.
+  scratch((dir) => {
+    const spec = join(dir, 'spec.md');
+    writeFileSync(spec, dod(['1. Deleting works.', '   Rules:', 'see the PRD for the rules', '- R3 an empty store returns an empty list'], []));
+    const record = lock(dir, 'record', spec, join(dir, 'ledger.md'));
+    assert.equal(record.status, 0, `text end: ${record.out}`);
+    assert.match(record.stdout, /^Rules lock: none$/m);
+  });
+  for (const [where, before] of shapes) {
+    scratch((dir) => {
+      const { record, check } = scenario(dir, { before, after: before.replace('empty list', 'empty array') });
+      assert.equal(record.status, 0, `${where}: ${record.out}`);
+      assert.match(record.stdout, /^Rules lock: [0-9a-f]{64} — R1 [0-9a-f]{8} · R2 [0-9a-f]{8}$/m, where);
+      assert.equal(check.status, 0, `${where}: ${check.out}`);
+    });
+  }
+});
