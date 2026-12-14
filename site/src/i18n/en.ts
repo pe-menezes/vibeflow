@@ -409,7 +409,7 @@ export default {
   cmdQuickUsage: '/vibeflow:quick <task description>',
   cmdQuickBudget: '≤4 files budget: tighter than the standard ≤6. If the task needs more, it warns you to use the full pipeline.',
   cmdQuickEphemeral: 'Ephemeral spec: generated in memory only (not saved to disk). Goes straight to prompt pack.',
-  cmdQuickWhen: 'Use for small planned tasks with clear requirements. An observed defect with evidence goes to hotfix, regardless of size. If a task touches code covered by a rule in the spec, quick preserves the rule and keeps its oracle test passing. Skip if the idea is vague or architecturally significant.',
+  cmdQuickWhen: 'Use for small planned tasks with clear requirements. An observed defect with evidence goes to hotfix, regardless of size. If a task touches code covered by a rule in the spec, quick preserves the rule and keeps its proof passing (the oracle test or, without a property-testing library, the example tests that cite its id). Skip if the idea is vague or architecturally significant.',
   cmdQuickOutput: '.vibeflow/prompt-packs/<slug>.md',
 
   // hotfix
@@ -491,7 +491,7 @@ export default {
   // Anatomy: folders the loop creates
   anatomyLoopTitle: 'Folders the loop creates',
   anatomyLoopIntro: 'With `implement --loop`, `.vibeflow/` also gets four working folders:',
-  anatomyLoopLedger: 'the ledger of each feature (state, the rounds table that `stats` reads, decisions, follow-ups, handoff) and `config.md`.',
+  anatomyLoopLedger: 'the ledger of each feature (state, the rounds table that `stats` reads, decisions, follow-ups, handoff, and the spec lock with `Spec lock:` lines and `Decision:` lines that accept spec changes) and `config.md`.',
   anatomyLoopBriefings: 'one briefing per loop round.',
   anatomyLoopProgress: 'the progress file of the executor and of each fix round.',
   anatomyLoopReviews: 'the review packages and the PR body.',

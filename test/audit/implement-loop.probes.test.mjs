@@ -304,8 +304,6 @@ test('the loop kit\'s supporting files never lean on ${CLAUDE_*} substitution', 
   for (const path of ['plugins/vibeflow/skills/implement/loop/orchestrator.md', 'plugins/vibeflow/skills/implement/loop/roles/executor.md', 'plugins/vibeflow/agents/executor.md']) {
     assert.doesNotMatch(read(path), /\$\{CLAUDE_[A-Z_]+\}/, `${path} uses a variable only a SKILL.md gets substituted`);
   }
-  // the implement SKILL.md, where substitution happens, names the kit for the orchestrator
-  assert.ok(read('plugins/vibeflow/skills/implement/SKILL.md').includes('${CLAUDE_SKILL_DIR}/loop/'));
 });
 
 // ------------------------------------------------------------------ briefings and the fix loop

@@ -117,9 +117,9 @@ library shrinks a failing sequence, a sabotage case that hands the check a
 wrong observation and expects rejection, and the rule's id `R<n>` in the test's
 name); without a property-testing library, prove it with example tests that
 cite the id and cover the rule's edges. For a rule the code already keeps
-(preservation), the sabotage case is the proof that the check rejects. Where
-the rule and the code disagree, the rule decides: the failing check is a
-finding, never a reason to fit the model to production.
+(preservation), the oracle test's sabotage case is the proof that the check
+rejects. Where the rule and the code disagree, the rule decides: the failing
+check is a finding, never a reason to fit the model to production.
 
 ### 2. Anti-scope
 What not to do, from the spec.

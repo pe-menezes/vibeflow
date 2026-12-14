@@ -221,14 +221,14 @@ test('I2: implement proves a check with Rules: by an oracle test, rule by rule',
   }
 });
 
-test('I2: without a library, example tests cite the id; a kept rule proves its check by the sabotage case', () => {
+test("I2: without a library, example tests cite the id; a kept rule's oracle test proves its check by the sabotage case", () => {
   for (const [edition, path] of Object.entries(EDITIONS('implement'))) {
     const text = flat(ruleProof(read(path)));
     assert.match(text, /without the library[^.]*example tests[^.]*cite its id[^.]*edges the rule names/i,
       `${edition}: example tests without a library`);
     assert.match(text, /red before green/i, `${edition}: red before green holds`);
-    assert.match(text, /already keeps[^.]*preservation[^.]*sabotage case[^.]*rejects/i,
-      `${edition}: preservation is proven by the sabotage case`);
+    assert.match(text, /already keeps[^.]*preservation[^.]*oracle test's sabotage case[^.]*rejects/i,
+      `${edition}: the oracle test proves preservation by its sabotage case`);
   }
 });
 
@@ -270,7 +270,7 @@ test('I2: the executor role proves each rule with an oracle test whose name cite
     const text = flat(read(path));
     assert.match(text, /rule[^.]*`Rules:`[^.]*oracle test[^.]*implement workflow/i, `${path}: a rule is proven by the oracle test`);
     assert.match(text, /rule's id[^.]*test's name/i, `${path}: the id in the test name`);
-    assert.match(text, /sabotage case[^.]*red/i, `${path}: a rule the code already keeps has the sabotage case as its red`);
+    assert.match(text, /oracle test's sabotage case[^.]*red/i, `${path}: the oracle test uses its sabotage case as the red for a rule the code already keeps`);
   }
 });
 

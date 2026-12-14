@@ -155,14 +155,16 @@ for (const lang of LANGS) {
     assert.match(pack, /\boracle\b/i, `${lang}: cmdPromptPackDesc mentions oracle proof instruction`);
   });
 
-  test(`${lang}: quick keeps the oracle test green and does not change the rule`, () => {
+  test(`${lang}: quick preserves the rule and keeps its proof green`, () => {
     const t = load(lang);
     const quick = t.cmdQuickWhen;
     assert.match(quick, /\boracle\b/i, `${lang}: cmdQuickWhen mentions oracle`);
     assert.match(
       quick,
-      lang === 'en' ? /preserves the rule and keeps its oracle test passing/i : /preserva a regra e mantém o teste de oracle passando/i,
-      `${lang}: cmdQuickWhen preserves the rule and keeps the oracle test passing`,
+      lang === 'en'
+        ? /preserves the rule and keeps its proof passing \(the oracle test or, without a property-testing library, the example tests that cite its id\)/i
+        : /preserva a regra e mantém sua prova passando \(o teste de oracle ou, sem biblioteca de property testing, os testes de exemplo que citam seu id\)/i,
+      `${lang}: cmdQuickWhen preserves the rule and keeps both forms of proof passing`,
     );
   });
 

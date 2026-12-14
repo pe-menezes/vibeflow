@@ -409,7 +409,7 @@ export default {
   cmdQuickUsage: '/vibeflow:quick <descrição da task>',
   cmdQuickBudget: 'Budget ≤4 arquivos: mais restrito que o padrão ≤6. Se a task precisa de mais, avisa pra usar o pipeline completo.',
   cmdQuickEphemeral: 'Spec efêmera: gerada apenas em memória (não salva em disco). Vai direto pro prompt pack.',
-  cmdQuickWhen: 'Use pra tasks pequenas e planejadas, com requisitos claros. Defeito observado com evidência vai pro hotfix, independente do tamanho. Se uma tarefa mexe em código coberto por uma regra da spec, o quick preserva a regra e mantém o teste de oracle passando. Evite se a ideia é vaga ou arquiteturalmente significativa.',
+  cmdQuickWhen: 'Use pra tasks pequenas e planejadas, com requisitos claros. Defeito observado com evidência vai pro hotfix, independente do tamanho. Se uma tarefa mexe em código coberto por uma regra da spec, o quick preserva a regra e mantém sua prova passando (o teste de oracle ou, sem biblioteca de property testing, os testes de exemplo que citam seu id). Evite se a ideia é vaga ou arquiteturalmente significativa.',
   cmdQuickOutput: '.vibeflow/prompt-packs/<slug>.md',
 
   // hotfix
@@ -491,7 +491,7 @@ export default {
   // Anatomy: pastas que o loop cria
   anatomyLoopTitle: 'As pastas que o loop cria',
   anatomyLoopIntro: 'Com o `implement --loop`, a `.vibeflow/` ganha também quatro pastas de trabalho:',
-  anatomyLoopLedger: 'o ledger de cada feature (estado, a tabela de rodadas que o `stats` lê, decisões, follow-ups, passagem) e o `config.md`.',
+  anatomyLoopLedger: 'o ledger de cada feature (estado, a tabela de rodadas que o `stats` lê, decisões, follow-ups, passagem e a trava da spec com as linhas `Spec lock:` e as linhas `Decision:` que aceitam mudanças na spec) e o `config.md`.',
   anatomyLoopBriefings: 'um briefing por rodada do loop.',
   anatomyLoopProgress: 'o progresso do executor e de cada rodada de conserto.',
   anatomyLoopReviews: 'os pacotes de revisão e o corpo do PR.',

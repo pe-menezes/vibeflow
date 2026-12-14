@@ -10,8 +10,8 @@
 // - hotfix: when a spec rule or oracle test covers the bug's code, the
 //   regression enters first as a sequence in the oracle and `## Deviations`
 //   records why it missed the bug, without changing trace-doc vocabulary;
-// - quick: a task changing code covered by a spec rule keeps its oracle test
-//   green and does not change the rule;
+// - quick: a task changing code covered by a spec rule preserves the rule
+//   and keeps its proof green;
 // - prompt-pack (F6): carries the DoD's `Rules:` field together with the
 //   phase-4 proof instruction, because the receiving agent reads nothing else.
 // Each contract pins the clause to its end (not only its opening), so an
@@ -124,8 +124,13 @@ test('A2: the executor role states the no-library example-tests path identically
     assert.ok(line, `${path}: the rule line`);
     assert.equal(
       after(line, '* A rule of the spec (`Rules:`)'),
-      " is proven by an oracle test where the project has a property-testing library, or by example tests that cite its id where it has none, as the implement workflow describes it in its phase 4 (loop principle 7), with the rule's id in the test's name; for a rule the code already keeps, the sabotage case, which the check must reject, is the red",
+      " is proven by an oracle test with the rule's id in the test's name where the project has a property-testing library, or by example tests that cite its id and cover its edges where it has none, as the implement workflow describes it in its phase 4 (loop principle 7)",
       `${path}: executor rule line, to its end`,
+    );
+    assert.equal(
+      after(line, 'For a rule the code already keeps'),
+      ", the oracle test's sabotage case is the red that shows the check rejects a wrong observation",
+      `${path}: the executor uses the oracle sabotage case for preservation, to the end of the sentence`,
     );
   }
 });
@@ -171,12 +176,12 @@ test('hotfix: a bug in rule- or oracle-covered code enters the oracle first and 
 
 // ------------------------------------------------------------ quick
 
-test('quick: a task touching rule-covered code keeps its oracle test green and does not change the rule', () => {
+test('quick: a task touching rule-covered code preserves the rule and keeps its proof green', () => {
   for (const [edition, path] of Object.entries(EDITIONS('quick'))) {
     const phase2 = flat(section(read(path), '## Phase 2: Generate the ephemeral spec'));
     assert.equal(
       after(phase2, 'A task that changes code covered by a spec rule'),
-      ' keeps its oracle test green and does not change the rule; list this as an item in Anti-scope so it reaches the pack',
+      ' preserves the rule and keeps its proof green (the oracle test or, without a property-testing library, the example tests that cite its id)',
       `${edition}/quick: rule-covered code line, to its end`,
     );
   }
@@ -225,7 +230,7 @@ test('L1 (prompt-pack): carries preservation sabotage proof, rule-decides clause
     );
     assert.equal(
       after(obj, 'For a rule the code already keeps'),
-      ' (preservation), the sabotage case is the proof that the check rejects',
+      " (preservation), the oracle test's sabotage case is the proof that the check rejects",
       `${edition}/prompt-pack: preservation sabotage clause, to its end`,
     );
     assert.equal(
@@ -243,10 +248,10 @@ test('L2 (quick): places the rule-covered code constraint as an item in Anti-sco
   const clauses = [];
   for (const [edition, path] of Object.entries(EDITIONS('quick'))) {
     const phase2 = flat(section(read(path), '## Phase 2: Generate the ephemeral spec'));
-    const rest = after(phase2, 'A task that changes code covered by a spec rule');
+    const rest = after(phase2, 'A task that changes code covered by a spec rule', ['. When the base is']);
     assert.equal(
       rest,
-      ' keeps its oracle test green and does not change the rule; list this as an item in Anti-scope so it reaches the pack',
+      ' preserves the rule and keeps its proof green (the oracle test or, without a property-testing library, the example tests that cite its id). List this as an item in Anti-scope so it reaches the pack',
       `${edition}/quick: rule-covered code Anti-scope clause, to its end`,
     );
     clauses.push(rest);
