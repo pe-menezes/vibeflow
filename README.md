@@ -56,7 +56,7 @@ after the suite runs in the CI's environment when your machine differs from it
 (when that run is not possible, the PR opens anyway and says why). The agent
 never merges, deploys, migrates a shared environment or reads production.
 
-`implement --loop` freezes the whole spec during each part with `rules-lock.mjs` (the sha256 of the spec's bytes, rules included) and checks the lock on every round: changing the spec requires a ledger line starting with `Decision:` that cites the spec's new hash, accepting only that change, followed immediately by `rules-lock.mjs record` again. Specs without `Rules:`, including older specs with property lines, keep running unchanged.
+`implement --loop` freezes the whole spec during each part with `rules-lock.mjs` (the sha256 of the spec's bytes, rules included) and checks the lock on every round: changing the spec requires a ledger line starting with `Decision:` that cites the spec's new hash, accepting only that change, followed immediately by `rules-lock.mjs record` again. Outside `--loop`, specs without `Rules:`, including older specs with property lines, run as before; in `--loop`, the lock freezes the spec whether or not it has `Rules:`.
 
 The loop is off by default and runs only when you turn it on:
 `implement --loop` for one run, or `loop: true` in `.vibeflow/loop/config.md`
