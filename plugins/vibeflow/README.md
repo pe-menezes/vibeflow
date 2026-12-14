@@ -188,8 +188,9 @@ records the sha256 of the spec's bytes at the part's dispatch and checks it on
 every outside check, so any change to the spec, its rules included, stops the
 round. A change to the spec requires a ledger line starting with `Decision:`
 that cites the spec's new hash; it accepts only the change in front of it, and
-`rules-lock.mjs record` runs again right after it. Specs without `Rules:`,
-including older specs with property lines, run unchanged.
+`rules-lock.mjs record` runs again right after it. In `--loop` this lock freezes the
+spec whether or not it has `Rules:`. Outside `--loop`, specs without `Rules:`,
+including older specs with property lines, run as before.
 
 ## Project knowledge
 
