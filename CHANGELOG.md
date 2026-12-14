@@ -1,5 +1,13 @@
 # Changelog
 
+### v1.23.1 (2026-12-13)
+
+One wording fix to 1.23.0: some texts said that specs without `Rules:` run as before, while in `implement --loop` the spec lock freezes the spec whether or not it has `Rules:`. Outside the loop nothing changes.
+
+**Fixed**
+
+- **Specs without `Rules:` in the loop** ([#73](https://github.com/pe-menezes/vibeflow/pull/73)): the site's home section and the `gen-spec` command entry, in English and Portuguese, `README.md` and `plugins/vibeflow/README.md` now say that outside `--loop` specs without `Rules:` run as before and that in `--loop` the spec lock freezes the spec whether or not it has `Rules:`. Where the sentence is about proof (the site's `implement` phase 4 entry and `MANUAL.md`), it now says that a spec without `Rules:` is proven as before, with no oracle test. The 1.23.0 entry below keeps its original wording.
+
 ### v1.23.0 (2026-12-13)
 
 A rule the user approves in a spec now carries its source and limits. `implement` proves it with an oracle test that compares the real code with an independent model after each generated step. Without a property-testing library, example tests cite the rule's id and cover its edges. `audit` checks each rule's proof and runs a mutation check on the code it covers. `implement --loop` freezes the whole spec during each part and carries the rules table into the pull request body. Specs without `Rules:`, including older specs with property lines, keep running unchanged. All 3 editions updated (shared plugin, Cursor, Copilot); OpenCode runs the shared skill and its `executor` agent updates with the role. Merged in [#71](https://github.com/pe-menezes/vibeflow/pull/71).
