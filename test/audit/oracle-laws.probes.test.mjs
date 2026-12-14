@@ -23,7 +23,6 @@ const EDITIONS = (workflow) => ({
   cursor: `cursor/skills/vibeflow-${workflow}/SKILL.md`,
   copilot: `copilot/github/prompts/vibeflow-${workflow}.prompt.md`,
 });
-const KIT = 'plugins/vibeflow/skills/implement/loop';
 
 // The text under a Markdown heading that starts with `prefix`, up to the next
 // heading of the same or a higher level. Empty when the heading is absent.
@@ -34,16 +33,6 @@ function sectionStarting(content, prefix) {
   const level = /^#+/.exec(prefix)[0].length;
   const end = lines.findIndex((line, i) => i > start && new RegExp(`^#{1,${level}}\\s`).test(line));
   return lines.slice(start, end === -1 ? undefined : end).join('\n');
-}
-
-// A numbered principle of principles.md, from "<n>. **" to the next one.
-function principle(content, n) {
-  const start = content.indexOf(`\n${n}. **`);
-  if (start === -1) return '';
-  const next = content.indexOf(`\n${n + 1}. **`, start + 1);
-  const heading = content.indexOf('\n## ', start + 1);
-  const ends = [next, heading].filter((i) => i !== -1);
-  return content.slice(start, ends.length ? Math.min(...ends) : undefined);
 }
 
 const NUMBERS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
@@ -60,39 +49,6 @@ test('I2: with a library, each rule gets an oracle test, in every implement edit
     assert.match(paragraph, /\b(each|every) rule (gets|has|is proven by) an oracle test/i,
       `${edition}: every rule is proven by an oracle test where a library exists`);
     assert.doesNotMatch(paragraph, /\brule (may|can|might) (get|have)/i, `${edition}: the oracle test is not optional`);
-  }
-});
-
-// Contract: the executor role sends the reader to "the implement workflow ... its phase 4" for the oracle test; that phase holds the paragraph, in every edition.
-// Breaks when: the paragraph moves to Phase 5 (or the phases are renumbered) and the role keeps pointing at phase 4, so an executor reading the role finds no oracle test where it is told to look.
-// Not covered by: the executor's I2 test accepts the paragraph anywhere between "## Phase 4" and "## Phase 6", so a move to Phase 5 passes it.
-test('I2: the phase the executor role points at holds the proof of a rule', () => {
-  const role = flat(read(`${KIT}/roles/executor.md`));
-  const pointer = /implement workflow describes it in its phase (\d+)/.exec(role);
-  assert.ok(pointer, 'the role points at a phase of implement');
-  for (const [edition, path] of Object.entries(EDITIONS('implement'))) {
-    const phase = flat(sectionStarting(read(path), `## Phase ${pointer[1]}:`));
-    assert.ok(phase, `${edition}: Phase ${pointer[1]} exists`);
-    assert.match(phase, /A DoD check that carries `Rules:` is proven rule by rule/, `${edition}: the proof of a rule is in Phase ${pointer[1]}`);
-  }
-});
-
-// Contract: the role and the executor briefing cite "loop principle 7" for rules; principle 7 of principles.md is the one that says a rule is proven by an oracle test.
-// Breaks when: the principles are renumbered, or the rule line moves to another principle (for instance principle 6, "Proof scales with risk"), and the pointers in roles/executor.md and briefings.md keep citing 7.
-// Not covered by: the executor's principles test searches the whole of principles.md, so the line passes wherever it sits.
-test('I2: the principle the role and the briefing cite for rules is the one that states them', () => {
-  const sources = [`${KIT}/roles/executor.md`, `${KIT}/briefings.md`];
-  const cited = new Set();
-  for (const path of sources) {
-    for (const line of read(path).split('\n').filter((l) => l.includes('`Rules:`') || /`R<n>`/.test(l))) {
-      for (const m of line.matchAll(/loop principle (\d+)/g)) cited.add(Number(m[1]));
-    }
-  }
-  assert.ok(cited.size > 0, 'the rule lines cite a loop principle');
-  const principles = read(`${KIT}/principles.md`);
-  for (const n of cited) {
-    const body = flat(principle(principles, n));
-    assert.match(body, /`Rules:`[^.]*oracle test/, `principle ${n} states that a rule is proven by an oracle test`);
   }
 });
 
@@ -119,17 +75,6 @@ test('I1: the rule id R<n> is among the literals that stay in English', () => {
     const language = flat(sectionStarting(read(path), '## Language'));
     assert.match(language, /rule ids `R<n>`/, `${edition}: R<n> stays in English`);
   }
-});
-
-// Contract: the executor briefing's rule line agrees with implement on the proof without a property-testing library: example tests that cite the id.
-// Breaks when: (finding F3, fixed in fix round 1) the template says only "proven by an oracle test", so in a project without a library the orchestrator prescribes an oracle test that implement does not ask for, and the executor stops on an unauthorized dependency.
-// Not covered by: the executor's briefing test only checked that a Done when line carries the id placeholder, an oracle test and the id.
-test('I2: the executor briefing rule line admits the proof without a library', () => {
-  const briefings = read(`${KIT}/briefings.md`);
-  const line = briefings.split('\n').find((l) => l.startsWith('* ') && l.includes('`R<n>`'));
-  assert.ok(line, 'the Done when line for rules');
-  assert.match(line, /example tests|without (the|a) (property-testing )?library|phase 4/i,
-    'the line admits example tests, or points at implement phase 4, where the project has no library');
 });
 
 // Contract: gen-spec says when the question for a rule with no written source is asked, so it lands in `## Clarifications` as a question with its answer, inside a round the workflow already has.

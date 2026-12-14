@@ -105,7 +105,7 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 ## Risk and sabotage
 * risk code of this part: <paths, from the spec's "Risk code:" line, or inferred from the four categories and said so>
 * sabotage only there, outside the mutation check on the code a rule covers (next item), each undone from a copy checked by hash; each sabotage runs only the tests of its code, and the full suite runs once at the end
-* rules of this part: <each rule id `R<n>` with the functions its oracle driver calls and the project's functions they call, down to each decision the rule depends on>; the mutation check covers them too, as the audit workflow's step 6 says, or `none` when the spec has no `Rules:`
+* rules of this part: <list each rule id `R<n>` with the functions its oracle driver calls and the project's functions they call, down to each decision the rule depends on>, or `none` when the part has no rules. These ids scope item D and the mutation check in step 6 of the audit.
 * <if the repository has a mutation tool: its report of survivors on the part's lines and on the functions the rules cover>
 
 ## Probes
@@ -143,4 +143,5 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 
 ## Delivery
 * `.vibeflow/audits/<feature>-<part>-reaudit-<n>.md` with `Round: reaudit <n>`: each finding closed or still open, with its proof; any new defect in the fix diff; the verdict; the line `Stage: final` when done
+* Carry every line of the previous report's `### Rules` into this report's `### Rules`. Update the lines for the rules re-checked and keep the other lines as written.
 ```

@@ -260,8 +260,9 @@ has a property-testing library, each rule gets an oracle test:
 - the rule's id (`R1`) in the test's name, so the audit can trace it.
 
 Without the library, example tests that cite its id cover the edges the rule
-names. Red before green holds as for any test; for a rule the code already
-keeps (preservation), the sabotage case is the proof that the check rejects.
+names. Red before green holds as for any test. For a rule the code already
+keeps (preservation), the oracle test's sabotage case is the proof that the
+check rejects.
 Where the rule and the code disagree, the rule decides: the failing check is a
 finding, never a reason to fit the model to production.
 

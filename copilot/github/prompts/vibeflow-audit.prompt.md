@@ -376,10 +376,12 @@ restore.
    weak tests of correct code, while in code a rule covers a survivor is a gap
    in the rule's proof (step 6).
 
-   **D. Rules** — for each rule of the spec's `Rules:` fields, by its id
-   `R<n>`: a test that cites the id; in an oracle test, its sabotage case and a
-   model that neither imports the production code that runs the behavior nor
-   copies expected values from production output. A rule proven by example
+   **D. Rules** — a standalone audit checks every rule in the spec's `Rules:`
+   fields. In the loop, check only the rule ids the auditor briefing names for
+   the part. Check for a test that cites the rule's id `R<n>` and, in an oracle
+   test, its sabotage case and a model that neither imports the production
+   code that runs the behavior nor copies expected values from production
+   output. A rule proven by example
    tests, in a project without a property-testing library, owes tests that
    cite its id and cover the edges the rule names, and no model. Three patterns of the
    model and the check are banned: a check whose only assertion is "does not
@@ -387,8 +389,8 @@ restore.
    the same expression on both sides of a comparison; a model that branches
    on the name of a generated case. Each miss is a `defect` finding with
    cause `proof`. The independence of the model is a judgment from reading
-   it, not a guarantee. A spec without `Rules:` skips this item, saying so in
-   one line. A property line in the form "for any <input space>, <invariant>"
+   it, not a guarantee. Skip this item when the audit has no rules in scope
+   and say so in one line under `### Rules`. A property line in the form "for any <input space>, <invariant>"
    (specs written before `Rules:`) is checked as a criterion of its DoD check
    under A, and never reported for lacking `Source:`, an id or a sabotage
    case.
@@ -412,9 +414,10 @@ restore.
    Where the project has a mutation tool (such as Stryker, mutmut, cargo-mutants or PIT, or the equivalent in the project's stack), it
    runs first on the changed lines, and hand sabotage covers what it cannot
    express (SQL inside a string, a constant from another file, a domain rule).
-   - The mutation check on the code each rule covers: the target also takes
-     the functions the rule's oracle driver calls (or its example tests call),
-     changed in the part or not, and the project's own functions those call,
+   - The mutation check uses the rule scope of item D. For each rule in scope,
+     the target also takes the functions the rule's oracle driver calls (or its
+     example tests call), changed in the part or not, and the project's own
+     functions those call,
      down to each decision the rule depends on (a comparison, a condition, a
      sort key); outside libraries stay out. The tool runs only on those
      functions, never on the whole project. With no mutation tool, the
@@ -467,7 +470,7 @@ restore.
      rule), so it is never `closed-by-probe` and holds the verdict below PASS;
      your example probe may enter as the probe of that open finding, marked
      and named as step 7 says. List every sabotage and every survivor under `### Sabotage`; with no
-     risk code in the diff and no rule in the spec, say so and skip the stage.
+     risk code in the diff and no rule in scope, say so and skip the stage.
 
 7. **Probes** (`7/7 probes`). Behavior probes go in one new test file for
    `<feature>-<part>` (a standalone audit uses its feature slug), written the
@@ -683,7 +686,9 @@ the same header, its read receipt listing what this re-audit itself read (a
 document not read to its last line goes under `Not read whole`, and a document
 read to its last line over more than one read, each read starting from where the previous read stopped, counts as read whole), the stage
 rule with four stages (`1/4 package`, `2/4 tests`, `3/4 findings`,
-`4/4 new defects`) and the same verdict rules.
+`4/4 new defects`) and the same verdict rules. Carry every line of the previous
+report's `### Rules` into the new `### Rules` section. Update the lines for the
+rules you re-checked and keep the other lines as written.
 
 ## Consolidation mode — `--consolidate-hotfixes`
 

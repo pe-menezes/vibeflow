@@ -110,8 +110,10 @@ test('I3: with no mutation tool, the mutation check on the code a rule covers is
     assert.match(text, /no mutation tool, the mutation check is done by hand there/i, `${edition}: by hand without a tool`);
     assert.match(text, /each under the same copy, hash and record rules as a sabotage/i,
       `${edition}: the same hashed-copy rules as sabotage`);
-    assert.match(text, /no risk code in the diff and no rule in the spec, say so and skip the stage/i,
-      `${edition}: the stage is skipped only with no risk code and no rule`);
+    assert.match(text, /mutation check uses the rule scope of item D/i,
+      `${edition}: the mutation check uses the same rules as item D`);
+    assert.match(text, /no risk code in the diff and no rule in scope, say so and skip the stage/i,
+      `${edition}: the stage is skipped only with no risk code and no rule in scope`);
   });
 });
 
@@ -128,13 +130,17 @@ test('I3: "mutation mostly finds weak tests of correct code" holds only for code
 
 // ------------------------------------------------------------ I3, step 5
 
-test('I3: step 5 checks each rule: a test citing its id, its sabotage case, an independent model', () => {
+test('I3: step 5 checks the rules in scope for id, sabotage case and independent model', () => {
   forEachEdition((content, edition) => {
     const text = flat(step(content, 5));
     assert.match(text, /\*\*D\. Rules\*\*/, `${edition}: the review has a rules item`);
-    assert.match(text, /each rule of the spec's `Rules:` fields, by its id `R<n>`: a test that cites the id/i,
+    assert.match(text, /a standalone audit checks every rule in the spec's `Rules:` fields/i,
+      `${edition}: standalone scope`);
+    assert.match(text, /in the loop, check only the rule ids the auditor briefing names for the part/i,
+      `${edition}: scope inside the loop`);
+    assert.match(text, /check for a test that cites the rule's id `R<n>`/i,
       `${edition}: a test that cites the id`);
-    assert.match(text, /in an oracle test, its sabotage case/i, `${edition}: the sabotage case`);
+    assert.match(text, /in an oracle test, its sabotage case/i, `${edition}: the oracle sabotage case`);
     assert.match(text, /model that neither imports the production code that runs the behavior nor copies expected values from production output/i,
       `${edition}: the model is independent of production`);
     assert.match(text, /each miss is a `defect` finding with cause `proof`/i, `${edition}: a miss is a defect with cause proof`);
@@ -192,7 +198,7 @@ test('I5: a spec without Rules: keeps step 6 on risk code only, and ### Rules sa
       `${edition}: step 6 on risk code only`);
     assert.ok(templateSection(content, 'Rules').split('\n').includes('(or "The spec has no rules.")'),
       `${edition}: the line a spec without rules gets`);
-    assert.match(flat(step(content, 5)), /spec without `Rules:` skips this item, saying so in one line/i,
+    assert.match(flat(step(content, 5)), /skip this item when the audit has no rules in scope and say so in one line under `### Rules`/i,
       `${edition}: the rules item says it was skipped`);
   });
 });
@@ -248,7 +254,8 @@ test('I3: the auditor briefing carries the rules of the part in its risk block',
   assert.ok(line, 'a risk item for the rules of the part');
   assert.match(line, /functions its oracle driver calls/i, 'each rule with the functions its driver calls');
   assert.match(line, /mutation check[^.]*step 6/i, 'the mutation check covers them, as audit step 6 says');
-  assert.match(line, /`none`[^.]*no `Rules:`/i, 'none when the spec has no rules');
+  assert.match(line, /`none` when the part has no rules/i, 'none when the part has no rules');
+  assert.match(line, /these ids scope item D and the mutation check/i, 'the briefing names the rule ids for review and mutation');
   assert.match(risk, /survivors on the part's lines and on the functions the rules cover/i,
     'the mutation tool report covers the rules too');
 });
