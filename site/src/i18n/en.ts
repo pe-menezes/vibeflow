@@ -68,7 +68,7 @@ export default {
   oraclePageSpecTitle: 'The rule in the spec',
   oraclePageSpecText: 'The spec’s Definition of Done (DoD) lists the checks that show the work is complete. Here’s a check with a rule you approve, its source and its limits.',
   oraclePageSpecCode: [
-    '1. The cart total stays at zero or above after adds, removes and discounts.',
+    '1. The cart computes its total from items and a discount.',
     '   Rules:',
     '   - R1 For every cart, the total is zero or more.',
     '     Source: Pricing guide, “Cart discounts”',

@@ -216,7 +216,7 @@ test('the oracle rules walkthrough shows both test outcomes under the diff and e
   ]);
   assert.match(comparison, /oracle-status--caught[^>]*>\{t\.oraclePageRuleTestStatus\}/);
   assert.match(comparison, /oracle-test--muted[\s\S]*?<code>\{t\.oraclePageLooseTestCode\}<\/code>/);
-  const table = /\{id === 'rule-report' && \(\s*<table\b[^>]*>([\s\S]*?)<\/table>/g.exec(template)?.[1] ?? '';
+  const table = /\{id === 'rule-report' && \(\s*(?:<div\b[^>]*>)?<table\b[^>]*>([\s\S]*?)<\/table>/g.exec(template)?.[1] ?? '';
   assert.match(table, /<thead>\s*<tr>\s*\{t\.oraclePageReportColumns\.map\(\(column\) => <th scope="col">\{column\}<\/th>\)\}/);
   assert.match(table, /<tbody>\s*<tr>\s*<th scope="row"><code>R1<\/code><\/th>\s*<td>\{t\.oraclePageReportTest\}<\/td>\s*<td>\{t\.oraclePageReportCase\}<\/td>\s*<td>4<\/td>\s*<td>0<\/td>\s*<\/tr>\s*<\/tbody>/);
   assert.match(styleOf(source), /\.oracle-code\s*\{[^}]*overflow-x:\s*auto;[^}]*white-space:\s*pre;/);

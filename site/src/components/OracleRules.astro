@@ -97,7 +97,7 @@ const sections: Section[] = [
             </div>
           )}
           {id === 'rule-report' && (
-            <table class="oracle-report" aria-labelledby="rule-report-title">
+            <div class="oracle-report-wrap" tabindex="0"><table class="oracle-report" aria-labelledby="rule-report-title">
               <thead>
                 <tr>
                   {t.oraclePageReportColumns.map((column) => <th scope="col">{column}</th>)}
@@ -112,7 +112,7 @@ const sections: Section[] = [
                   <td>0</td>
                 </tr>
               </tbody>
-            </table>
+            </table></div>
           )}
           {after && <p class="oracle-text"><InlineCode text={after} /></p>}
         </section>
@@ -250,12 +250,15 @@ const sections: Section[] = [
     color: var(--neg);
   }
 
+  .oracle-report-wrap {
+    overflow-x: auto;
+  }
   .oracle-report {
     width: 100%;
+    min-width: 34rem;
     border-collapse: collapse;
     font-size: var(--fs-ui);
     line-height: 1.4;
-    overflow-wrap: anywhere;
     text-align: left;
   }
   .oracle-report th,
