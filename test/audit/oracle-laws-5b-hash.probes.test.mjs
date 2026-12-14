@@ -176,7 +176,7 @@ syncBuiltinESMExports();
 // Contract: the command printed after Run now: can be pasted into a standard shell with Node on PATH.
 // Breaks when: the printed script name cannot be resolved by the shell or a path is split into separate words.
 // Not covered by: test/rules-lock.test.mjs replaces the script name with an explicit Node invocation.
-test('Run now executes verbatim with spaces in the spec and ledger paths', { todo: 'F3: missing executable and kit path' }, () => {
+test('Run now executes verbatim with spaces in the spec and ledger paths', () => {
   withLock(({ lock, spec, ledger }) => {
     const dir = dirname(spec);
     writeFileSync(spec, AMENDED);

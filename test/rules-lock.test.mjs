@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -186,7 +186,7 @@ test('a Decision: with the new hash, after the lock, passes and says to run reco
     appendFileSync(ledger, `Decision: R1 reworded with the user — new spec ${sha(changed)} — why: clearer — cost if wrong: none\n`);
     const result = run(dir, 'check', specPath, ledger);
     assert.equal(result.status, 0, result.out);
-    assert.ok(result.stdout.split('\n').includes(`Run now: rules-lock.mjs record ${specPath} ${ledger}`), result.out);
+    assert.match(result.stdout, /^Run now: node .+ record /m, result.out);
     // once record runs, the decision has done its work: the next change needs one of its own
     assert.equal(run(dir, 'record', specPath, ledger).status, 0);
     writeFileSync(specPath, `${changed}more\n`);
@@ -249,9 +249,11 @@ test('indented and bulleted Decision: and Spec lock: lines are ignored', () => {
   }
 });
 
-// Breaks when: the Run now command leaves a path exposed to shell splitting, expansion, or quote parsing.
+// Breaks when: Run now drops the Node launcher or leaves a path exposed to shell splitting, expansion, or quote parsing.
 test('the Run now command can be copied with spaces and shell metacharacters in the paths', () => {
   scratch((dir) => {
+    const script = join(dir, 'rules-lock script.mjs');
+    copyFileSync(join(SCRIPTS_DIR, SCRIPT), script);
     const specPath = join(dir, 'spec with spaces.md');
     const ledger = join(dir, "ledger-$draft's.md");
     writeFileSync(specPath, SPEC);
@@ -260,14 +262,19 @@ test('the Run now command can be copied with spaces and shell metacharacters in 
     const changed = `${SPEC}An approved edit.\n`;
     writeFileSync(specPath, changed);
     appendFileSync(ledger, `Decision: amend — sha256 ${sha(changed)}\n`);
-    const check = run(dir, 'check', specPath, ledger);
-    assert.equal(check.status, 0, check.out);
-    const args = /^Run now: rules-lock\.mjs (.+)$/m.exec(check.stdout)?.[1];
-    assert.ok(args, check.out);
-    const record = spawnSync('/bin/sh', ['-s', '--', process.execPath, join(SCRIPTS_DIR, SCRIPT)], {
+    const env = hermeticEnv(dir, { PATH: `${dirname(process.execPath)}:/usr/bin:/bin` });
+    const check = spawnSync(process.execPath, [script, 'check', specPath, ledger], {
       cwd: dir,
-      env: hermeticEnv(dir),
-      input: `"$1" "$2" ${args}\n`,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(check.status, 0, check.stderr);
+    const command = /^Run now: (.+)$/m.exec(check.stdout)?.[1];
+    assert.ok(command, check.stdout);
+    const record = spawnSync('/bin/sh', ['-s'], {
+      cwd: dir,
+      env,
+      input: `${command}\n`,
       encoding: 'utf8',
     });
     assert.equal(record.status, 0, `${check.stdout}${record.stdout}${record.stderr}`);
@@ -310,7 +317,7 @@ test('the refusal names the file, the recorded and the new hash, and both ways o
     assert.ok(text.includes(sha(changed)), 'names the new hash');
     assert.match(text, /undo the change/i, 'way out 1: undo');
     assert.match(text, /`?Decision:`? line to the ledger/i, 'way out 2: a Decision: in the ledger');
-    assert.ok(text.includes(`rules-lock.mjs record ${specPath} ${ledger}`), 'and the record to run after it');
+    assert.match(text, /run node .+ record /, 'and the record to run after it');
   });
 });
 
@@ -325,7 +332,7 @@ test('a ledger with no Spec lock: line exits 1 and says to run record, an old Ru
       const result = run(dir, 'check', specPath, ledger);
       assert.equal(result.status, 1, `${JSON.stringify(text)}:\n${result.out}`);
       assert.match(result.stdout, /no Spec lock recorded/);
-      assert.ok(result.stdout.includes(`rules-lock.mjs record ${specPath} ${ledger}`), result.out);
+      assert.match(result.stdout, /^Record it at the part's dispatch: node .+ record /m, result.out);
     }
   });
 });

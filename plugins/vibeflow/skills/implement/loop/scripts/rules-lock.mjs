@@ -78,7 +78,7 @@ function lockSpec(command, specPath, ledgerPath) {
   const recording = command === 'record';
   const before = readBytes(ledgerPath, 'ledger', { missing: recording ? 'null' : 'fail' });
   const ledger = before ? before.toString('utf8').split(/\r?\n/) : [];
-  const recordAgain = `rules-lock.mjs record ${shellQuoted(specPath)} ${shellQuoted(ledgerPath)}`;
+  const recordAgain = `node ${shellQuoted(process.argv[1])} record ${shellQuoted(specPath)} ${shellQuoted(ledgerPath)}`;
 
   let lockAt = -1;
   for (let i = 0; i < ledger.length; i += 1) if (LOCK.test(ledger[i])) lockAt = i;
@@ -120,7 +120,7 @@ function lockSpec(command, specPath, ledgerPath) {
     return 0;
   }
   console.log(`The spec ${specPath} changed after the lock (${where}): recorded sha256 ${recorded}, now ${now}.`);
-  console.log(`Undo the change, or, with the person's OK, add a Decision: line to the ledger ${ledgerPath} that cites the new hash ${now} and the reason, then run ${recordAgain}. The decision goes in the ledger, never in the spec, where it would change the hash.`);
+  console.log(`Undo the change, or, with the person's OK, add a Decision: line to the ledger ${ledgerPath} that cites the new hash ${now} and the reason. The decision goes in the ledger, never in the spec, where it would change the hash. After adding the decision, run ${recordAgain}`);
   if (ledger.slice(lockAt + 1).some((line) => DECORATED_DECISION.test(line) && cites.test(line.toLowerCase()))) {
     console.log('An indented or bulleted example cites the new hash. The decision must start the line with `Decision:`.');
   }
