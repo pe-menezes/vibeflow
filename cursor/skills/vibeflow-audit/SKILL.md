@@ -168,10 +168,12 @@ restore.
      `Review package: none (no uncommitted or branch change; --base <ref> audits committed work)`,
      reviews the files the spec names, and its Critical Gate section says
      that no diff was scanned.
+   - An amendment re-audit expects an empty package. Follow Re-audit mode
+     to check the amended spec against the existing code and tests.
    - An empty package — the script exits 1 and the file says EMPTY PACKAGE,
      or the given package or the computed diff shows no change — in every
      other case, where a change is expected (a loop part, a given
-     `--package`, a given `--base <ref>`, a re-audit), ends the audit with
+     `--package`, a given `--base <ref>`, a re-audit of a fix), ends the audit with
      `**Verdict: FAIL**` and the reason "nothing to audit", never PASS: an
      audit over no change has proven nothing.
 2. **Spec** (`2/7 spec`). Find the spec — in `.vibeflow/specs/` or at the
@@ -387,7 +389,9 @@ restore.
    on the name of a generated case. Each miss is a `defect` finding with
    cause `proof`. The independence of the model is a judgment from reading
    it, not a guarantee. Skip this item when the audit has no rules in scope
-   and say so in one line under `### Rules`. A property line in the form "for any <input space>, <invariant>"
+   and say so in one line under `### Rules` as shown in the report template.
+   Use `n/a (example tests)` for the sabotage case of a rule proven by
+   example tests. A property line in the form "for any <input space>, <invariant>"
    (specs written before `Rules:`) is checked as a criterion of its DoD check
    under A, and never reported for lacking `Source:`, an id or a sabotage
    case.
@@ -576,10 +580,10 @@ Scanned: <n> of <m> changed file(s); not scanned: <path> (<why>), <path> (<why>)
 (or "No findings.")
 
 ### Rules
-- R<n> — <test> — sabotage case: <case | missing> — mutants: <killed> killed, <survived> survived (<finding ids>)
-- R<n> — <test> — sabotage case: <case | missing> — mutants: not run (<why>)
+- R<n> — <test> — sabotage case: <case | missing | n/a (example tests)> — mutants: <killed> killed, <survived> survived (<finding ids>)
+- R<n> — <test> — sabotage case: <case | missing | n/a (example tests)> — mutants: not run (<why>)
 - property (written before `Rules:`, no id) — <test> — checked as a DoD criterion
-(or "The spec has no rules.")
+("The spec has no rules." when the spec has no rules, or "No rules in scope for this part." when the spec has rules and the part has none in scope.)
 
 ### Sabotage
 - <file:line> — <the wrong change> — killed by <test> | survived → <finding id>
@@ -655,23 +659,32 @@ Report the verdict and suggest next steps:
 
 ## Re-audit mode — `--reaudit <round-commit>`
 
-A re-audit checks one fix round against the audit it answers and reads the fix
-diff only: re-doing the whole audit costs more than the audit did and judges
-code the fix never touched. Here `<n>` is the fix round (the briefing's number;
-standalone, one more than the re-audit reports already there).
+A re-audit in the loop runs in a fresh session. It checks one round against
+the previous report. For a fix, it reads only the fix diff. When an approved
+spec amendment alone settles the findings in the round, the briefing names
+an amendment re-audit and gives each finding, its `Decision:` line and the
+spec hashes before and after the amendment. Use the briefing's round number
+for `<n>`. For a standalone re-audit, use one more than the re-audit reports
+already there.
 
-1. Read the audit report, its open findings and, when there is one, the fix
-   round's section of the progress file.
+1. Read the previous audit or re-audit report and its open findings. Read the
+   current spec for any amendment and the fix round's section of the
+   progress file when there is a fix.
 2. Build the package from the round commit, so it holds the fix diff only:
    `node .cursor/skills/vibeflow-implement/loop/scripts/review-package.mjs <project root> <round-commit> <out>`,
    into `.vibeflow/reviews/<feature>-<part>-round-<n>.md`. Without the kit or
-   Node.js 18+, `git diff <round-commit>` stands in for it. The empty-package rule of
-   step 1 applies.
+   Node.js 18+, `git diff <round-commit>` stands in for it. The empty-package
+   rule of step 1 applies. For an amendment re-audit, continue with the
+   empty package.
 3. Run the suite and the audit's probes; a failing test is FAIL, as in a full
-   audit. The Critical Gate runs on the fix diff.
+   audit. The Critical Gate runs on the fix diff. For an amendment re-audit,
+   report `No diff scanned — amendment re-audit.`
 4. The re-audit closes or keeps each open finding with its proof (the test,
-   the sabotage that now dies, the line), and looks for new defects in the fix
-   diff only, with cause `fix` when the fix introduced them. A probe still under its skip or expected-failure marker is no proof that its finding closed: run it without the marker, and the finding closes only when it passes. It appends its
+   the sabotage that now dies, the line). For each finding with an approved
+   amendment, check that the amended spec settles it and that the existing
+   code and tests meet the amended spec. Cite its `Decision:` line with the
+   evidence. Look for new defects in the fix diff only, with cause `fix`
+   when the fix introduced them. A probe still under its skip or expected-failure marker is no proof that its finding closed: run it without the marker, and the finding closes only when it passes. It appends its
    new probes to the audit's probe file. A standalone re-audit follows the
    `--probes` rule of a standalone audit.
 5. Do a full audit only when the fix left the findings' scope, saying why

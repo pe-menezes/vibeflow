@@ -105,7 +105,7 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 ## Risk and sabotage
 * risk code of this part: <paths, from the spec's "Risk code:" line, or inferred from the four categories and said so>
 * sabotage only there, outside the mutation check on the code a rule covers (next item), each undone from a copy checked by hash; each sabotage runs only the tests of its code, and the full suite runs once at the end
-* rules of this part: <list each rule id `R<n>` with the functions its oracle driver calls and the project's functions they call, down to each decision the rule depends on>, or `none` when the part has no rules. These ids scope item D and the mutation check in step 6 of the audit.
+* rules of this part: <list each rule id `R<n>` with the functions its oracle driver calls (or its example tests call) and the project's functions they call, down to each decision the rule depends on>, or `none` when the part has no rules. These ids scope item D and the mutation check in step 6 of the audit.
 * <if the repository has a mutation tool: its report of survivors on the part's lines and on the functions the rules cover>
 
 ## Probes
@@ -128,18 +128,19 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 
 ## What to re-audit
 * open findings: <finding ids>, and the fix decision for each
+* findings settled by approved amendment: <finding ids and the ledger's `Decision:` line as closing evidence for each>. If the round has only amendments, label it `amendment re-audit` and give the spec hashes before and after each amendment.
 
 ## Read first
-* the audit report, the fix briefing, the progress file and the spec: `.vibeflow/specs/<spec file>`
+* the previous audit or re-audit report and the current spec at `.vibeflow/specs/<spec file>`, plus the fix briefing and progress file when there is a fix
 * project knowledge: `.vibeflow/index.md`, `.vibeflow/conventions.md` and each pattern doc the spec lists. Read each of these documents whole, one file per read: open it with your file-reading tool, without an offset or a limit, and never several files in one shell command. When a read comes back cut (a preview, a notice that the output was saved to a file, a line or size limit), keep reading from where it stopped to the last line. A list of headings or a keyword search is not a read.
 * rules: loop principles 5 and 7
 * role: `roles/auditor.md` in the loop kit at `<kit folder>` (the Claude Code agent `vibeflow:auditor` already carries it)
 
 ## Review package
-* the fix diff only: `.vibeflow/reviews/<feature>-<part>-round-<n>.md`, written by `review-package.mjs` from the commit of the audited round
+* `.vibeflow/reviews/<feature>-<part>-round-<n>.md`, written by `review-package.mjs` from the round commit, with only the fix diff or empty for an amendment re-audit
 
 ## Ceiling
-* fresh session; run the suite and the audit's probes and read only the fix diff; a full audit only if the fix left the findings' scope
+* fresh session. Follow Re-audit mode in the audit workflow for the fix diff and any approved amendment.
 
 ## Delivery
 * `.vibeflow/audits/<feature>-<part>-reaudit-<n>.md` with `Round: reaudit <n>`: each finding closed or still open, with its proof; any new defect in the fix diff; the verdict; the line `Stage: final` when done

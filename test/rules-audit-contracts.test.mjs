@@ -169,7 +169,7 @@ test('I3: the report template carries ### Rules with one line per rule, between 
     assert.ok(at('### Rules') > at('### Findings') && at('### Rules') < at('### Sabotage'),
       `${edition}: ### Rules sits between Findings and Sabotage`);
     const rules = templateSection(content, 'Rules').split('\n');
-    assert.ok(rules.includes('- R<n> — <test> — sabotage case: <case | missing> — mutants: <killed> killed, <survived> survived (<finding ids>)'),
+    assert.ok(rules.includes('- R<n> — <test> — sabotage case: <case | missing | n/a (example tests)> — mutants: <killed> killed, <survived> survived (<finding ids>)'),
       `${edition}: the rule line, word for word`);
   });
 });
@@ -196,8 +196,8 @@ test('I5: a spec without Rules: keeps step 6 on risk code only, and ### Rules sa
   forEachEdition((content, edition) => {
     assert.match(flat(step(content, 6)), /spec without `Rules:` keeps this stage on risk code only/i,
       `${edition}: step 6 on risk code only`);
-    assert.ok(templateSection(content, 'Rules').split('\n').includes('(or "The spec has no rules.")'),
-      `${edition}: the line a spec without rules gets`);
+    assert.match(templateSection(content, 'Rules'), /"The spec has no rules\." when the spec has no rules, or "No rules in scope for this part\." when the spec has rules and the part has none in scope/,
+      `${edition}: the report distinguishes a spec without rules from a part without rules in scope`);
     assert.match(flat(step(content, 5)), /skip this item when the audit has no rules in scope and say so in one line under `### Rules`/i,
       `${edition}: the rules item says it was skipped`);
   });
@@ -236,7 +236,7 @@ test('I3: the loop principles run the mutation tool on the code each rule covers
   const principles = read(`${KIT}/principles.md`);
   const line = principles.split('\n').find((l) => l.includes('mutation tool'));
   assert.ok(line, 'the principles line on the mutation tool');
-  assert.match(line, /part's lines and on the functions each rule's oracle driver calls, changed or not/i,
+  assert.match(line, /part's lines and on the functions each rule's oracle driver calls \(or its example tests call\), changed or not/i,
     'the tool also runs on the code each rule covers');
   assert.match(line, /audit workflow's step 6/i, 'the outcomes of a survivor stay in the audit workflow');
   assert.doesNotMatch(line, /dead code|allowed alternative|equivalent mutant/i, 'the four outcomes are not copied here');
@@ -252,7 +252,7 @@ test('I3: the auditor briefing carries the rules of the part in its risk block',
   const risk = /## Risk and sabotage\n([\s\S]*?)\n## /.exec(auditor[1])?.[1] ?? '';
   const line = risk.split('\n').find((l) => l.startsWith('* ') && l.includes('`R<n>`'));
   assert.ok(line, 'a risk item for the rules of the part');
-  assert.match(line, /functions its oracle driver calls/i, 'each rule with the functions its driver calls');
+  assert.match(line, /functions its oracle driver calls \(or its example tests call\)/i, 'each rule with the functions its driver or example tests call');
   assert.match(line, /mutation check[^.]*step 6/i, 'the mutation check covers them, as audit step 6 says');
   assert.match(line, /`none` when the part has no rules/i, 'none when the part has no rules');
   assert.match(line, /these ids scope item D and the mutation check/i, 'the briefing names the rule ids for review and mutation');
@@ -329,16 +329,16 @@ test('A6: the target runs down to each decision a rule depends on, with a mutant
     assert.equal(each, ', from the tool or by hand', `${edition}: a mutant on each decision`);
   });
   const principles = read(`${KIT}/principles.md`).split('\n').find((l) => l.includes('mutation tool'));
-  assert.match(principles ?? '', /oracle driver calls, changed or not, and the project's functions they call, down to each decision the rule depends on, before the audit/,
+  assert.match(principles ?? '', /oracle driver calls \(or its example tests call\), changed or not, and the project's functions they call, down to each decision the rule depends on, before the audit/,
     'principles: the target down to each decision');
   const briefings = read(`${KIT}/briefings.md`).split('\n').find((l) => l.startsWith('* rules of this part:'));
-  assert.match(briefings ?? '', /functions its oracle driver calls and the project's functions they call, down to each decision the rule depends on>/,
+  assert.match(briefings ?? '', /functions its oracle driver calls \(or its example tests call\) and the project's functions they call, down to each decision the rule depends on>/,
     'auditor briefing: the target down to each decision');
 });
 
 test('A7: when the mutation check did not run, the ### Rules line says not run, with why', () => {
   forEachEdition((content, edition) => {
-    assert.ok(templateSection(content, 'Rules').split('\n').includes('- R<n> — <test> — sabotage case: <case | missing> — mutants: not run (<why>)'),
+    assert.ok(templateSection(content, 'Rules').split('\n').includes('- R<n> — <test> — sabotage case: <case | missing | n/a (example tests)> — mutants: not run (<why>)'),
       `${edition}: the not-run line in the template`);
     const rest = after(flat(step(content, 6)), 'Each line of `### Rules` then says `mutants: not run (<why>)`');
     assert.equal(rest, '', `${edition}: step 6 says what ### Rules writes when the stage is skipped, and nothing more`);

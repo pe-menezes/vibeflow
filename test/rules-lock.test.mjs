@@ -432,7 +432,7 @@ test('the PR body has a Rules section read from each part\'s last report, in a t
   assert.ok(section.includes('| Rule | Test | Sabotage case | Mutants killed | Mutants survived |'), 'the table header');
   assert.ok(section.includes('mutants: not run (<why>)'), 'the not-run line copied as it is');
   assert.match(section, /property \(written before `Rules:`, no id\)/, 'the old property line copied as it is');
-  assert.match(section, /^- <part>\.R<n> — <test> — sabotage case: <case \| missing> — mutants: not run \(<why>\)$/m, 'the not-run line carries the part');
+  assert.match(section, /^- <part>\.R<n> — <test> — sabotage case: <case \| missing \| n\/a \(example tests\)> — mutants: not run \(<why>\)$/m, 'the not-run line carries the part and the sabotage status');
   assert.match(section, /^- <part>\.property \(written before `Rules:`, no id\) — <test> — checked as a DoD criterion$/m, 'the old property line carries the part');
   assert.match(section, /<!-- from: [^>]*copied below the table as they are, each led by its part[^>]*-->/, 'the source comment says the part leads them');
   assert.ok(section.includes('The spec has no rules.'), 'the empty state');
