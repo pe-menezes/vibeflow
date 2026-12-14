@@ -24,7 +24,7 @@
 //   invalid branch inside :is() (`:is(>,html.motion-ok .x){opacity:0}`) stops the reader instead
 //   of being dropped as browsers do, so an innocent rule fails here.
 //
-// * the seven pages exist;
+// * the root, both home pages and both versions of each inner page exist;
 // * no old domain and no Google Fonts request anywhere in the output;
 // * canonical, og:url and the share images come from https://www.vibeflow.run, the root page's
 //   canonical is /en/, and hreflang points at the same page in the other language, with an
@@ -51,8 +51,8 @@ import { expandSelectors, serialize } from './selectors.mjs';
 const SITE = 'https://www.vibeflow.run';
 // The hosts of the site: a link to either, in any spelling URL accepts, is a link to a page here.
 const SITE_HOSTS = new Set(['www.vibeflow.run', 'vibeflow.run']);
-const PAGES = ['', 'en/', 'pt-br/', 'en/commands/', 'en/anatomy/', 'pt-br/commands/', 'pt-br/anatomy/'];
-const INNER = ['commands/', 'anatomy/'];
+const INNER = ['commands/', 'anatomy/', 'oracle-rules/'];
+const PAGES = ['', ...['en/', 'pt-br/'].flatMap((lang) => [lang, ...INNER.map((page) => lang + page)])];
 const BANNED = ['vibeflow.dev', 'vibeflow-two.vercel.app', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 // Classes a script adds only when motion is allowed or a piece is played; CSS under them may hide.
 const GATES = ['.motion-ok', '.gx-tocando'];

@@ -1,0 +1,17 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import Header from '../../../components/Header.astro';
+import OracleRules from '../../../components/OracleRules.astro';
+import Footer from '../../../components/Footer.astro';
+import { useTranslations } from '../../../i18n/utils';
+
+const t = useTranslations('pt-br');
+---
+
+<Layout title={`Vibeflow | ${t.oraclePageTitle}`} description={t.oraclePageIntro} lang="pt-br">
+  <Header lang="pt-br" />
+  <main>
+    <OracleRules lang="pt-br" />
+  </main>
+  <Footer lang="pt-br" />
+</Layout>
