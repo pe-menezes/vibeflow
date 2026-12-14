@@ -101,9 +101,11 @@ test('--base names the base, and a standalone audit over committed work runs as 
       `${edition}: the standalone audit over committed work runs over the code`);
     assert.match(content, /Critical Gate section says (that )?no diff was scanned/i, `${edition}: the gate says no diff was scanned`);
     const rule = /- An empty package[\s\S]*?proven nothing\./.exec(content)?.[0] ?? '';
-    for (const expected of [/a loop part/, /a given `--package`/, /a given `--base <ref>`/, /a re-audit/]) {
+    for (const expected of [/a loop part/, /a given `--package`/, /a given `--base <ref>`/, /a re-audit of a fix/]) {
       assert.match(rule, expected, `${edition}: the empty-package rule names ${expected}`);
     }
+    assert.match(content, /An amendment re-audit expects an empty package\. Follow Re-audit mode/,
+      `${edition}: an empty package is expected for an amendment re-audit`);
   });
 });
 
@@ -617,25 +619,31 @@ test('the B3a and B3b cases turn down every generated negation, withdrawal or pe
   assert.deepEqual(escaped, [], 'these generated sentences pass the case they are planted for');
 });
 
-test('the re-audit number is the fix round, and new probes go to the audit\'s probe file', () => {
+test('the re-audit number comes from the briefing or previous reports, and new probes go to the audit\'s probe file', () => {
   forEachEdition((content, edition) => {
     const reaudit = /## Re-audit mode[\s\S]*?## Consolidation mode/.exec(content)?.[0] ?? '';
-    assert.match(reaudit, /`<n>` is the fix round \(the briefing's number; standalone, one more than the re-audit reports already there\)/,
+    assert.match(reaudit, /Use the briefing's round number for `<n>`\. For a standalone re-audit, use one more than the re-audit reports already there\./,
       `${edition}: where <n> comes from`);
     assert.match(reaudit, /appends? its new probes to the audit's probe file/i, `${edition}: new probes go to the audit's probe file`);
   });
 });
 
-test('audit --reaudit audits the fix diff only and writes its own report', () => {
+test('audit --reaudit checks the fix diff or approved spec amendment and writes its own report', () => {
   forEachEdition((content, edition) => {
-    assert.match(content, /`--reaudit <round-commit>`/, `${edition}: --reaudit flag`);
-    assert.match(content, /review-package\.mjs <project root> <round-commit>/, `${edition}: the package starts at the round commit`);
-    assert.match(content, /the fix diff only/i, `${edition}: fix diff only`);
-    assert.match(content, /runs? the suite and the audit's probes/i, `${edition}: suite and probes`);
-    assert.match(content, /closes or keeps each open finding with its proof/i, `${edition}: each open finding judged with proof`);
-    assert.match(content, /new defects in the fix diff only/i, `${edition}: new defects only in the fix diff`);
-    assert.match(content, /full audit only when the fix left the findings' scope, saying why/i, `${edition}: full audit only out of scope`);
-    assert.match(content, /`<feature>-<part>-reaudit-<n>\.md`/, `${edition}: re-audit report path`);
+    const reaudit = /## Re-audit mode[\s\S]*?## Consolidation mode/.exec(content)?.[0] ?? '';
+    assert.match(reaudit, /`--reaudit <round-commit>`/, `${edition}: --reaudit flag`);
+    assert.match(reaudit, /review-package\.mjs <project root> <round-commit>/, `${edition}: the package starts at the round commit`);
+    assert.match(reaudit, /For a fix, it reads only the fix diff/i, `${edition}: fix diff only`);
+    assert.match(reaudit, /runs? the suite and the audit's probes/i, `${edition}: suite and probes`);
+    assert.match(reaudit, /closes or keeps each open finding with its proof/i, `${edition}: each open finding judged with proof`);
+    assert.match(reaudit, /new defects in the fix diff only/i, `${edition}: new defects only in the fix diff`);
+    assert.match(reaudit, /full audit only when the fix left the findings' scope, saying why/i, `${edition}: full audit only out of scope`);
+    assert.match(reaudit, /`<feature>-<part>-reaudit-<n>\.md`/, `${edition}: re-audit report path`);
+    assert.match(reaudit, /amendment re-audit and gives each finding, its `Decision:` line and the spec hashes before and after the amendment/,
+      `${edition}: the briefing identifies the finding, decision and both hashes`);
+    assert.match(reaudit, /check that the amended spec settles it and that the existing code and tests meet the amended spec\. Cite its `Decision:` line with the evidence/,
+      `${edition}: the amended spec and existing code and tests are checked independently`);
+    assert.match(reaudit, /the same verdict rules/, `${edition}: the amendment re-audit issues a verdict as usual`);
   });
 });
 

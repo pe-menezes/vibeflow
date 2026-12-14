@@ -24,27 +24,27 @@ Knowledge base: .vibeflow/index.md | none (no .vibeflow/index.md); patterns and 
 
 ## Findings
 
-<!-- from: the Findings sections of every audit and re-audit report, and the ledger's follow-ups -->
+<!-- from: the Findings sections of every audit and re-audit report, the ledger's follow-ups and any Decision: lines cited as closing evidence -->
 **Open**
 - [<id>] <severity> · <cause> · confidence <level> — <what> — evidence: <...> — probe: <...> (or "None.")
 
 **Closed**
-- [<id>] <severity> · <cause> — <what> — closed by <fix round and commit, or closed-by-probe>
+- [<id>] <severity> · <cause> — <what> — closed by <fix round and commit, closed-by-probe, or the ledger's Decision: line>
 
 **Follow-ups**
 - [<id>] low · <cause> — <what> — in the ledger's follow-ups
 
 ## Rules
 
-<!-- from: the ### Rules section of each part's last audit or re-audit report: one table row per rule line with its mutant counts; a rule line whose mutants were not run and the line of a property written before Rules: are copied below the table as they are, each led by its part, as the table rows are; "The spec has no rules." when no part has a rule -->
+<!-- from: the ### Rules section of each part's last audit or re-audit report: one table row per rule line with its mutant counts; a rule line whose mutants were not run and the line of a property written before Rules: are copied below the table as they are, each led by its part, as the table rows are -->
 | Rule | Test | Sabotage case | Mutants killed | Mutants survived |
 |---|---|---|---|---|
-| <part>.R<n> | <test> | <case, or missing> | <killed> | <survived> (<finding ids>) |
+| <part>.R<n> | <test> | <case, missing, or n/a (example tests)> | <killed> | <survived> (<finding ids>) |
 
-- <part>.R<n> — <test> — sabotage case: <case | missing> — mutants: not run (<why>)
+- <part>.R<n> — <test> — sabotage case: <case | missing | n/a (example tests)> — mutants: not run (<why>)
 - <part>.property (written before `Rules:`, no id) — <test> — checked as a DoD criterion
 
-(or "The spec has no rules.")
+("The spec has no rules." when the spec has no rules, or "No rules in scope." when it has rules and none are in scope across the parts.)
 
 ## Probes
 
