@@ -16,6 +16,7 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 
 ## Done when
 * <binary criterion; every criterion the auditor will check is on this list>
+* <each rule of the part, its id `R<n>` and its sentence: proven as the implement workflow says in its phase 4, by an oracle test whose name cites the id where the project has a property-testing library, by example tests that cite the id where it has none (loop principle 7)>
 
 ## Read first
 * project knowledge: `.vibeflow/index.md`, `.vibeflow/conventions.md` and each pattern doc the spec lists (the map is there; do not re-explore the tree). Read each of these documents whole, one file per read: open it with your file-reading tool, without an offset or a limit, and never several files in one shell command. When a read comes back cut (a preview, a notice that the output was saved to a file, a line or size limit), keep reading from where it stopped to the last line. A list of headings or a keyword search is not a read.
@@ -103,8 +104,9 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 
 ## Risk and sabotage
 * risk code of this part: <paths, from the spec's "Risk code:" line, or inferred from the four categories and said so>
-* sabotage only there, each undone from a copy checked by hash; each sabotage runs only the tests of its code, and the full suite runs once at the end
-* <if the repository has a mutation tool: its report of survivors on the part's lines>
+* sabotage only there, outside the mutation check on the code a rule covers (next item), each undone from a copy checked by hash; each sabotage runs only the tests of its code, and the full suite runs once at the end
+* rules of this part: <list each rule id `R<n>` with the functions its oracle driver calls (or its example tests call) and the project's functions they call, down to each decision the rule depends on>, or `none` when the part has no rules. These ids scope item D and the mutation check in step 6 of the audit.
+* <if the repository has a mutation tool: its report of survivors on the part's lines and on the functions the rules cover>
 
 ## Probes
 * in one new test file written like the project's tests (their folder, a name their runner picks up, their framework), with the marker `vibeflow-probe: <feature>-<part>` in a comment; behavior only, pinned by content, each with the three answers of the pruning rule
@@ -141,4 +143,5 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 
 ## Delivery
 * `.vibeflow/audits/<feature>-<part>-reaudit-<n>.md` with `Round: reaudit <n>`: each finding closed or still open, with its proof; any new defect in the fix diff; the verdict; the line `Stage: final` when done
+* Carry every line of the previous report's `### Rules` into this report's `### Rules`. Update the lines for the rules re-checked and keep the other lines as written.
 ```

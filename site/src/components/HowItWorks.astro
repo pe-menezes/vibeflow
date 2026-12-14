@@ -2,6 +2,7 @@
 import type { Locale } from '../i18n/utils';
 import { useTranslations } from '../i18n/utils';
 import { PIPELINE_GATES } from '../lib/flow.js';
+import InlineCode from './InlineCode.astro';
 
 interface Props {
   lang: Locale;
@@ -55,6 +56,13 @@ const verdict = t.heroQuickStart4Desc.split('.')[0];
   </div>
 
   <!-- Below the track and out of the pinned stage, so the stage only holds what the scene moves. -->
+  <article id="oracle-rules" class="container pipe-rules" aria-labelledby="oracle-rules-title">
+    <h3 id="oracle-rules-title" class="section-title">{t.oracleRulesTitle}</h3>
+    <p class="section-sub">{t.oracleRulesWhat}</p>
+    <p class="section-sub">{t.oracleRulesWhy}</p>
+    <p class="section-sub"><InlineCode text={t.oracleRulesHow} /></p>
+  </article>
+
   <p class="container pipe-extra">
     <a href={`/${lang}/commands`} class="pipe-link">{t.featSeeAll}</a>
   </p>
@@ -178,6 +186,14 @@ const verdict = t.heroQuickStart4Desc.split('.')[0];
     .pipe-steps {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
+  }
+
+  .pipe-rules {
+    margin-top: clamp(40px, 6vw, 72px);
+    scroll-margin-top: var(--s-6);
+  }
+  .pipe-rules .section-sub {
+    margin-bottom: var(--s-3);
   }
 
   .pipe-extra {

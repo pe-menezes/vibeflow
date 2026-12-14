@@ -117,11 +117,11 @@ them, and the expansion in that terminal was not checked for this edition.
 |-------|--------------|
 | `analyze` | Deep-analyzes the codebase and builds `.vibeflow/` project knowledge |
 | `discover` | Turns a vague idea into a focused PRD through a short dialogue |
-| `gen-spec` | Produces an implementation contract with binary DoD and anti-scope |
-| `implement` | Implements an approved spec within its budget and patterns; `--loop` runs the execution loop |
-| `audit` | Checks DoD, patterns, tests, and the destructive-operation Critical Gate from a review package; `--reaudit` checks a fix round |
+| `gen-spec` | Produces an implementation contract with binary DoD (including optional `Rules:` with source and limits) and anti-scope |
+| `implement` | Implements an approved spec within its budget and patterns, proving `Rules:` with oracle tests (or example tests citing the rule id without a property-testing library); `--loop` runs the execution loop |
+| `audit` | Checks DoD, patterns, tests, `Rules:` proofs with a mutation check on rule-covered code, and the destructive-operation Critical Gate from a review package; `--reaudit` checks a fix round |
 | `hotfix` | Fixes an evidenced defect with a trace document and regression test |
-| `prompt-pack` | Creates a self-contained handoff for another agent or task |
+| `prompt-pack` | Creates a self-contained handoff for another agent or task (carries `Rules:` and their proof instructions) |
 | `quick` | Fast-tracks a clear task that fits in four files or fewer |
 | `teach` | Adds corrections, conventions, or decisions; `--from` imports another repository's rules and docs, which `gen-spec` selects per feature |
 | `stats` | Aggregates audit verdicts, gaps, and quality trends, plus the loop's numbers |
@@ -175,12 +175,21 @@ merge request by hand. On GitHub Enterprise, the watch of the checks takes the
 `origin` host in `--repo`; that host form was checked only against a fake
 `gh`, not against a real GitHub Enterprise.
 
-A standalone `audit` writes the probe file and sabotages risk code only with
-`--probes`; without it, the report lists the probe cases as code and records
+A standalone `audit` writes the probe file, sabotages risk code and runs the
+mutation check on code covered by `Rules:` only with `--probes`; without it,
+the report lists the probe cases as code and records
 `Sabotage: skipped (standalone audit; --probes runs it)`. The copy each
 sabotage is undone from goes to a temporary folder outside the project, never
 to `.vibeflow/`; each copy is deleted once its file is restored and its hash
 checked, and the folder after the last restore.
+
+`implement --loop` freezes the whole spec during each part: `rules-lock.mjs`
+records the sha256 of the spec's bytes at the part's dispatch and checks it on
+every outside check, so any change to the spec, its rules included, stops the
+round. A change to the spec requires a ledger line starting with `Decision:`
+that cites the spec's new hash; it accepts only the change in front of it, and
+`rules-lock.mjs record` runs again right after it. Specs without `Rules:`,
+including older specs with property lines, run unchanged.
 
 ## Project knowledge
 

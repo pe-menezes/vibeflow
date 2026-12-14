@@ -134,6 +134,14 @@ enters the repo as the oracle for whoever can run it — and declares
 or cannot be constructed at all — not for a test the host was unable to
 execute.
 
+When a spec rule or an oracle test already covers the bug's code, add the
+regression first as a sequence in that oracle (or, without a property-testing
+library, as an example test that cites the rule's id) so it fails before the
+fix, and record in `## Deviations` why the test missed it: the action
+sequence (in an example test, the case) did not reach the bug, the check (in
+an example test, the assertion) did not look at the effect, or a rule was
+missing.
+
 ## The fix
 
 With the red test in place, fix. Hard limits:

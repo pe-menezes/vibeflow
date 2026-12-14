@@ -3,19 +3,20 @@ name: audit
 description: >
   Audits recent work against its Definition of Done and project patterns, from
   a review package of the diff. Runs the test suite, compares code against the
-  spec, tests scenarios, sabotages risk code, and reports PASS / PARTIAL / FAIL
-  with a severity and a cause on every finding. Also runs the Critical Gate — a
-  safety scan of the diff for destructive or dangerous operations. Generates an
-  incremental prompt pack for any gaps found. With --reaudit, checks a fix
-  round against its own diff; with --consolidate-hotfixes, reclassifies hotfix
-  trace docs against the current code. Use after implementation to verify
-  quality before shipping.
+  spec, tests scenarios, sabotages risk code, runs a mutation check on code
+  covered by Rules: when the spec carries them, and reports PASS / PARTIAL /
+  FAIL with a severity and a cause on every finding. Also runs the Critical
+  Gate — a safety scan of the diff for destructive or dangerous operations.
+  Generates an incremental prompt pack for any gaps found. With --reaudit,
+  checks a fix round against its own diff; with --consolidate-hotfixes,
+  reclassifies hotfix trace docs against the current code. Use after
+  implementation to verify quality before shipping.
 allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
 ## Description and examples
 
-**What it does:** Finds the spec (in `.vibeflow/specs/` or by path), reads the change from a review package, checks each DoD item and pattern compliance, runs the project's test suite, tests scenarios and sabotages risk code (by hand, with `--probes`), and reports PASS / PARTIAL / FAIL. If tests fail, the result is FAIL regardless of DoD. It works best in a session that did not implement the work.
+**What it does:** Finds the spec (in `.vibeflow/specs/` or by path), reads the change from a review package, checks each DoD item and pattern compliance, runs the project's test suite, tests scenarios, sabotages risk code and runs a mutation check on code covered by `Rules:` when the spec carries them (the project's mutation tool first where it has one, hand sabotage for the rest; a standalone audit runs this stage only with `--probes`), and reports PASS / PARTIAL / FAIL. If tests fail, the result is FAIL regardless of DoD. It works best in a session that did not implement the work.
 
 **Examples:**
 - `audit .vibeflow/specs/login-flow.md` — Audit implementation against the login-flow spec.
@@ -397,17 +398,41 @@ restore.
    **C. Scenarios** — read the code and test scenarios: the edge cases, error
    paths and inputs the DoD implies. Each tested scenario becomes a probe case
    (step 7), whether it held or found a defect. Real defects come from reading
-   code and testing scenarios; mutation mostly finds weak tests of correct
-   code.
+   code and testing scenarios; in code no rule covers, mutation mostly finds
+   weak tests of correct code, while in code a rule covers a survivor is a gap
+   in the rule's proof (step 6).
+
+   **D. Rules** — a standalone audit checks every rule in the spec's `Rules:`
+   fields. In the loop, check only the rule ids the auditor briefing names for
+   the part. Check for a test that cites the rule's id `R<n>` and, in an oracle
+   test, its sabotage case and a model that neither imports the production
+   code that runs the behavior nor copies expected values from production
+   output. A rule proven by example
+   tests, in a project without a property-testing library, owes tests that
+   cite its id and cover the edges the rule names, and no model. Three patterns of the
+   model and the check are banned: a check whose only assertion is "does not
+   throw", "exists" or "settles", unless the rule itself promises only that;
+   the same expression on both sides of a comparison; a model that branches
+   on the name of a generated case. Each miss is a `defect` finding with
+   cause `proof`. The independence of the model is a judgment from reading
+   it, not a guarantee. Skip this item when the audit has no rules in scope
+   and say so in one line under `### Rules` as shown in the report template.
+   Use `n/a (example tests)` for the sabotage case of a rule proven by
+   example tests. A property line in the form "for any <input space>, <invariant>"
+   (specs written before `Rules:`) is checked as a criterion of its DoD check
+   under A, and never reported for lacking `Source:`, an id or a sabotage
+   case.
 
    Report every finding, including ones you are uncertain about or consider
    low-severity, each as a finding line (Findings below). Do not filter for
    importance at the finding stage — filtering happens at the verdict, where
    severity and cause decide what blocks and what becomes a follow-up.
 
-6. **Sabotage, only in risk code** (`6/7 sabotage`). A standalone audit
+6. **Sabotage, only in risk code**, and the mutation check on the code a
+   rule covers (`6/7 sabotage`). A standalone audit
    without `--probes` records `Sabotage: skipped (standalone audit; --probes runs it)`
-   under `### Sabotage` and skips the stage. Risk code is money and
+   under `### Sabotage` and skips the stage. Each line of `### Rules` then
+   says `mutants: not run (<why>)`. Risk code is money and
    totals, credentials and permissions, deleting or overwriting data, date and
    time boundaries. Sabotage the paths on the spec's `Risk code:` line; with
    no `Risk code:` line, classify the changed code under the four categories
@@ -417,6 +442,34 @@ restore.
    Where the project has a mutation tool (such as Stryker, mutmut, cargo-mutants or PIT, or the equivalent in the project's stack), it
    runs first on the changed lines, and hand sabotage covers what it cannot
    express (SQL inside a string, a constant from another file, a domain rule).
+   - The mutation check uses the rule scope of item D. For each rule in scope,
+     the target also takes the functions the rule's oracle driver calls (or its
+     example tests call), changed in the part or not, and the project's own
+     functions those call,
+     down to each decision the rule depends on (a comparison, a condition, a
+     sort key); outside libraries stay out. The tool runs only on those
+     functions, never on the whole project. With no mutation tool, the
+     mutation check is done by hand there: small wrong changes to the rule's
+     code, each under the same copy, hash and record rules as a sabotage
+     below. At least one mutant targets each of those decisions, from the
+     tool or by hand. The mutation check on the code a rule covers is the
+     same technique as sabotage, with its own target. A spec without
+     `Rules:` keeps this stage on risk code only.
+   - A survivor in code a rule covers has one of four outcomes, written next
+     to it under `### Sabotage`: an action sequence that does not reach the
+     change, or a check that does not look at it: a `risk-gap` finding; a
+     rule is missing: a finding with cause `spec`, a question asked of the
+     person; no legal action sequence observes the change: dead code, a `low`
+     finding that recommends removing it, only after a missing sequence,
+     observation and rule were ruled out; the rule allows both answers: an
+     allowed alternative, reported with the rule's clause and no finding.
+     The allowed alternative cites a clause of the rule's promise, never of its
+     `Limits:`: a stated limit closes no survivor, and one that only the
+     `Limits:` would explain is a `risk-gap`, or a finding with cause `spec`
+     when the rule that would cover it is missing. A survivor is never
+     labeled an equivalent mutant: one that fits none of
+     the four is reported with the sequences tried and what they showed, as a
+     `risk-gap`.
    - Each sabotage is a small wrong change that a sound suite should catch,
      undone from a copy verified by hash: copy the file, record its hash,
      restore from the copy and compare. The copy goes to a temporary folder
@@ -439,8 +492,13 @@ restore.
    - Each sabotage runs only the tests of that code; the full suite runs once
      at the end, after the last restore.
    - A survivor is a proof gap: a `risk-gap` finding, unless your probe closes
-     it. List every sabotage and every survivor under `### Sabotage`; with no
-     risk code in the diff, say so and skip the stage.
+     it outside code a rule covers. In code a rule covers, your probe does not
+     close it: only extending the rule's proof in a fix round does (an action
+     sequence that reaches the change, an observation that sees it, or a new
+     rule), so it is never `closed-by-probe` and holds the verdict below PASS;
+     your example probe may enter as the probe of that open finding, marked
+     and named as step 7 says. List every sabotage and every survivor under `### Sabotage`; with no
+     risk code in the diff and no rule in scope, say so and skip the stage.
 
 7. **Probes** (`7/7 probes`). Behavior probes go in one new test file for
    `<feature>-<part>` (a standalone audit uses its feature slug), written the
@@ -479,15 +537,19 @@ Every finding is one line:
 
 `- [<id>] <severity> · <cause> · confidence <high|medium|low> — <what> — evidence: <file:line or failing test> — probe: <path::case | report only>`
 
-- Severity: `defect` (wrong behavior), `risk-gap` (code right, proof missing,
-  in risk code), `low` (anything else).
+- Severity: `defect` (wrong behavior), which includes a rule of the spec
+  without the proof that item D of step 5 asks for; `risk-gap` (code right,
+  proof missing, in risk code), which also holds in code a rule covers
+  (step 6); `low` (anything else).
 - Cause: `spec` (the spec did not foresee it or foresaw it wrong),
   `implementation` (the spec asked, the code did not do it), `proof` (code
   right, test missing or weak), `fix` (introduced by an earlier fix round of
   the same part).
 - Covered gap: a proof gap that the auditor's own probe already closes, with
   the probe entering the suite with its three pruning answers, is reported as
-  `closed-by-probe` and does not hold the verdict by itself.
+  `closed-by-probe` and does not hold the verdict by itself. A survivor in
+  code a rule covers is never `closed-by-probe`: the auditor's probe does not
+  close it (step 6).
 - A line from a file listed under `WITHHELD` is cited, in the report and in
   its prompt pack, by its path, its line number and the rule it matched, never
   by its text: the report lives in `.vibeflow/audits/`, a folder the project
@@ -543,8 +605,15 @@ Scanned: <n> of <m> changed file(s); not scanned: <path> (<why>), <path> (<why>)
 - [F1] defect · implementation · confidence high — total ignores the discount — evidence: src/cart.ts:42 — probe: tests/cart-p1.test.ts::discount enters the total
 (or "No findings.")
 
+### Rules
+- R<n> — <test> — sabotage case: <case | missing | n/a (example tests)> — mutants: <killed> killed, <survived> survived (<finding ids>)
+- R<n> — <test> — sabotage case: <case | missing | n/a (example tests)> — mutants: not run (<why>)
+- property (written before `Rules:`, no id) — <test> — checked as a DoD criterion
+("The spec has no rules." when the spec has no rules, or "No rules in scope for this part." when the spec has rules and the part has none in scope.)
+
 ### Sabotage
 - <file:line> — <the wrong change> — killed by <test> | survived → <finding id>
+- <file:line> — mutant of R<n> — <the wrong change> — killed by <test> | survived → <finding id> | allowed alternative: <clause of R<n>>
 - <file:line> — in progress — <the wrong change> — copy: <temporary folder>/<copy> — sha256 <hash> (until restored)
 Copies: deleted, with their temporary folder
 - <file> — not sabotaged — <reason>
@@ -599,7 +668,8 @@ to list say so in one line.
 - A DoD check or pattern you cannot verify from available context is FAIL
   with reason "insufficient context to verify" — compliance is never
   assumed.
-- An open `defect` or `risk-gap` keeps the verdict below PASS. A `low`
+- An open `defect` or `risk-gap` keeps the verdict below PASS, a `risk-gap`
+  on code a rule covers included. A `low`
   finding goes to `### Follow-ups` and does not block.
 - A `spec`-cause finding goes to the human or to a recorded spec amendment,
   never straight to a fix: the incremental prompt pack carries it as a
@@ -643,7 +713,9 @@ the same header, its read receipt listing what this re-audit itself read (a
 document not read to its last line goes under `Not read whole`, and a document
 read to its last line over more than one read, each read starting from where the previous read stopped, counts as read whole), the stage
 rule with four stages (`1/4 package`, `2/4 tests`, `3/4 findings`,
-`4/4 new defects`) and the same verdict rules.
+`4/4 new defects`) and the same verdict rules. Carry every line of the previous
+report's `### Rules` into the new `### Rules` section. Update the lines for the
+rules you re-checked and keep the other lines as written.
 
 ## Consolidation mode — `--consolidate-hotfixes`
 

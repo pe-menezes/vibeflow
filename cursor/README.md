@@ -51,12 +51,12 @@ Type `/` in the Agent chat and search for the skill's name:
 
 **Core:**
 - `/vibeflow-analyze` — analyzes the codebase and generates `.vibeflow/` (flags: `--fresh`, `--scope`, `--interactive`, `--satellite`, `--measure`)
-- `/vibeflow-gen-spec` — generates a spec with DoD, scope, anti-scope and applicable patterns
-- `/vibeflow-implement` — implements the spec with guardrails (budget, DoD, patterns); `--loop` turns on the execution loop (below), `--no-loop` turns it off for one run
+- `/vibeflow-gen-spec` — generates a spec with DoD (including optional `Rules:` with source and limits), scope, anti-scope and applicable patterns
+- `/vibeflow-implement` — implements the spec with guardrails (budget, DoD, patterns, oracle tests for `Rules:` or example tests citing the rule id without a property-testing library); `--loop` turns on the execution loop (below), `--no-loop` turns it off for one run
 - `/vibeflow-prompt-pack` — generates a self-contained prompt pack with embedded patterns
 
 **Secondary:**
-- `/vibeflow-audit` — audits the implementation against DoD + patterns + tests + Critical Gate (PASS / PARTIAL / FAIL), from a review package of the diff (`--package`, `--base <ref>`); `--reaudit <commit>` checks a fix round; run by hand, it writes the probes and sabotages risk code only with `--probes`, and the copy each sabotage is undone from goes to a temporary folder outside the project, never to `.vibeflow/`; each copy is deleted once its file is restored and its hash checked, and the folder after the last restore; `--consolidate-hotfixes` reclassifies hotfix trace docs
+- `/vibeflow-audit` — audits the implementation against DoD + patterns + tests + Critical Gate (PASS / PARTIAL / FAIL), from a review package of the diff (`--package`, `--base <ref>`), plus a mutation check on code covered by `Rules:`; `--reaudit <commit>` checks a fix round; run by hand, it writes the probes, sabotages risk code and runs the mutation check on code covered by `Rules:` only with `--probes`, and the copy each sabotage is undone from goes to a temporary folder outside the project, never to `.vibeflow/`; each copy is deleted once its file is restored and its hash checked, and the folder after the last restore; `--consolidate-hotfixes` reclassifies hotfix trace docs
 - `/vibeflow-discover` — interactive dialogue (1–5 rounds) that turns a vague idea into a PRD
 - `/vibeflow-hotfix` — observed defect with reproducible evidence: trace doc + fix + regression test written before the fix, in one call (resumes from a halted doc's path)
 

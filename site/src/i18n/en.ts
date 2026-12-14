@@ -19,7 +19,7 @@ export default {
   heroTitle: 'Spec-driven development\nfor AI agents',
   heroSubtitle: 'Define what to build, then let the agent build it right.',
   heroDescription: 'A set of commands you install into the agent you already use (Claude Code, Cursor, Copilot, Codex, Hermes or OpenCode). You write the spec, the agent builds inside it, and an audit checks the result.',
-  heroNotice: 'New: now on OpenCode too →',
+  heroNotice: 'New in 1.23.0 · Rules with an oracle →',
   heroCta: 'See how it works',
   heroInstall: 'Install now',
   heroFlowBefore: 'no spec',
@@ -50,6 +50,12 @@ export default {
   pipelineExtra: 'The other six:',
   pipelineExtraList: 'discover · prompt-pack · quick · hotfix · teach · stats',
   pipelineFlowLabel: 'The work goes through four gates, analyze, gen-spec, implement and audit, and comes out more ordered at each one.',
+
+  // Rules with an oracle
+  oracleRulesTitle: 'Rules with an oracle',
+  oracleRulesWhat: 'A rule with an oracle is a sentence you approve in the spec. It says what the code should do, where the rule comes from, and how far it applies. An oracle test compares the real code’s result with what the model predicts independently.',
+  oracleRulesWhy: 'An agent can make the work look done by weakening a test or writing one that just repeats what the code does.',
+  oracleRulesHow: 'In `gen-spec`, add an optional `Rules:` field under a functional DoD criterion. `implement` proves the rule with an oracle test or, without a property-testing library, with example tests. `audit` reviews the proof and uses mutation testing to see whether the tests catch deliberate errors in the code the rule covers. In a standalone audit, use `--probes` to run the mutation test. Specs without `Rules:` run as before.',
 
   // Execution loop
   loopLabel: 'Execution loop',
@@ -346,12 +352,12 @@ export default {
   cmdGenSpecInputDirect: 'From description: describe the feature directly and it generates the spec from scratch.',
   cmdGenSpecValidation: 'PRD validation gate: when input is a PRD (file or >3 lines), runs 5 sanity checks (concrete problem, audience, closable scope, .vibeflow/ conflicts, stack viability). Asks up to 2 questions if issues found. Short descriptions skip the gate.',
   cmdGenSpecAutoSplit: 'Auto-split: if spec exceeds limits (>7 DoD checks or exceeds budget), automatically splits into numbered parts with dependency tracking.',
-  cmdGenSpecMarkers: 'What the spec cannot decide becomes a [NEEDS CLARIFICATION: <question>] marker, aiming at 3 open at most. Before saving, it checks its own draft (binary checks, a test or Scenarios: on each functional check where the project has a test runner, the marker count) and can ask up to 2 questions in one round; markers still open stay in the saved spec and are named in the reply.',
+  cmdGenSpecMarkers: 'What the spec cannot decide becomes a [NEEDS CLARIFICATION: <question>] marker, aiming at 3 open at most. Before saving, it checks that the DoD criteria are pass or fail, that each functional criterion names a test or has Scenarios: when the project can run tests, and that the open markers stay within the limit. It also checks that each rule has Source: and Limits: and predicts a new case. It can ask up to 2 questions in one round. Any markers still open stay in the saved spec and are listed in the reply.',
   cmdGenSpecClarifications: 'Records the questions asked and their answers in ## Clarifications, at most 5 per session, plus the ones a PRD carries.',
-  cmdGenSpecScenarios: 'A functional DoD check can carry Scenarios: lines in the EARS form (WHEN <condition> THE SYSTEM SHALL <behavior>), and a check can be a property that names its oracle. They are fields of a check: the DoD stays 3 to 7 checks.',
-  cmdGenSpecRiskCode: 'Ends ## Risks with a Risk code: list of the paths or functions the change touches in money and totals, credentials and permissions, deleting or overwriting data, and date and time boundaries (Risk code: none when there are none). That is where the audit sabotages.',
+  cmdGenSpecScenarios: 'A functional DoD criterion can include Scenarios: in EARS form (WHEN <condition> THE SYSTEM SHALL <behavior>). It can also carry rules in the optional Rules: field. Each rule has an id R<n>, a Source: (a document, a PRD, an existing test, or a user decision), and Limits: that say how far it applies. A rule without a written source becomes a question recorded in ## Clarifications. Both fields belong to the criterion, so the DoD still has 3 to 7 criteria. Specs without Rules: run as before.',
+  cmdGenSpecRiskCode: 'Ends ## Risks with a Risk code: list of the paths or functions the change touches in money and totals, credentials and permissions, deleting or overwriting data, and date and time boundaries (Risk code: none when there are none). The audit runs the sabotage stage on that risk code and uses mutation testing on the code covered by the spec’s rules.',
   cmdGenSpecHeadless: 'With no one to answer (claude -p, a pipeline), it can end on its questions with no spec saved.',
-  cmdGenSpecLiterals: '## Clarifications, Scenarios:, Risk code:, [NEEDS CLARIFICATION: …] and the EARS keywords stay in English in a spec or PRD written in any language, because other commands match them byte for byte.',
+  cmdGenSpecLiterals: '## Clarifications, Scenarios:, Rules:, R<n>, Source:, Limits:, Risk code:, [NEEDS CLARIFICATION: …] and the EARS keywords stay in English in a spec or PRD written in any language. The other commands match them byte for byte.',
   cmdGenSpecOutput: '.vibeflow/specs/<slug>.md (or <slug>-part-N.md if split)',
 
   // implement
@@ -361,13 +367,13 @@ export default {
   cmdImplementPhase1: 'Extract guardrails: DoD, scope, anti-scope, budget, and technical decisions become hard rules.',
   cmdImplementPhase2: 'Load context: reads conventions, applicable patterns, index.md. Uses Pattern Resolution for smart matching.',
   cmdImplementPhase3: 'Plan: identifies target files, verifies budget, maps DoD to implementation steps.',
-  cmdImplementPhase4: 'Implement: executes following patterns exactly. Minimum change principle. No refactoring outside scope.',
+  cmdImplementPhase4: 'Implement: executes following patterns exactly. Minimum change principle. No refactoring outside scope. When a DoD criterion includes Rules:, each rule gets an oracle test if the project has a property-testing library. The test generates sequences of actions and, after every step, compares the real code’s result with what the model predicts independently. For a pure function, the test generates a single input. The test name includes R<n>, and one case feeds the test a deliberately wrong result to show that the comparison catches it. Without the library, example tests cite the rule’s id and cover the edge cases the rule names. Specs without Rules: run as before.',
   cmdImplementPhase5: 'Run tests: auto-detects test runner (npm test, pytest, cargo test, etc.). Max 2 fix attempts.',
   cmdImplementPhase6: 'Refine (simplify in scope): cleans the diff it wrote (reuse, names, dead code) on a green baseline and re-runs the tests; reverts if they break.',
   cmdImplementPhase7: 'Self-verify DoD: checks each DoD item with evidence. Reports overall status.',
   cmdImplementPhase8: 'Finish: summarizes DoD, budget, and tests, and suggests /vibeflow:audit as the next step.',
   cmdLoopMode: 'Loop mode',
-  cmdImplementLoop: 'Phases 0 to 3 run as above; in place of phases 4 to 8, the session becomes the orchestrator of the execution loop: an executor implements in a fresh session and the independent audit runs in another.',
+  cmdImplementLoop: 'Phases 0 to 3 run as above; in place of phases 4 to 8, the session becomes the orchestrator of the execution loop: an executor implements in a fresh session and the independent audit runs in another. During each part, rules-lock.mjs uses the file hash to freeze the whole spec, with or without Rules:, and a change needs a Decision: line in the ledger that cites the new hash.',
   cmdImplementLoopConfig: 'In the front matter of .vibeflow/loop/config.md, turns the loop on for the project.',
   cmdImplementNoLoop: 'Turns the loop off for one run, even with the config on.',
   cmdImplementLoopStopLabel: 'Before phase 0',
@@ -377,7 +383,7 @@ export default {
   cmdImplementNote: 'Budget is a hard limit. Anti-scope is sacred.',
 
   // prompt-pack
-  cmdPromptPackDesc: 'Generates a self-contained prompt for a coding agent in a separate session. The agent receives everything it needs: patterns, conventions, file paths, test commands. Zero external context.',
+  cmdPromptPackDesc: 'Generates a self-contained prompt for a coding agent in a separate session. The agent receives everything it needs: patterns, conventions, file paths, test commands. When the DoD includes Rules:, the pack copies the rules verbatim and tells the agent how to prove them with an oracle. Zero external context.',
   cmdPromptPackUsage: '/vibeflow:prompt-pack <spec file or feature>',
   cmdPromptPackAgnostic: 'Agent-agnostic: works with Codex, Copilot, Cursor, Claude Code, Hermes Agent, OpenCode, or any coding agent.',
   cmdPromptPackEmbedded: 'Embedded patterns: includes real code examples from your .vibeflow/patterns/ so the agent follows your conventions.',
@@ -385,14 +391,14 @@ export default {
   cmdPromptPackOutput: '.vibeflow/prompt-packs/<slug>.md',
 
   // audit
-  cmdAuditDesc: 'Audits implementation against the spec on two dimensions: DoD compliance (every check pass/fail with evidence) and pattern compliance (conventions followed or deviations noted). It reads the change from a review package, tests scenarios, and works best in a session that did not implement the work.',
+  cmdAuditDesc: 'Audits implementation against the spec on two dimensions: DoD compliance (every check pass/fail with evidence) and pattern compliance (conventions followed or deviations noted). It reads the change from a review package and tests the scenarios. It checks the proof for each rule in Rules: and records the result under ### Rules. It works best in a session separate from the implementation.',
   cmdAuditUsage: '/vibeflow:audit <spec file or feature> [--package <path>] [--base <ref>] [--reaudit <round-commit>] [--probes] | --consolidate-hotfixes',
   cmdAuditVerdictPass: 'PASS: all DoD checks pass, patterns followed, tests pass, gate clean, and no open defect or risk-gap.',
   cmdAuditVerdictPartial: 'PARTIAL: some checks pass, gaps identified with specific details.',
   cmdAuditVerdictFail: 'FAIL: DoD not met, tests failing, an unjustified CRITICAL/HIGH Critical Gate finding, or an empty package where a change was expected. Tests fail = automatic FAIL regardless of other checks.',
   cmdAuditPackage: 'The audit reads the change from one file, so the review and the Critical Gate judge the same diff. --package <path> reads that package; without it, the audit builds one in .vibeflow/reviews/<feature-slug>-round-0.md from --base <ref> when given, or else from the merge-base with the default branch (or from HEAD, for uncommitted work on the default branch). The diff runs from there to the working tree, so a branch\'s commits and its uncommitted work are judged together. With --package, --base or --reaudit given, or in a loop part, an empty package ends in FAIL ("nothing to audit"). In an audit run by hand with no diff to package, or with no kit or no Node.js 18+, there is no package and the report records Review package: none (<reason>).',
   cmdAuditReaudit: 'Checks one fix round against its own diff: runs the suite and the audit\'s probes, closes or keeps each open finding, and looks for new defects in the fix diff only.',
-  cmdAuditProbes: 'Writes behavior probes as tests the way the project writes its own (same folder, file naming and framework) and sabotages risk code, each sabotage undone from a copy checked by hash. By hand, probes and sabotage run only with this flag; without it, the report lists the probe cases as code and records Sabotage: skipped.',
+  cmdAuditProbes: 'Writes behavior tests in the project’s own style, using the same folder, file naming, and test framework. It runs the sabotage stage on risk code and uses mutation testing on the code covered by the spec’s rules. After each deliberate change, it restores the original from a copy verified by hash and records each rule’s result under ### Rules. A standalone audit runs the extra behavior tests, sabotage, and mutation testing only with --probes. Without that flag, the report lists the proposed tests as code and records Sabotage: skipped. When the spec has no Rules:, sabotage covers risk code only.',
   cmdAuditSeverity: 'Every finding has a severity (defect, risk-gap, low), a cause, and a confidence. An open defect or risk-gap holds the verdict below PASS whatever its confidence, so expect PARTIAL where 1.15 gave PASS. A low finding goes to ### Follow-ups without blocking.',
   cmdAuditConsolidate: 'Targets .vibeflow/hotfixes/ instead of a spec: re-runs each doc\'s DoD checks and regression test against the current code and classifies it as still-holds, promote, or regressed. No PASS/PARTIAL/FAIL verdict.',
   cmdAuditIncremental: 'On PARTIAL or FAIL, generates an incremental prompt pack covering only the gaps, so you can fix without re-reading the full spec.',
@@ -403,14 +409,14 @@ export default {
   cmdQuickUsage: '/vibeflow:quick <task description>',
   cmdQuickBudget: '≤4 files budget: tighter than the standard ≤6. If the task needs more, it warns you to use the full pipeline.',
   cmdQuickEphemeral: 'Ephemeral spec: generated in memory only (not saved to disk). Goes straight to prompt pack.',
-  cmdQuickWhen: 'Use for small planned tasks with clear requirements. An observed defect with evidence goes to hotfix, regardless of size. Skip if the idea is vague or architecturally significant.',
+  cmdQuickWhen: 'Use for small planned tasks with clear requirements. An observed defect with evidence goes to hotfix, regardless of size. If a task touches code covered by a rule in the spec, quick preserves the rule and keeps its proof passing (the oracle test or, without a property-testing library, the example tests that cite its id). Skip if the idea is vague or architecturally significant.',
   cmdQuickOutput: '.vibeflow/prompt-packs/<slug>.md',
 
   // hotfix
   cmdHotfixDesc: 'Fixes an observed defect with reproducible evidence in one call: writes a short trace doc before touching code, implements the fix, and backs it with a regression test written before the fix.',
   cmdHotfixUsage: '/vibeflow:hotfix <symptom + evidence | path to halted doc>',
   cmdHotfixTrace: 'Short doc in .vibeflow/hotfixes/, written in 2 moments: symptom, hypothesis, and properties to preserve before any code; root cause, DoD, and regression after the fix.',
-  cmdHotfixRedProof: 'The regression test enters the suite before the fix and must fail on the current code, for the reason the hypothesis names. Written after, it could only agree with the fix.',
+  cmdHotfixRedProof: 'The regression test enters the suite before the fix and must fail on the current code, for the reason the hypothesis names. Written after, it could only agree with the fix. When a spec rule or an oracle test covers the code with the bug, add the regression to the oracle first. Without a library for property testing, write an example test that cites the rule’s id. In ## Deviations, record why the existing test missed the bug.',
   cmdHotfixHalts: 'Two outcomes: done, or a named HALT from a closed set of 6 (e.g., cannot-reproduce, exceeds-hotfix-budget). Every HALT saves the doc with the human\'s next step; resume by passing the doc path.',
   cmdHotfixVerified: 'verified requires all 4: real reproduction, regression test red→green, project suite green, and a clean Critical Gate. Anything less becomes partial, with the reason visible in the doc.',
   cmdHotfixConsolidate: 'Later, audit --consolidate-hotfixes reclassifies the trace docs against the current code.',
@@ -485,7 +491,7 @@ export default {
   // Anatomy: folders the loop creates
   anatomyLoopTitle: 'Folders the loop creates',
   anatomyLoopIntro: 'With `implement --loop`, `.vibeflow/` also gets four working folders:',
-  anatomyLoopLedger: 'the ledger of each feature (state, the rounds table that `stats` reads, decisions, follow-ups, handoff) and `config.md`.',
+  anatomyLoopLedger: 'the ledger of each feature (state, the rounds table that `stats` reads, decisions, follow-ups, handoff, and the spec lock with `Spec lock:` lines and `Decision:` lines that accept spec changes) and `config.md`.',
   anatomyLoopBriefings: 'one briefing per loop round.',
   anatomyLoopProgress: 'the progress file of the executor and of each fix round.',
   anatomyLoopReviews: 'the review packages and the PR body.',

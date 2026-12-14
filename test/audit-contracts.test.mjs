@@ -628,14 +628,16 @@ test('the re-audit number is the fix round, and new probes go to the audit\'s pr
 
 test('audit --reaudit audits the fix diff only and writes its own report', () => {
   forEachEdition((content, edition) => {
-    assert.match(content, /`--reaudit <round-commit>`/, `${edition}: --reaudit flag`);
-    assert.match(content, /review-package\.mjs <project root> <round-commit>/, `${edition}: the package starts at the round commit`);
-    assert.match(content, /the fix diff only/i, `${edition}: fix diff only`);
-    assert.match(content, /runs? the suite and the audit's probes/i, `${edition}: suite and probes`);
-    assert.match(content, /closes or keeps each open finding with its proof/i, `${edition}: each open finding judged with proof`);
-    assert.match(content, /new defects in the fix diff only/i, `${edition}: new defects only in the fix diff`);
-    assert.match(content, /full audit only when the fix left the findings' scope, saying why/i, `${edition}: full audit only out of scope`);
-    assert.match(content, /`<feature>-<part>-reaudit-<n>\.md`/, `${edition}: re-audit report path`);
+    const reaudit = /## Re-audit mode[\s\S]*?## Consolidation mode/.exec(content)?.[0] ?? '';
+    assert.match(reaudit, /`--reaudit <round-commit>`/, `${edition}: --reaudit flag`);
+    assert.match(reaudit, /review-package\.mjs <project root> <round-commit>/, `${edition}: the package starts at the round commit`);
+    assert.match(reaudit, /the fix diff only/i, `${edition}: fix diff only`);
+    assert.match(reaudit, /runs? the suite and the audit's probes; a failing test is FAIL/i, `${edition}: suite and probes run with the usual failure rule`);
+    assert.match(reaudit, /closes or keeps each open finding with its proof/i, `${edition}: each open finding judged with proof`);
+    assert.match(reaudit, /new defects in the fix diff only/i, `${edition}: new defects only in the fix diff`);
+    assert.match(reaudit, /full audit only when the fix left the findings' scope, saying why/i, `${edition}: full audit only out of scope`);
+    assert.match(reaudit, /`<feature>-<part>-reaudit-<n>\.md`/, `${edition}: re-audit report path`);
+    assert.match(reaudit, /the same verdict rules/, `${edition}: the re-audit uses the same verdict rules`);
   });
 });
 
