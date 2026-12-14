@@ -197,12 +197,10 @@ restore.
      `Review package: none (no uncommitted or branch change; --base <ref> audits committed work)`,
      reviews the files the spec names, and its Critical Gate section says
      that no diff was scanned.
-   - An amendment re-audit expects an empty package. Follow Re-audit mode
-     to check the amended spec against the existing code and tests.
    - An empty package — the script exits 1 and the file says EMPTY PACKAGE,
      or the given package or the computed diff shows no change — in every
      other case, where a change is expected (a loop part, a given
-     `--package`, a given `--base <ref>`, a re-audit of a fix), ends the audit with
+     `--package`, a given `--base <ref>`, a re-audit), ends the audit with
      `**Verdict: FAIL**` and the reason "nothing to audit", never PASS: an
      audit over no change has proven nothing.
 2. **Spec** (`2/7 spec`). Find the spec — in `.vibeflow/specs/` or at the
@@ -510,7 +508,7 @@ restore.
    layout its language's default test runner expects. A comment on the file's
    first lines carries the marker `vibeflow-probe: <feature>-<part>`, by which
    the kit finds its probes. Probes are pinned by content: each asserts a
-   behavior through the code's interface. A probe that reproduces an open finding carries the test framework's expected-failure marker naming the finding (for example `todo` in node:test, `xfail` in pytest, `test.failing` in Jest, `withKnownIssue` in Swift Testing); in a framework with no such marker, its skip marker naming the finding (`Skip` in xUnit, `@Disabled` in JUnit, `t.Skip` in Go); where the marker takes no reason (`expectedFailure` in unittest), a comment beside it names the finding. A probe under a skip marker never runs in the suite: run it once without the marker before you mark it, and quote that failure in the report. So an audit never turns the project's suite red. In a fix round, the fix that closes the finding removes the marker. In the report, each probe answers the contract it protects, the
+   behavior through the code's interface. A probe that reproduces an open finding carries the test framework's expected-failure marker naming the finding (for example `todo` in node:test, `xfail` in pytest, `test.failing` in Jest, `withKnownIssue` in Swift Testing); in a framework with no such marker, its skip marker naming the finding (`Skip` in xUnit, `@Disabled` in JUnit, `t.Skip` in Go); where the marker takes no reason (`expectedFailure` in unittest), a comment beside it names the finding. A probe under a skip marker never runs in the suite: run it once without the marker before you mark it, and quote that failure in the report. So an audit never turns the project's suite red, and the fix that closes the finding removes the marker. In the report, each probe answers the contract it protects, the
    plausible regression that breaks it and why the implementer's tests miss
    it; a probe without the three answers stays in the report. A state probe —
    one that pins the repository instead of a behavior: a diff against the
@@ -676,7 +674,6 @@ to list say so in one line.
 - A `spec`-cause finding goes to the human or to a recorded spec amendment,
   never straight to a fix: the incremental prompt pack carries it as a
   question, not a task.
-  For the probe and evidence checks after an approved amendment, see Re-audit mode.
 
 Update `.vibeflow/decisions.md` when the audit surfaced architectural
 decisions or new pitfalls.
@@ -688,40 +685,24 @@ Report the verdict and suggest next steps:
 
 ## Re-audit mode — `--reaudit <round-commit>`
 
-A re-audit in the loop runs in a fresh session. It checks one round against
-the previous report. For a fix, it reads only the fix diff. When an approved
-spec amendment alone settles the findings in the round, the briefing names
-an amendment re-audit and gives each finding, its `Decision:` line and the
-spec hashes before and after the amendment. Use the briefing's round number
-for `<n>`. For a standalone re-audit, use one more than the re-audit reports
-already there.
+A re-audit checks one fix round against the audit it answers and reads the fix
+diff only: re-doing the whole audit costs more than the audit did and judges
+code the fix never touched. Here `<n>` is the fix round (the briefing's number;
+standalone, one more than the re-audit reports already there).
 
-1. Read the previous audit or re-audit report and its open findings. Read the
-   current spec for any amendment and the fix round's section of the
-   progress file when there is a fix.
+1. Read the audit report, its open findings and, when there is one, the fix
+   round's section of the progress file.
 2. Build the package from the round commit, so it holds the fix diff only:
    `node ${CLAUDE_SKILL_DIR}/../implement/loop/scripts/review-package.mjs <project root> <round-commit> <out>`,
    into `.vibeflow/reviews/<feature>-<part>-round-<n>.md`. Without the kit or
-   Node.js 18+, `git diff <round-commit>` stands in for it. The empty-package
-   rule of step 1 applies. For an amendment re-audit, continue with the
-   empty package.
-3. In an amendment re-audit, rewrite each previous probe that tests a
-   requirement the approved amendment revoked before running the suite.
-   Test the amended requirement with equal strength and cite its `Decision:`
-   line in a comment above the test. Remove any skip or expected-failure
-   marker from the rewritten probe before running it. Run probes for
-   requirements the amendment retained with their original assertions.
-   Run the suite and the audit's probes. A failing test is FAIL, as in a
-   full audit. The Critical Gate runs on the fix diff. For an amendment
-   re-audit, report `No diff scanned — amendment re-audit.`
+   Node.js 18+, `git diff <round-commit>` stands in for it. The empty-package rule of
+   step 1 applies.
+3. Run the suite and the audit's probes; a failing test is FAIL, as in a full
+   audit. The Critical Gate runs on the fix diff.
 4. The re-audit closes or keeps each open finding with its proof (the test,
-   the sabotage that now dies, the line). For each finding with an approved
-   amendment, check that the amended spec settles it and that the existing
-   code and tests meet the amended spec. Cite its `Decision:` line with the
-   evidence. Look for new defects in the fix diff only, with cause `fix`
-   when the fix introduced them. A probe still under its skip or expected-failure marker is no proof that its finding closed: run it without the marker, and the finding closes only when it passes.
-   For a rewritten probe, the finding closes only when that probe passes.
-   It appends its new probes to the audit's probe file. A standalone re-audit follows the
+   the sabotage that now dies, the line), and looks for new defects in the fix
+   diff only, with cause `fix` when the fix introduced them. A probe still under its skip or expected-failure marker is no proof that its finding closed: run it without the marker, and the finding closes only when it passes. It appends its
+   new probes to the audit's probe file. A standalone re-audit follows the
    `--probes` rule of a standalone audit.
 5. Do a full audit only when the fix left the findings' scope, saying why
    (it changed code no finding pointed at).
