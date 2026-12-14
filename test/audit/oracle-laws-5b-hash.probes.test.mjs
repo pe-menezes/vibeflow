@@ -1,22 +1,23 @@
 // vibeflow-probe: oracle-laws-5b-hash
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
-import { hermeticEnv, runScript } from '../loop-helpers.mjs';
+import { hermeticEnv, runScript, SCRIPTS_DIR } from '../loop-helpers.mjs';
 
 const ORIGINAL = '# Spec\n\nKeep the original behavior.\n';
 const AMENDED = '# Spec\n\nKeep the amended behavior.\n';
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-function withLock(run, original = ORIGINAL) {
+function withLock(run, original = ORIGINAL, { specName = 'spec.md', ledgerName = 'ledger.md' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'vibeflow-5b-hash-'));
   try {
-    const spec = join(dir, 'spec.md');
-    const ledger = join(dir, 'ledger.md');
+    const spec = join(dir, specName);
+    const ledger = join(dir, ledgerName);
     const lock = (command) => runScript('rules-lock.mjs', [command, spec, ledger], hermeticEnv(dir));
     writeFileSync(spec, original);
     const record = lock('record');
@@ -125,4 +126,74 @@ test('an edit between approval and recording again needs a decision of its own',
     const pending = lock('check');
     assert.equal(pending.status, 1, pending.out);
   });
+});
+
+// Contract: a repeated record reads the spec once and appends the digest of the bytes it verified.
+// Breaks when: record verifies one snapshot and reads the spec again to decide which digest to append.
+// Not covered by: the existing tests change the spec between separate CLI calls.
+test('a save during record cannot change the digest that record appends', () => {
+  for (const verified of [ORIGINAL, AMENDED]) {
+    withLock(({ lock, spec, ledger }) => {
+      const dir = dirname(spec);
+      const pending = `${AMENDED}An unapproved save.\n`;
+      if (verified === AMENDED) {
+        writeFileSync(spec, verified);
+        appendFileSync(ledger, `Decision: approve amendment — sha256 ${sha256(verified)}\n`);
+      }
+      const before = readFileSync(ledger, 'utf8');
+      const preload = join(dir, 'save-after-first-read.cjs');
+      const reads = join(dir, 'spec-reads.txt');
+      writeFileSync(preload, `
+const fs = require('node:fs');
+const { syncBuiltinESMExports } = require('node:module');
+const readFile = fs.readFileSync;
+let reads = 0;
+fs.readFileSync = (path, ...args) => {
+  const bytes = readFile(path, ...args);
+  if (path === ${JSON.stringify(spec)}) {
+    fs.appendFileSync(${JSON.stringify(reads)}, 'read\\n');
+    reads += 1;
+    if (reads === 1) fs.writeFileSync(path, ${JSON.stringify(pending)});
+  }
+  return bytes;
+};
+syncBuiltinESMExports();
+`);
+      const record = spawnSync(process.execPath, [
+        '--require', preload, join(SCRIPTS_DIR, 'rules-lock.mjs'), 'record', spec, ledger,
+      ], { env: hermeticEnv(dir), encoding: 'utf8' });
+
+      assert.equal(record.status, 0, record.stderr);
+      assert.equal(readFileSync(spec, 'utf8'), pending);
+      assert.equal(readFileSync(ledger, 'utf8'), `${before}Spec lock: ${sha256(verified)} ${spec}\n`);
+      assert.equal(readFileSync(reads, 'utf8'), 'read\n');
+      const check = lock('check');
+      assert.equal(check.status, 1, check.out);
+    });
+  }
+});
+
+// Contract: the command printed after Run now: can be pasted into a standard shell with Node on PATH.
+// Breaks when: the printed script name cannot be resolved by the shell or a path is split into separate words.
+// Not covered by: test/rules-lock.test.mjs replaces the script name with an explicit Node invocation.
+test('Run now executes verbatim with spaces in the spec and ledger paths', { todo: 'F3: missing executable and kit path' }, () => {
+  withLock(({ lock, spec, ledger }) => {
+    const dir = dirname(spec);
+    writeFileSync(spec, AMENDED);
+    appendFileSync(ledger, `Decision: approve amendment — sha256 ${sha256(AMENDED)}\n`);
+
+    const check = lock('check');
+    assert.equal(check.status, 0, check.out);
+    const command = /^Run now: (.+)$/m.exec(check.stdout)?.[1];
+    assert.ok(command, check.out);
+    const record = spawnSync('/bin/sh', ['-s'], {
+      cwd: dir,
+      env: hermeticEnv(dir, { PATH: `${dirname(process.execPath)}:/usr/bin:/bin` }),
+      input: `${command}\n`,
+      encoding: 'utf8',
+    });
+
+    assert.equal(record.status, 0, `${command}\n${record.stderr}`);
+    assert.ok(readFileSync(ledger, 'utf8').endsWith(`Spec lock: ${sha256(AMENDED)} ${spec}\n`));
+  }, ORIGINAL, { specName: 'spec with spaces.md', ledgerName: "ledger with spaces and a 'quote'.md" });
 });
