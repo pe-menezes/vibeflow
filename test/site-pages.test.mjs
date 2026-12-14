@@ -1,5 +1,5 @@
-// Checks on the two inner pages, commands (CommandsDocs.astro) and anatomy (VibeflowAnatomy.astro),
-// read from their sources, with no build:
+// Checks on the inner pages, read from their sources. The oracle rules test also reads its pages
+// from the build when available. For commands and anatomy:
 //
 // * today's content stays whole: every i18n key and every string literal each component used at the
 //   start commit is still used, and every key it uses exists in both languages;
@@ -20,17 +20,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as nodeModule from 'node:module';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loopSetupProblems } from '../site/scripts/loop-setup.mjs';
+import { i18nEntries } from '../site/scripts/home-rules.mjs';
+import { loopSetupProblems, plain } from '../site/scripts/loop-setup.mjs';
+import { switchLanguagePath } from '../site/src/lib/language-path.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 
 const COMMANDS = 'site/src/components/CommandsDocs.astro';
 const ANATOMY = 'site/src/components/VibeflowAnatomy.astro';
+const ORACLE = 'site/src/components/OracleRules.astro';
 
 // What each component used at the commit this redesign started from (52704a8), transcribed once
 // and kept here as the oracle: a shallow clone (the CI checkout) does not hold that commit.
@@ -176,6 +179,64 @@ test('every key the two components use exists in both languages', () => {
   }
   const commandKeys = keysOf(read(COMMANDS));
   for (const key of LIST_KEYS) assert.ok(commandKeys.has(key), `${COMMANDS} reads ${key}`);
+});
+
+const rulesLocales = ['en', 'pt-br'];
+const rulesCopy = (lang) => i18nEntries(read('site/src/i18n/' + lang + '.ts'));
+
+test('the oracle rules page has one translation for each key in both languages', () => {
+  const keys = [...keysOf(read(ORACLE))].filter((key) => key.startsWith('oraclePage')).sort();
+  assert.ok(keys.length > 0);
+  const [en, pt] = rulesLocales.map(rulesCopy);
+  for (const [i, copy] of [en, pt].entries()) {
+    assert.deepEqual(Object.keys(copy).filter((key) => key.startsWith('oraclePage')).sort(), keys, rulesLocales[i]);
+  }
+  for (const key of [...keys, 'oracleHomeProblem', 'navOracleRules']) {
+    const lines = (value) => [value].flat();
+    assert.equal(Array.isArray(en[key]), Array.isArray(pt[key]), key);
+    assert.equal(lines(en[key]).length, lines(pt[key]).length, key);
+    for (const copy of [en, pt]) assert.ok(lines(copy[key]).every((line) => typeof line === 'string' && line.trim()), key);
+  }
+});
+
+test('the oracle rules page is routed and linked in both languages', () => {
+  const header = markup(read('site/src/components/Header.astro'));
+  const navs = [...header.matchAll(/<nav\b[^>]*>([\s\S]*?)<\/nav>/g)].map(([, nav]) => nav);
+  assert.equal(navs.length, 2, 'desktop and mobile headers');
+  const sourceLink = /href=\{`\/\$\{lang\}\/oracle-rules`\}>\{t\.navOracleRules\}<\/a>/;
+  for (const nav of navs) assert.match(nav, sourceLink);
+  assert.match(markup(read('site/src/components/Footer.astro')), sourceLink);
+
+  const outputs = ['site/dist', 'site/.vercel/output/static'].filter((out) => existsSync(join(root, out)));
+  for (const [i, lang] of rulesLocales.entries()) {
+    const path = '/' + lang + '/oracle-rules';
+    const other = '/' + rulesLocales[1 - i] + '/oracle-rules';
+    assert.equal(switchLanguagePath(path, lang), other);
+    assert.equal(switchLanguagePath(path + '/', lang), other + '/');
+
+    const route = read('site/src/pages' + path + '/index.astro');
+    assert.match(frontmatter(route), new RegExp("useTranslations\\('" + lang + "'\\)"));
+    assert.match(frontmatter(route), /import OracleRules from '\.\.\/\.\.\/\.\.\/components\/OracleRules\.astro';/);
+    const components = [...markup(route).matchAll(/<(Layout|Header|OracleRules|Footer)\b[^>]*\blang="([^"]+)"/g)]
+      .map(([, component, locale]) => [component, locale]);
+    assert.deepEqual(components, ['Layout', 'Header', 'OracleRules', 'Footer'].map((component) => [component, lang]));
+    assert.match(markup(route), /<main>\s*<OracleRules\b[^>]*\/>\s*<\/main>/);
+
+    // The dependency-free suite also runs on a clean checkout. The build requires both pages.
+    const copy = rulesCopy(lang);
+    for (const out of outputs) {
+      const html = read(out + path + '/index.html');
+      assert.match(html, new RegExp('<html\\b[^>]*\\blang="' + lang + '"'));
+      assert.equal(plain(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? ''), copy.oraclePageTitle);
+      assert.match(html, new RegExp('href="' + other + '/"[^>]*class="[^"]*\\blang-toggle\\b'));
+      const navLink = new RegExp('<a\\b[^>]*\\bhref="' + path + '"[^>]*>([^<]+)</a>');
+      const builtHeader = /<header\b[^>]*\bid="header"[^>]*>([\s\S]*?)<\/header>/.exec(html)?.[1] ?? '';
+      const builtNavs = [...builtHeader.matchAll(/<nav\b[^>]*>([\s\S]*?)<\/nav>/g)].map(([, nav]) => nav);
+      assert.equal(builtNavs.length, 2);
+      const footer = /<footer\b[^>]*>([\s\S]*?)<\/footer>/.exec(html)?.[1] ?? '';
+      for (const nav of [...builtNavs, footer]) assert.equal(plain(navLink.exec(nav)?.[1] ?? ''), copy.navOracleRules);
+    }
+  }
 });
 
 test('the commands keep one anchor per command, in order', () => {
