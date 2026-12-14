@@ -19,7 +19,7 @@ export default {
   heroTitle: 'Desenvolvimento spec-driven\npara agentes de IA',
   heroSubtitle: 'Defina o que construir, depois deixe o agente construir certo.',
   heroDescription: 'Um conjunto de comandos que você instala no agente que já usa (Claude Code, Cursor, Copilot, Codex, Hermes ou OpenCode). Você escreve a spec, o agente implementa dentro dela, e uma auditoria confere o resultado.',
-  heroNotice: 'Novo: agora também no OpenCode →',
+  heroNotice: 'Novo na versão 1.23.0 · Regras com oracle →',
   heroCta: 'Veja como funciona',
   heroInstall: 'Instalar agora',
   heroFlowBefore: 'sem spec',
@@ -50,6 +50,12 @@ export default {
   pipelineExtra: 'Os outros seis:',
   pipelineExtraList: 'discover · prompt-pack · quick · hotfix · teach · stats',
   pipelineFlowLabel: 'O trabalho passa por quatro portas, analyze, gen-spec, implement e audit, e fica mais ordenado a cada uma.',
+
+  // Rules with an oracle
+  oracleRulesTitle: 'Regras com oracle',
+  oracleRulesWhat: 'Uma regra com oracle é uma frase que você aprova na spec. Ela diz o que o código deve fazer, de onde vem a regra e até onde ela vale. Um teste de oracle compara o resultado do código real com o que o model prevê por conta própria.',
+  oracleRulesWhy: 'Um agente pode fazer o trabalho parecer pronto afrouxando um teste ou escrevendo um que só repete o que o código faz.',
+  oracleRulesHow: 'No `gen-spec`, adicione o campo opcional `Rules:` sob um critério funcional do DoD. O `implement` prova a regra com um teste de oracle ou, sem uma biblioteca de testes de propriedades, com testes de exemplo. O `audit` confere a prova e faz um teste de mutation para ver se os testes detectam erros introduzidos de propósito no código que a regra cobre. Numa auditoria avulsa, use `--probes` para rodar o teste de mutation. Specs sem `Rules:` rodam como antes.',
 
   // Loop de execução
   loopLabel: 'Loop de execução',
@@ -346,12 +352,12 @@ export default {
   cmdGenSpecInputDirect: 'A partir de descrição: descreva a feature diretamente e ele gera a spec do zero.',
   cmdGenSpecValidation: 'PRD validation gate: quando o input é um PRD (arquivo ou >3 linhas), roda 5 sanity checks (problema concreto, audiência, scope fechável, conflitos com .vibeflow/, viabilidade técnica). Faz até 2 perguntas se achar problemas. Descrições curtas pulam o gate.',
   cmdGenSpecAutoSplit: 'Auto-split: se a spec excede limites (>7 DoD checks ou excede budget), divide automaticamente em partes numeradas com tracking de dependências.',
-  cmdGenSpecMarkers: 'O que a spec não consegue decidir vira um marcador [NEEDS CLARIFICATION: <pergunta>], com a meta de no máximo 3 abertos. Antes de salvar, ele confere o próprio rascunho (checks binários, um teste ou Scenarios: em cada check funcional onde o projeto tem test runner, a contagem de marcadores, e Source:, Limits: e caso novo em cada regra) e pode fazer até 2 perguntas numa rodada só; o marcador que continua aberto fica na spec salva e é citado na resposta.',
+  cmdGenSpecMarkers: 'O que a spec não consegue decidir vira um marcador [NEEDS CLARIFICATION: <pergunta>], com a meta de no máximo 3 abertos. Antes de salvar, confere se cada critério do DoD dá pra aprovar ou reprovar, se cada critério funcional indica um teste ou inclui Scenarios: quando o projeto consegue rodar testes e se os marcadores em aberto estão dentro do limite. Também confere se cada regra tem Source: e Limits: e prevê um caso novo. Pode fazer até 2 perguntas numa rodada só. Os marcadores que continuarem em aberto ficam na spec salva e aparecem na resposta.',
   cmdGenSpecClarifications: 'Registra as perguntas feitas e as respostas em ## Clarifications, no máximo 5 por sessão, mais as que vêm do PRD.',
-  cmdGenSpecScenarios: 'Um check funcional do DoD pode levar linhas Scenarios: na forma EARS (WHEN <condição> THE SYSTEM SHALL <comportamento>) e um campo opcional Rules:, onde cada regra tem id R<n>, Source: (documento, PRD, teste existente ou decisão do usuário) e Limits: (o que ela não promete). Regra sem fonte escrita vira pergunta registrada em ## Clarifications. São campos de um check: o DoD continua com 3 a 7, e specs sem Rules: continuam funcionando como antes.',
-  cmdGenSpecRiskCode: 'Fecha a seção ## Risks com a lista Risk code: dos caminhos ou funções que a mudança toca em dinheiro e totais, credenciais e permissões, apagar ou sobrescrever dado, e fronteira de data e hora (Risk code: none quando não há). É onde o audit sabota, além do mutation check no código coberto por Rules:.',
+  cmdGenSpecScenarios: 'Um critério funcional do DoD pode trazer Scenarios: no formato EARS (WHEN <condição> THE SYSTEM SHALL <comportamento>). Também pode trazer regras no campo opcional Rules: do critério. Cada regra tem um id R<n>, uma linha Source: (um documento, um PRD, um teste existente ou uma decisão do usuário) e uma linha Limits: que diz até onde ela vale. Regra sem fonte escrita vira pergunta registrada em ## Clarifications. Os dois campos fazem parte do critério, então o DoD continua com 3 a 7 critérios. Specs sem Rules: rodam como antes.',
+  cmdGenSpecRiskCode: 'Fecha a seção ## Risks com a lista Risk code: dos caminhos ou funções que a mudança toca em dinheiro e totais, credenciais e permissões, apagar ou sobrescrever dado, e fronteira de data e hora (Risk code: none quando não há). O audit roda a etapa de sabotage nesse código de risco e faz testes de mutation no código coberto pelas regras da spec.',
   cmdGenSpecHeadless: 'Sem ninguém para responder (claude -p, um pipeline), ele pode terminar nas perguntas sem salvar a spec.',
-  cmdGenSpecLiterals: '## Clarifications, Scenarios:, Rules:, R<n>, Source:, Limits:, Risk code:, [NEEDS CLARIFICATION: …] e as palavras-chave EARS ficam em inglês numa spec ou PRD escrito em qualquer língua, porque outros comandos as casam byte a byte.',
+  cmdGenSpecLiterals: '## Clarifications, Scenarios:, Rules:, R<n>, Source:, Limits:, Risk code:, [NEEDS CLARIFICATION: …] e as palavras-chave EARS ficam em inglês numa spec ou PRD escrito em qualquer língua. Os outros comandos reconhecem esses termos byte a byte.',
   cmdGenSpecOutput: '.vibeflow/specs/<slug>.md (ou <slug>-part-N.md se dividida)',
 
   // implement
@@ -361,13 +367,13 @@ export default {
   cmdImplementPhase1: 'Extrair guardrails: DoD, escopo, anti-escopo, budget e decisões técnicas viram regras rígidas.',
   cmdImplementPhase2: 'Carregar contexto: lê convenções, padrões aplicáveis, index.md. Usa Pattern Resolution pra matching inteligente.',
   cmdImplementPhase3: 'Planejar: identifica arquivos alvo, verifica budget, mapeia DoD para passos de implementação.',
-  cmdImplementPhase4: 'Implementar: executa seguindo padrões exatamente. Princípio de mudança mínima. Sem refactoring fora do escopo. Quando um check do DoD traz Rules:, cada regra se prova com um teste de oracle (generated action sequences, um model independente, check depois de cada passo, um sabotage case e o id R<n> no nome do teste), ou com testes de exemplo que citam o id sem biblioteca de property testing. Specs sem Rules: rodam como antes, sem teste de oracle.',
+  cmdImplementPhase4: 'Implementar: executa seguindo padrões exatamente. Princípio de mudança mínima. Sem refactoring fora do escopo. Quando um critério do DoD traz Rules:, cada regra ganha um teste de oracle se o projeto tiver uma biblioteca de testes de propriedades. O teste gera sequências de ações e, a cada passo, compara o resultado do código real com o que o model prevê por conta própria. Para uma função pura, o teste gera uma só entrada. O nome do teste inclui R<n>, e um dos casos fornece um resultado errado de propósito para mostrar que a comparação detecta o erro. Sem a biblioteca, os testes de exemplo citam o id da regra e cobrem os casos de fronteira que ela descreve. Specs sem Rules: rodam como antes.',
   cmdImplementPhase5: 'Rodar testes: detecta test runner automaticamente (npm test, pytest, cargo test, etc.). Máx 2 tentativas de fix.',
   cmdImplementPhase6: 'Refinar (simplify no escopo): limpa o diff que escreveu (reuso, nomes, dead code) sobre baseline verde e re-roda os testes; reverte se quebrar.',
   cmdImplementPhase7: 'Auto-verificar DoD: checa cada item do DoD com evidência. Reporta status geral.',
   cmdImplementPhase8: 'Finalizar: resume DoD, budget e testes e sugere /vibeflow:audit como próximo passo.',
   cmdLoopMode: 'Modo loop',
-  cmdImplementLoop: 'As fases 0 a 3 rodam como acima e, no lugar das fases 4 a 8, a sessão vira a orquestradora do loop de execução: o executor implementa numa sessão nova e a auditoria independente roda em outra. O rules-lock.mjs congela a spec inteira durante cada parte, com as Rules: dentro, e uma mudança na spec pede uma linha Decision: no ledger que cite o hash novo da spec; specs sem Rules: continuam rodando como antes.',
+  cmdImplementLoop: 'As fases 0 a 3 rodam como acima e, no lugar das fases 4 a 8, a sessão vira a orquestradora do loop de execução: o executor implementa numa sessão nova e a auditoria independente roda em outra. Durante cada parte, rules-lock.mjs usa o hash do arquivo para congelar a spec inteira, com ou sem Rules:, e uma alteração pede uma linha Decision: no ledger que cite o novo hash.',
   cmdImplementLoopConfig: 'No front matter de .vibeflow/loop/config.md, liga o loop para o projeto.',
   cmdImplementNoLoop: 'Desliga o loop numa rodada, mesmo com o config ligado.',
   cmdImplementLoopStopLabel: 'Antes da fase 0',
@@ -377,7 +383,7 @@ export default {
   cmdImplementNote: 'Budget é limite rígido. Anti-escopo é sagrado.',
 
   // prompt-pack
-  cmdPromptPackDesc: 'Gera um prompt auto-contido para um coding agent em sessão separada. O agent recebe tudo que precisa: padrões, convenções, caminhos de arquivos, comandos de teste. Quando a spec traz Rules: no DoD, o pack leva as regras literalmente junto com a instrução de prova por oracle. Zero contexto externo.',
+  cmdPromptPackDesc: 'Gera um prompt auto-contido para um coding agent em sessão separada. O agent recebe tudo que precisa: padrões, convenções, caminhos de arquivos, comandos de teste. Quando o DoD traz Rules:, o prompt leva as regras como estão e explica ao agente como prová-las com um oracle. Zero contexto externo.',
   cmdPromptPackUsage: '/vibeflow:prompt-pack <arquivo de spec ou feature>',
   cmdPromptPackAgnostic: 'Agent-agnostic: funciona com Codex, Copilot, Cursor, Claude Code, Hermes Agent, OpenCode, ou qualquer coding agent.',
   cmdPromptPackEmbedded: 'Padrões embutidos: inclui exemplos reais de código dos seus .vibeflow/patterns/ pra o agent seguir suas convenções.',
@@ -385,14 +391,14 @@ export default {
   cmdPromptPackOutput: '.vibeflow/prompt-packs/<slug>.md',
 
   // audit
-  cmdAuditDesc: 'Audita a implementação contra a spec em duas dimensões: compliance de DoD (cada check pass/fail com evidência) e compliance de padrões (convenções seguidas ou desvios anotados). Lê a mudança de um pacote de revisão, testa cenários, confere a prova de Rules: em ### Rules e funciona melhor numa sessão que não implementou o trabalho.',
+  cmdAuditDesc: 'Audita a implementação contra a spec em duas dimensões: compliance de DoD (cada check pass/fail com evidência) e compliance de padrões (convenções seguidas ou desvios anotados). Lê a mudança de um pacote de revisão e testa os cenários. Confere a prova de cada regra em Rules: e registra o resultado em ### Rules. Funciona melhor numa sessão separada da implementação.',
   cmdAuditUsage: '/vibeflow:audit <arquivo de spec ou feature> [--package <path>] [--base <ref>] [--reaudit <round-commit>] [--probes] | --consolidate-hotfixes',
   cmdAuditVerdictPass: 'PASS: todos os DoD checks passam, padrões seguidos, testes passam, gate limpo e nenhum defect ou risk-gap aberto.',
   cmdAuditVerdictPartial: 'PARTIAL: alguns checks passam, gaps identificados com detalhes específicos.',
   cmdAuditVerdictFail: 'FAIL: DoD não atendido, testes falhando, finding CRITICAL/HIGH do Critical Gate sem justificativa, ou pacote vazio onde se esperava mudança. Testes falhando = FAIL automático independente dos outros checks.',
   cmdAuditPackage: 'O audit lê a mudança de um arquivo só, para que a revisão e o Critical Gate julguem o mesmo diff. Com --package <path>, lê esse pacote; sem ele, monta um em .vibeflow/reviews/<feature-slug>-round-0.md a partir de --base <ref> quando dado, senão do merge-base com a branch padrão (ou de HEAD, para trabalho não commitado na branch padrão). O diff vai dessa base até a árvore de trabalho, então os commits da branch e o que não foi commitado são julgados juntos. Com --package, --base ou --reaudit, ou numa parte do loop, pacote vazio termina em FAIL ("nothing to audit"). No audit rodado à mão sem diff para empacotar, ou sem o kit ou sem Node.js 18+, não há pacote, e o relatório grava Review package: none (<motivo>).',
   cmdAuditReaudit: 'Confere uma rodada de conserto só no diff dela: roda a suíte e as sondas do audit, fecha ou mantém cada finding aberto e procura defeito novo só no diff do conserto.',
-  cmdAuditProbes: 'Escreve sondas de comportamento como testes do jeito que o projeto escreve os dele (mesma pasta, nome de arquivo e framework), sabota código de risco e roda o mutation check no código que cada regra de Rules: cobre (cada troca desfeita a partir de uma cópia conferida por hash), com a seção ### Rules no relatório. À mão, sondas, sabotagem e mutation check só rodam com a flag; sem ela, o relatório lista as sondas como código e grava Sabotage: skipped. Specs sem Rules: mantêm a sabotagem só em código de risco.',
+  cmdAuditProbes: 'Escreve testes de comportamento no padrão do projeto, com a mesma pasta, a mesma forma de nomear arquivos e a mesma ferramenta de testes. Roda a etapa de sabotage no código de risco e faz testes de mutation no código coberto pelas regras da spec. Depois de cada mudança proposital, restaura o original a partir de uma cópia conferida por hash e registra o resultado de cada regra em ### Rules. Numa auditoria avulsa, os testes extras de comportamento, a etapa de sabotage e os testes de mutation só rodam com --probes. Sem essa opção, o relatório lista os testes propostos como código e registra Sabotage: skipped. Se a spec não tem Rules:, a etapa de sabotage cobre só o código de risco.',
   cmdAuditSeverity: 'Todo finding tem severidade (defect, risk-gap, low), causa e confiança. Um defect ou risk-gap aberto segura o veredicto abaixo de PASS seja qual for a confiança, então espere PARTIAL onde a 1.15 dava PASS. Um finding low vai para ### Follow-ups e não bloqueia.',
   cmdAuditConsolidate: 'O alvo vira .vibeflow/hotfixes/ em vez de uma spec: re-executa os checks do DoD e o teste de regressão de cada doc contra o código atual e classifica como still-holds, promote ou regressed. Sem veredicto PASS/PARTIAL/FAIL.',
   cmdAuditIncremental: 'Em PARTIAL ou FAIL, gera prompt pack incremental cobrindo apenas os gaps, pra você corrigir sem reler a spec inteira.',
@@ -403,14 +409,14 @@ export default {
   cmdQuickUsage: '/vibeflow:quick <descrição da task>',
   cmdQuickBudget: 'Budget ≤4 arquivos: mais restrito que o padrão ≤6. Se a task precisa de mais, avisa pra usar o pipeline completo.',
   cmdQuickEphemeral: 'Spec efêmera: gerada apenas em memória (não salva em disco). Vai direto pro prompt pack.',
-  cmdQuickWhen: 'Use pra tasks pequenas e planejadas, com requisitos claros. Defeito observado com evidência vai pro hotfix, independente do tamanho. Uma tarefa que mexe em código coberto por regra de spec mantém o teste de oracle verde e não muda a regra. Evite se a ideia é vaga ou arquiteturalmente significativa.',
+  cmdQuickWhen: 'Use pra tasks pequenas e planejadas, com requisitos claros. Defeito observado com evidência vai pro hotfix, independente do tamanho. Se uma tarefa mexe em código coberto por uma regra da spec, o quick preserva a regra e mantém o teste de oracle passando. Evite se a ideia é vaga ou arquiteturalmente significativa.',
   cmdQuickOutput: '.vibeflow/prompt-packs/<slug>.md',
 
   // hotfix
   cmdHotfixDesc: 'Conserta um defeito observado com evidência reproduzível em uma chamada: escreve um doc de rastro curto antes de tocar no código, implementa o fix e o sustenta com um teste de regressão escrito antes do fix.',
   cmdHotfixUsage: '/vibeflow:hotfix <sintoma + evidência | caminho do doc em HALT>',
   cmdHotfixTrace: 'Doc curto em .vibeflow/hotfixes/, escrito em 2 tempos: sintoma, hipótese e propriedades a preservar antes de qualquer código; causa raiz, DoD e regressão depois do fix.',
-  cmdHotfixRedProof: 'O teste de regressão entra na suíte antes do fix e tem que falhar no código atual, pela razão que a hipótese aponta. Escrito depois, ele só poderia concordar com o fix. Quando uma regra da spec ou um teste de oracle cobre o código do defeito, a regressão entra primeiro nesse oracle (ou como teste de exemplo citando o id da regra, sem biblioteca de property testing), e ## Deviations registra por que ela escapou.',
+  cmdHotfixRedProof: 'O teste de regressão entra na suíte antes do fix e tem que falhar no código atual, pela razão que a hipótese aponta. Escrito depois, ele só poderia concordar com o fix. Quando o código do defeito já é coberto por uma regra da spec ou por um teste de oracle, coloque primeiro o caso de regressão no oracle. Sem uma biblioteca de testes de propriedades, escreva um teste de exemplo que cite o id da regra. Em ## Deviations, registre por que o teste existente deixou o defeito passar.',
   cmdHotfixHalts: 'Dois desfechos: done, ou um HALT nomeado de um conjunto fechado de 6 (ex: cannot-reproduce, exceeds-hotfix-budget). Todo HALT salva o doc com o próximo passo humano; retome passando o caminho do doc.',
   cmdHotfixVerified: 'verified exige os 4: reprodução real, teste de regressão red→green, suíte do projeto verde e Critical Gate limpo. Qualquer coisa a menos vira partial, com o motivo visível no doc.',
   cmdHotfixConsolidate: 'Depois, audit --consolidate-hotfixes reclassifica os docs de rastro contra o código atual.',

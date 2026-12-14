@@ -76,9 +76,21 @@ for (const lang of LANGS) {
     const phase4 = t.cmdImplementPhase4;
     assert.ok(phase4.includes('Rules:'), `${lang}: cmdImplementPhase4 mentions Rules:`);
     assert.match(phase4, /\boracle\b/i, `${lang}: cmdImplementPhase4 mentions oracle`);
-    assert.match(phase4, /generated action sequences/i, `${lang}: cmdImplementPhase4 mentions generated action sequences`);
-    assert.match(phase4, /\bmodel\b/i, `${lang}: cmdImplementPhase4 mentions model`);
-    assert.match(phase4, /sabotage case/i, `${lang}: cmdImplementPhase4 mentions sabotage case`);
+    assert.match(
+      phase4,
+      lang === 'en' ? /generates sequences of actions/i : /gera sequências de ações/i,
+      `${lang}: cmdImplementPhase4 says the test generates action sequences`,
+    );
+    assert.match(
+      phase4,
+      lang === 'en' ? /model predicts independently/i : /model prevê por conta própria/i,
+      `${lang}: cmdImplementPhase4 says the model predicts independently`,
+    );
+    assert.match(
+      phase4,
+      lang === 'en' ? /one case[^.]*deliberately wrong result[^.]*catches it/i : /um dos casos[^.]*resultado errado de propósito[^.]*detecta o erro/i,
+      `${lang}: cmdImplementPhase4 says a case checks detection of a deliberately wrong result`,
+    );
     assert.ok(phase4.includes('R<n>'), `${lang}: cmdImplementPhase4 mentions R<n>`);
     assert.match(
       phase4,
@@ -110,7 +122,11 @@ for (const lang of LANGS) {
   test(`${lang}: audit describes mutation check on rule-covered code and ### Rules in the report`, () => {
     const t = load(lang);
     const audit = `${t.cmdAuditDesc} ${t.cmdAuditProbes}`;
-    assert.match(audit, /mutation check/i, `${lang}: audit mentions mutation check`);
+    assert.match(
+      audit,
+      lang === 'en' ? /mutation testing on the code covered by the spec’s rules/i : /testes de mutation no código coberto pelas regras da spec/i,
+      `${lang}: audit describes mutation testing of the code covered by Rules:`,
+    );
     assert.ok(audit.includes('### Rules'), `${lang}: audit mentions ### Rules`);
     assert.ok(audit.includes('Rules:'), `${lang}: audit mentions Rules:`);
   });
@@ -145,8 +161,8 @@ for (const lang of LANGS) {
     assert.match(quick, /\boracle\b/i, `${lang}: cmdQuickWhen mentions oracle`);
     assert.match(
       quick,
-      lang === 'en' ? /does not change the rule|never changes the rule/i : /não muda a regra/i,
-      `${lang}: cmdQuickWhen says it does not change the rule`,
+      lang === 'en' ? /preserves the rule and keeps its oracle test passing/i : /preserva a regra e mantém o teste de oracle passando/i,
+      `${lang}: cmdQuickWhen preserves the rule and keeps the oracle test passing`,
     );
   });
 
