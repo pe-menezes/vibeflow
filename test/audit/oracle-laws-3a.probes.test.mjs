@@ -70,7 +70,7 @@ test('D2: a Decision: accepts the change in front of it, and a later change with
   scratch((dir) => {
     const { check: first, ledger } = recordThenCheck(dir, V1, v2, (hash) => `Decision: R1 Source amended, spec ${hash} — why: the user said so — cost if wrong: one round\n`);
     assert.equal(first.status, 0, first.out);
-    const again = /^Run now: rules-lock\.mjs record (\S+) (\S+)$/m.exec(first.stdout);
+    const again = /^Run now: node \S+ record (\S+) (\S+)$/m.exec(first.stdout);
     assert.ok(again, `the accepting check names the record to run now: ${first.out}`);
     assert.equal(lock(dir, 'record', again[1], again[2]).status, 0);
     writeFileSync(join(dir, 'spec.md'), v3);
