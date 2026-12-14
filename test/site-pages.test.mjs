@@ -1,5 +1,6 @@
-// Checks on the inner pages, read from their sources. The oracle rules test also reads its pages
-// from the build when available. For commands and anatomy:
+// Checks on the inner pages, read from their sources. The oracle rules tests check localized
+// routing, the mutation comparison and the report, and read the built pages when available.
+// For commands and anatomy:
 //
 // * today's content stays whole: every i18n key and every string literal each component used at the
 //   start commit is still used, and every key it uses exists in both languages;
@@ -184,18 +185,52 @@ test('every key the two components use exists in both languages', () => {
 const rulesLocales = ['en', 'pt-br'];
 const rulesCopy = (lang) => i18nEntries(read('site/src/i18n/' + lang + '.ts'));
 
-test('the oracle rules page has one translation for each key in both languages', () => {
-  const keys = [...keysOf(read(ORACLE))].filter((key) => key.startsWith('oraclePage')).sort();
+test('the oracle rules walkthrough and home block have one translation for each key in both languages', () => {
+  const pageKeys = [...keysOf(read(ORACLE))].filter((key) => key.startsWith('oraclePage'));
+  const homeKeys = [...keysOf(read('site/src/components/HowItWorks.astro'))].filter((key) => key.startsWith('oracleHome'));
+  const keys = [...homeKeys, ...pageKeys].sort();
   assert.ok(keys.length > 0);
   const [en, pt] = rulesLocales.map(rulesCopy);
   for (const [i, copy] of [en, pt].entries()) {
-    assert.deepEqual(Object.keys(copy).filter((key) => key.startsWith('oraclePage')).sort(), keys, rulesLocales[i]);
+    assert.deepEqual(Object.keys(copy).filter((key) => /^oracle(?:Home|Page)/.test(key)).sort(), keys, rulesLocales[i]);
   }
-  for (const key of [...keys, 'oracleHomeProblem', 'navOracleRules']) {
+  for (const key of [...keys, 'navOracleRules']) {
     const lines = (value) => [value].flat();
     assert.equal(Array.isArray(en[key]), Array.isArray(pt[key]), key);
     assert.equal(lines(en[key]).length, lines(pt[key]).length, key);
     for (const copy of [en, pt]) assert.ok(lines(copy[key]).every((line) => typeof line === 'string' && line.trim()), key);
+  }
+});
+
+test('the oracle rules walkthrough shows both test outcomes under the diff and ends the example with the report table', () => {
+  const source = read(ORACLE);
+  const template = markup(source);
+  const ids = [...frontmatter(source).matchAll(/^\s{4}id: '([^']+)'/gm)].map(([, id]) => id);
+  assert.deepEqual(ids, ['rule-in-spec', 'oracle-test', 'mutation-check', 'rule-report', 'when-to-use', 'spec-lock', 'reaudit-limit']);
+  assert.match(template, /<h1\b[^>]*>\{t\.oraclePageTitle\}<\/h1>\s*<p\b[^>]*>\{t\.oraclePageIntro\}<\/p>\s*<p\b[^>]*>\{t\.oraclePageExample\}<\/p>/);
+  const comparison = /<\/pre>\}\s*\{id === 'mutation-check' && \(\s*<div class="oracle-comparison">([\s\S]*?)\n\s*\)\}/.exec(template)?.[1] ?? '';
+  const cardCopy = [...comparison.matchAll(/\bt\.(oraclePage\w+)/g)].map(([, key]) => key);
+  assert.deepEqual(cardCopy, [
+    'oraclePageRuleTestTitle', 'oraclePageRuleTestStatus', 'oraclePageRuleTestResult',
+    'oraclePageLooseTestTitle', 'oraclePageLooseTestStatus', 'oraclePageLooseTestCode',
+  ]);
+  assert.match(comparison, /oracle-status--caught[^>]*>\{t\.oraclePageRuleTestStatus\}/);
+  assert.match(comparison, /oracle-test--muted[\s\S]*?<code>\{t\.oraclePageLooseTestCode\}<\/code>/);
+  const table = /\{id === 'rule-report' && \(\s*<table\b[^>]*>([\s\S]*?)<\/table>/g.exec(template)?.[1] ?? '';
+  assert.match(table, /<thead>\s*<tr>\s*\{t\.oraclePageReportColumns\.map\(\(column\) => <th scope="col">\{column\}<\/th>\)\}/);
+  assert.match(table, /<tbody>\s*<tr>\s*<th scope="row"><code>R1<\/code><\/th>\s*<td>\{t\.oraclePageReportTest\}<\/td>\s*<td>\{t\.oraclePageReportCase\}<\/td>\s*<td>4<\/td>\s*<td>0<\/td>\s*<\/tr>\s*<\/tbody>/);
+  assert.match(styleOf(source), /\.oracle-code\s*\{[^}]*overflow-x:\s*auto;[^}]*white-space:\s*pre;/);
+  assert.match(styleOf(source), /\.oracle-comparison\s*\{\s*display: grid;[^}]*\}\s*@media \(min-width: 640px\)\s*\{\s*\.oracle-comparison\s*\{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+
+  const [en, pt] = rulesLocales.map(rulesCopy);
+  assert.deepEqual(en.oraclePageReportColumns, ['Rule', 'Test', 'Sabotage case', 'Mutants killed', 'Mutants survived']);
+  assert.equal(pt.oracleHomeTitle, 'Você aprova as regras. O VibeFlow prova que elas valem.');
+  for (const [lang, copy] of [['en', en], ['pt-br', pt]]) {
+    assert.match(copy.oraclePageRuleTestResult, /\b4\b.*\b16\b/, lang);
+    assert.match(copy.oraclePageReportNote, /`### Rules`.*pull request.*`--loop`/, lang);
+    const [original, mutated] = copy.oraclePageMutationCode;
+    assert.match(original, /^- total = max\(0, subtotal - /, lang);
+    assert.equal(mutated, '+' + original.slice(1).replace('subtotal - ', 'subtotal + '), lang);
   }
 });
 
