@@ -1,8 +1,8 @@
 # Changelog
 
-### Unreleased
+### v1.23.0 (2026-12-13)
 
-A rule the user approves in a spec now carries its source and limits. `implement` proves it with an oracle test that compares the real code with an independent model after each generated step. Without a property-testing library, example tests cite the rule's id and cover its edges. `audit` checks each rule's proof and runs a mutation check on the code it covers. `implement --loop` freezes the whole spec during each part and carries the rules table into the pull request body. Specs without `Rules:`, including older specs with property lines, keep running unchanged. All 3 editions updated (shared plugin, Cursor, Copilot); OpenCode runs the shared skill and its `executor` agent updates with the role.
+A rule the user approves in a spec now carries its source and limits. `implement` proves it with an oracle test that compares the real code with an independent model after each generated step. Without a property-testing library, example tests cite the rule's id and cover its edges. `audit` checks each rule's proof and runs a mutation check on the code it covers. `implement --loop` freezes the whole spec during each part and carries the rules table into the pull request body. Specs without `Rules:`, including older specs with property lines, keep running unchanged. All 3 editions updated (shared plugin, Cursor, Copilot); OpenCode runs the shared skill and its `executor` agent updates with the role. Merged in [#71](https://github.com/pe-menezes/vibeflow/pull/71).
 
 **Changed**
 

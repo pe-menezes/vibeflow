@@ -296,11 +296,11 @@ test('L4 (hotfix): includes the no-library example-test regression path in every
 
 // ------------------------------------------------------------ part 5c (N2, N3)
 
-test('N2 (CHANGELOG): the Unreleased hotfix line names the no-library regression path', () => {
+test('N2 (CHANGELOG): the v1.23.0 hotfix line names the no-library regression path', () => {
   const changelog = read('CHANGELOG.md');
-  const unreleased = changelog.slice(changelog.indexOf('### Unreleased'), changelog.indexOf('\n### ', changelog.indexOf('### Unreleased') + 1));
+  const unreleased = changelog.slice(changelog.indexOf('### v1.23.0'), changelog.indexOf('\n### ', changelog.indexOf('### v1.23.0') + 1));
   const line = unreleased.split('\n').find((l) => l.startsWith('- **`hotfix`, `quick` and `prompt-pack`**'));
-  assert.ok(line, 'CHANGELOG.md: the Unreleased hotfix line');
+  assert.ok(line, 'CHANGELOG.md: the v1.23.0 hotfix line');
   // Dropping the no-library clause from the hotfix line fails this.
   assert.match(
     line,
