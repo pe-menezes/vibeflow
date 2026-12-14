@@ -137,7 +137,7 @@ function checkOracleSections(main, lang, where) {
       || JSON.stringify(cells(table[2])) !== JSON.stringify(expectedRow)) {
     fail(where + ': expected the report table with five column headers and one R1 row');
   }
-  const note = /<\/table>\s*<p\b[^>]*>([\s\S]*?)<\/p>/.exec(report)?.[1] ?? '';
+  const note = /<\/table>\s*(?:<\/div>\s*)?<p\b[^>]*>([\s\S]*?)<\/p>/.exec(report)?.[1] ?? '';
   if (plain(note) !== shown(value('ReportNote') ?? '')) {
     fail(where + ': expected the audit report and loop note below the table');
   }

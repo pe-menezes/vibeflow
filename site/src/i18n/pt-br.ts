@@ -68,7 +68,7 @@ export default {
   oraclePageSpecTitle: 'A regra na spec',
   oraclePageSpecText: 'A definição de pronto da spec (Definition of Done, ou DoD) lista as verificações que mostram que o trabalho está completo. Este é um critério com uma regra que você aprova, sua fonte e seus limites.',
   oraclePageSpecCode: [
-    '1. O total do carrinho fica em zero ou acima depois de adicionar, remover e aplicar desconto.',
+    '1. O carrinho calcula o total com itens e desconto.',
     '   Rules:',
     '   - R1 Para todo carrinho, o total é zero ou mais.',
     '     Source: Guia de preços, “Descontos no carrinho”',
