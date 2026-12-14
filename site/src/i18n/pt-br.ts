@@ -113,7 +113,7 @@ export default {
   ],
   oraclePageReportTest: 'o total do carrinho fica em zero ou mais',
   oraclePageReportCase: 'desconto maior que o subtotal',
-  oraclePageReportNote: 'Esta tabela aparece em `### Rules` no relatório de auditoria e no corpo do pull request quando você usa `--loop`.',
+  oraclePageReportNote: 'Esta tabela aparece na seção Rules do relatório de auditoria e, quando você usa `--loop`, no corpo do pull request.',
   oraclePageUsageTitle: 'Quando usar regras',
   oraclePageUsageText: 'Regras são opcionais. Inclua uma regra na spec quando uma promessa deve valer sempre dentro do seu escopo, como um cálculo com dinheiro, um limite de permissão ou a preservação de dados. Pule as regras em trabalhos pequenos ou exploratórios.',
   oraclePageLockTitle: 'A trava da spec',
