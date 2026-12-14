@@ -227,7 +227,7 @@ test('the oracle rules walkthrough shows both test outcomes under the diff and e
   assert.equal(pt.oracleHomeTitle, 'Você aprova as regras. O VibeFlow prova que elas valem.');
   for (const [lang, copy] of [['en', en], ['pt-br', pt]]) {
     assert.match(copy.oraclePageRuleTestResult, /\b4\b.*\b16\b/, lang);
-    assert.match(copy.oraclePageReportNote, /`### Rules`.*pull request.*`--loop`/, lang);
+    assert.match(copy.oraclePageReportNote, /(Rules section|seção Rules).*(pull request.*`--loop`|`--loop`.*pull request)/, lang);
     const [original, mutated] = copy.oraclePageMutationCode;
     assert.match(original, /^- total = max\(0, subtotal - /, lang);
     assert.equal(mutated, '+' + original.slice(1).replace('subtotal - ', 'subtotal + '), lang);

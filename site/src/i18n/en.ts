@@ -113,7 +113,7 @@ export default {
   ],
   oraclePageReportTest: 'cart total stays at or above zero',
   oraclePageReportCase: 'discount larger than subtotal',
-  oraclePageReportNote: 'This table appears under `### Rules` in the audit report and in the pull request body when you use `--loop`.',
+  oraclePageReportNote: 'This table appears in the Rules section of the audit report, and in the pull request body when you use `--loop`.',
   oraclePageUsageTitle: 'When to use rules',
   oraclePageUsageText: 'Rules are optional. Add one to a spec when a promise must always hold within its scope, such as a money calculation, a permission boundary or data you need to preserve. Skip rules for small or exploratory work.',
   oraclePageLockTitle: 'The spec lock',
