@@ -269,7 +269,6 @@ test('orchestrator.md: the fix loop, the round commit and the ceiling', () => {
   const text = flatOrchestrator();
   const fix = orchestratorSection('Fix loop');
   assert.match(fix, /Write the fix briefing from the Fix template into `[^`]+`, from the report that opened the round: the initial audit or the previous re-audit \(`\.vibeflow\/audits\/<feature>-<part>-reaudit-<r - 1>\.md`\)/, 'the fix reads the report that opened its round');
-  assert.match(fix, /If the amendment settles the last blocking finding, go directly to step 4 for an amendment re-audit, using current HEAD as the round commit/, 'an amendment alone still goes to re-audit');
   assert.match(fix, /PASS ends the part\. Below PASS loops to step 1 within the ceiling/, 'only a PASS completes the part');
   assert.match(fix, /The outside check runs on the fix round[^.]*before the re-audit/, 'the outside check runs before the re-audit');
   assert.match(fix, /re-auditor briefing from the Re-auditor template into `[^`]+`; it passes `check-briefing\.mjs`[^.]*before the dispatch/, 'the re-auditor briefing is checked before dispatch');

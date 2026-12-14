@@ -24,12 +24,12 @@ Knowledge base: .vibeflow/index.md | none (no .vibeflow/index.md); patterns and 
 
 ## Findings
 
-<!-- from: the Findings sections of every audit and re-audit report, the ledger's follow-ups and any Decision: lines cited as closing evidence -->
+<!-- from: the Findings sections of every audit and re-audit report, and the ledger's follow-ups -->
 **Open**
 - [<id>] <severity> · <cause> · confidence <level> — <what> — evidence: <...> — probe: <...> (or "None.")
 
 **Closed**
-- [<id>] <severity> · <cause> — <what> — closed by <fix round and commit, closed-by-probe, or the ledger's Decision: line>
+- [<id>] <severity> · <cause> — <what> — closed by <fix round and commit, or closed-by-probe>
 
 **Follow-ups**
 - [<id>] low · <cause> — <what> — in the ledger's follow-ups

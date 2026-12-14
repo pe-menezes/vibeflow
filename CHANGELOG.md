@@ -14,6 +14,10 @@ A rule the user approves in a spec now carries its source and limits. `implement
 - **Documentation**: `MANUAL.md`, `README.md` and `plugins/vibeflow/README.md` describe rules with source and limits in `gen-spec`, oracle proof in `implement`, the mutation check in `audit`, `rules-lock.mjs` and the `## Rules` PR table in the loop, and backwards compatibility for older specs.
 - **Site, edition READMEs and command descriptions**: the site's commands pages in English and Portuguese (`site/src/i18n/en.ts`, `site/src/i18n/pt-br.ts`) describe the `Rules:` behavior across `gen-spec`, `implement` (including `--loop`), `audit`, `hotfix`, `prompt-pack` and `quick`. The home page adds a section on rules with an oracle in both languages. `cursor/README.md`, `copilot/README.md`, `opencode/README.md` and the `description` frontmatter of `gen-spec`, `implement`, and `audit` across all four editions describe optional `Rules:` with source and limits, oracle tests (or example tests citing the rule id without a property-testing library) when a spec carries `Rules:`, and the mutation check on rule-covered code alongside risk-code sabotage.
 
+**Known limits**
+
+- A finding that an approved spec amendment settles without changes to code or tests still needs a fix round before re-audit. The review package leaves out changes made only under `.vibeflow/`, and an empty package fails. Support is planned for a later version.
+
 **Credits**
 
 - The oracle test, generated action sequences, the independent model and the sabotage case were influenced by TanStack Oracles (Kyle Mathews's post of 2026-12-03), alongside QuickCheck, Hypothesis and mutation testing. The `audit`'s sabotage and `gen-spec`'s "for any …" checks have existed since v1.16.0.
