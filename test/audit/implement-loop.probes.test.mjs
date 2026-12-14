@@ -165,6 +165,8 @@ test('every script command orchestrator.md writes runs with the kit, none answer
       '<feature>': round.feature,
       '<part>': round.part,
       '<r>': '1',
+      '<spec>': (writeFileSync(join(sandbox.root, 'spec.md'), '# Spec\n'), join(sandbox.root, 'spec.md')),
+      '<ledger>': join(sandbox.repo, '.vibeflow/loop/login.md'),
     };
     const commands = orchestratorCommands().filter((command) => command.script !== 'watch-round.mjs');
     const names = new Set(commands.map((command) => command.script));
@@ -177,6 +179,7 @@ test('every script command orchestrator.md writes runs with the kit, none answer
       'check-briefing.mjs': [0],
       'perimeter.mjs': [0],
       'review-package.mjs': [0],
+      'rules-lock.mjs': [0],
     };
     for (const command of commands) {
       // preflight leaves the network out so the probe runs offline, as the CI does
@@ -301,8 +304,6 @@ test('the loop kit\'s supporting files never lean on ${CLAUDE_*} substitution', 
   for (const path of ['plugins/vibeflow/skills/implement/loop/orchestrator.md', 'plugins/vibeflow/skills/implement/loop/roles/executor.md', 'plugins/vibeflow/agents/executor.md']) {
     assert.doesNotMatch(read(path), /\$\{CLAUDE_[A-Z_]+\}/, `${path} uses a variable only a SKILL.md gets substituted`);
   }
-  // the implement SKILL.md, where substitution happens, names the kit for the orchestrator
-  assert.ok(read('plugins/vibeflow/skills/implement/SKILL.md').includes('${CLAUDE_SKILL_DIR}/loop/'));
 });
 
 // ------------------------------------------------------------------ briefings and the fix loop

@@ -123,7 +123,11 @@ never saved to a file — containing:
   large for quick. Consider using `gen-spec`."
 - **Applicable Patterns** — from `.vibeflow/patterns/`, when the base is `present`.
 
-No Technical Decisions and no Risks sections — this is the fast track.
+No Technical Decisions and no Risks sections — this is the fast track. A task
+that changes code covered by a spec rule preserves the rule and keeps its
+proof green (the oracle test or, without a property-testing library, the
+example tests that cite its id). List this as an item in Anti-scope so it
+reaches the pack.
 
 When the base is `present`, the documents the pack draws on are
 `.vibeflow/conventions.md` and each pattern doc the ephemeral spec lists. Read

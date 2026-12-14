@@ -2,9 +2,10 @@
 name: implement
 description: >
   Implements a feature from its spec following all guardrails: budget, DoD,
-  anti-scope, and pattern compliance. Runs a 9-phase pipeline, phases 0 to 8
-  (find spec → extract guardrails → load patterns → plan → implement → test →
-  refine → self-verify DoD → finish).
+  anti-scope, pattern compliance, and oracle tests (or example tests citing the
+  rule id without a property-testing library) when the spec carries Rules:.
+  Runs a 9-phase pipeline, phases 0 to 8 (find spec → extract guardrails → load
+  patterns → plan → implement → test → refine → self-verify DoD → finish).
   Use after gen-spec when you're ready to code. The agent
   has filesystem access and acts as Coding Agent.
 allowed-tools: Read, Grep, Glob, Bash, Edit, Write
@@ -245,6 +246,37 @@ Work file by file, dependencies first. While implementing:
   use one.
 - If the plan needs adjusting mid-way, explain why and adjust — still within
   budget and anti-scope.
+
+A DoD check that carries `Rules:` is proven rule by rule. Where the project
+has a property-testing library, each rule gets an oracle test:
+
+- generated action sequences: sequences of public calls when the code keeps
+  state (create, change, restart, let time pass), a single generated input
+  when it is a pure function;
+- a driver that calls the real code through its public API and records what
+  it observes;
+- a model that computes the expected answer the simple way, without importing
+  the production code that runs the behavior and without copying expected
+  values from production output (a snapshot);
+- a check that compares the observation with the model after every step, so
+  the library shrinks a failing sequence to its shortest form;
+- a sabotage case: at least one case of the test itself that hands the check
+  a deliberately wrong observation and expects its rejection; it edits no
+  file, unlike the auditor's sabotage (loop principle 6);
+- the rule's id (`R1`) in the test's name, so the audit can trace it.
+
+Without the library, example tests that cite its id cover the edges the rule
+names. Red before green holds as for any test. For a rule the code already
+keeps (preservation), the oracle test's sabotage case is the proof that the
+check rejects.
+Where the rule and the code disagree, the rule decides: the failing check is a
+finding, never a reason to fit the model to production.
+
+A spec without `Rules:` runs as before, with no oracle test. A property line
+in the form "for any <input space>, <invariant>" under a DoD check (written
+before `Rules:`) is proven as before: a property test where the project has a
+property-testing library, example tests where it has none, with no `Source:`,
+id or sabotage case required.
 
 ## Phase 5: Run tests
 

@@ -114,7 +114,20 @@ the person says so in the conversation; with that word, it runs as in the
 ## Then, in this order
 
 ### 1. Objective and Definition of Done
-From the spec. Non-negotiable.
+From the spec. Non-negotiable. When the spec carries a `Rules:` field under a
+DoD check, include it verbatim together with the proof instruction, because the
+receiving agent reads nothing outside this pack: where the project has a
+property-testing library, prove each rule with an oracle test (generated action
+sequences for stateful code or a single generated input for a pure function, a
+driver over the public API, an independent model that neither imports
+production code nor copies production output, a check after every step so the
+library shrinks a failing sequence, a sabotage case that hands the check a
+wrong observation and expects rejection, and the rule's id `R<n>` in the test's
+name); without a property-testing library, prove it with example tests that
+cite the id and cover the rule's edges. For a rule the code already keeps
+(preservation), the oracle test's sabotage case is the proof that the check
+rejects. Where the rule and the code disagree, the rule decides: the failing
+check is a finding, never a reason to fit the model to production.
 
 ### 2. Anti-scope
 What not to do, from the spec.

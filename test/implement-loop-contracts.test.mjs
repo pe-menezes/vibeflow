@@ -268,7 +268,8 @@ test('orchestrator.md: every executor answer has a route', () => {
 test('orchestrator.md: the fix loop, the round commit and the ceiling', () => {
   const text = flatOrchestrator();
   const fix = orchestratorSection('Fix loop');
-  assert.match(fix, /Write the fix briefing from the Fix template into `[^`]+`, from the report that opened the round: the audit report for fix 1, the re-audit report of the previous round \(`\.vibeflow\/audits\/<feature>-<part>-reaudit-<r - 1>\.md`\), where the open findings are, for fix 2/, 'the second fix reads the previous re-audit');
+  assert.match(fix, /Write the fix briefing from the Fix template into `[^`]+`, from the report that opened the round: the initial audit or the previous re-audit \(`\.vibeflow\/audits\/<feature>-<part>-reaudit-<r - 1>\.md`\)/, 'the fix reads the report that opened its round');
+  assert.match(fix, /PASS ends the part\. Below PASS loops to step 1 within the ceiling/, 'only a PASS completes the part');
   assert.match(fix, /The outside check runs on the fix round[^.]*before the re-audit/, 'the outside check runs before the re-audit');
   assert.match(fix, /re-auditor briefing from the Re-auditor template into `[^`]+`; it passes `check-briefing\.mjs`[^.]*before the dispatch/, 'the re-auditor briefing is checked before dispatch');
   assert.match(text, /`git commit -- <paths>`/, 'commit by explicit path');
