@@ -5,8 +5,8 @@
 //
 // * the pipeline: the four gates and the four steps are in the document, lit and not hidden, each
 //   step with its name and description and no output line; the band is an image named by
-//   pipelineFlowLabel; the verdict and the link to the commands page are there, and the subtitle and
-//   the extra commands line are not;
+//   pipelineFlowLabel; the verdict, the rules walkthrough and the link to the commands page are
+//   there, and the subtitle and the extra commands line are not;
 // * the order of the sections: hero, pipeline, loop, editions, closing;
 // * the loop: a dark stage, the thesis with its second line struck, every step of today, none of
 //   the four operation lists (they live on the commands page), no link to them, and one link, to
@@ -70,9 +70,21 @@ function checkPipeline(html, lang, where) {
     if (text.includes(squash(key(k)))) fail(`${where}: pipeline still shows ${k}`);
   }
   const links = [...body.matchAll(/<a\b[^>]*\shref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)];
-  if (links.length !== 1 || links[0][1] !== `/${lang}/commands` || plain(links[0][2]) !== key('featSeeAll')) {
-    fail(`${where}: the pipeline links ${JSON.stringify(links.map((m) => m[1]))}, not once to /${lang}/commands with featSeeAll`);
+  const expectedLinks = [
+    ['/' + lang + '/oracle-rules', key('oracleHomeLink')],
+    ['/' + lang + '/commands', key('featSeeAll')],
+  ];
+  if (JSON.stringify(links.map(([, href, label]) => [href, plain(label)])) !== JSON.stringify(expectedLinks)) {
+    fail(where + ': the pipeline must link to the oracle rules and commands pages, in that order');
   }
+  const rules = /<article\b[^>]*\sid="oracle-rules"[^>]*>([\s\S]*?)<\/article>/.exec(body)?.[1] ?? '';
+  const problem = /^\s*<h3\b[^>]*>([\s\S]*?)<\/h3>/.exec(rules)?.[1] ?? '';
+  if (plain(problem) !== key('oracleHomeProblem')) fail(where + ': the rules block must open with the problem');
+  const list = /<ol\b[^>]*>([\s\S]*?)<\/ol>/.exec(rules)?.[1] ?? '';
+  const ruleSteps = [...list.matchAll(/<li\b[^>]*>\s*<span\b[^>]*>\d+<\/span>\s*<p\b[^>]*>([\s\S]*?)<\/p>\s*<\/li>/g)]
+    .map(([, label]) => plain(label));
+  const expectedSteps = ['oracleHomeSpec', 'oracleHomeTest', 'oracleHomeAudit'].map(key);
+  if (JSON.stringify(ruleSteps) !== JSON.stringify(expectedSteps)) fail(where + ': the rules block must show the three steps in order');
   if (!/<canvas[^>]*data-flow="pipeline"/.test(body)) fail(`${where}: pipeline without its canvas`);
   const band = /<div[^>]*class="[^"]*\bpipe-band\b[^"]*"[^>]*>/.exec(body)?.[0] ?? '';
   if (attr(band, 'role') !== 'img') fail(`${where}: the pipeline band is not role="img"`);

@@ -103,7 +103,7 @@ test('the hero call is the subtitle alone, and the chip is gone', () => {
   assert.match(template(hero), /<p class="hero-lede"><b>\{t\.heroSubtitle\}<\/b><\/p>/, 'the call is the subtitle in bold');
 });
 
-test('the pipeline drops its subtitle, the step outputs and the extra commands, and keeps the link to the commands', () => {
+test('the pipeline keeps the oracle walkthrough and commands links below the steps', () => {
   const how = component('HowItWorks');
   const markup = template(how);
   for (const key of ['howSubtitle', 'pipelineExtra', 'pipelineExtraList', 'heroQuickStart1Desc', 'heroQuickStart2Desc', 'heroQuickStart3Desc']) {
@@ -115,9 +115,18 @@ test('the pipeline drops its subtitle, the step outputs and the extra commands, 
     assert.match(markup, /\{step\.title\}/);
     assert.match(how, new RegExp(`\\bt\\.pipelineStep${n}Desc\\b`), `step ${n} keeps its description`);
   }
+  const rules = /<article\b[^>]*\bid="oracle-rules"[^>]*>([\s\S]*?)<\/article>/.exec(markup);
+  assert.ok(rules, 'the original anchor still points to the rules block');
+  assert.match(rules[1], /^\s*<h3\b[^>]*>\{t\.oracleHomeProblem\}<\/h3>\s*<ol\b[^>]*>\s*\{ruleSteps\.map\(/);
+  assert.match(how, /\[t\.oracleHomeSpec, t\.oracleHomeTest, t\.oracleHomeAudit\]/, 'the three steps in order');
+  assert.doesNotMatch(rules[1], /<canvas\b/);
+
   const links = [...markup.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map((m) => m[0]);
-  assert.equal(links.length, 1, 'one link in the section');
-  assert.match(links[0], /href=\{`\/\$\{lang\}\/commands`\}[^>]*>\{t\.featSeeAll\}<\/a>/, 'the link to the commands page, with featSeeAll');
+  assert.equal(links.length, 2, 'two links in the section');
+  assert.match(links[0], /href=\{`\/\$\{lang\}\/oracle-rules`\}[^>]*>\{t\.oracleHomeLink\}<\/a>/);
+  assert.ok(rules[1].includes(links[0]), 'the walkthrough link is inside the rules block');
+  assert.match(links[1], /href=\{`\/\$\{lang\}\/commands`\}[^>]*>\{t\.featSeeAll\}<\/a>/);
+  assert.ok(markup.indexOf(links[1]) > rules.index + rules[0].length, 'the commands link stays below the rules block');
 });
 
 test('the loop keeps one link, to the details, and no longer links to its lists', () => {
