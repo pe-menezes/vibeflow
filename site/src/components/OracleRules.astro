@@ -33,16 +33,15 @@ const sections: Section[] = [
   },
   {
     id: 'mutation-check',
-    title: t.oraclePageAuditTitle,
-    text: t.oraclePageAuditText,
-    code: t.oraclePageAuditCode,
-    after: t.oraclePageAuditResult,
+    title: t.oraclePageMutationTitle,
+    text: t.oraclePageMutationText,
+    code: t.oraclePageMutationCode,
+    after: t.oraclePageMutationNote,
   },
   {
-    id: 'loose-test',
-    title: t.oraclePageContrastTitle,
-    code: t.oraclePageContrastCode,
-    after: t.oraclePageContrastResult,
+    id: 'rule-report',
+    title: t.oraclePageReportTitle,
+    after: t.oraclePageReportNote,
   },
   {
     id: 'when-to-use',
@@ -65,8 +64,8 @@ const sections: Section[] = [
 <div class="container oracle-doc">
   <header class="oracle-head">
     <h1 class="section-title oracle-title">{t.oraclePageTitle}</h1>
-    <p class="section-sub oracle-problem">{t.oracleHomeProblem}</p>
-    <p class="oracle-text">{t.oraclePageIntro}</p>
+    <p class="section-sub oracle-intro">{t.oraclePageIntro}</p>
+    <p class="oracle-text">{t.oraclePageExample}</p>
   </header>
 
   <div class="oracle-body">
@@ -80,9 +79,41 @@ const sections: Section[] = [
     <div class="oracle-main">
       {sections.map(({ id, title, text, code, after }) => (
         <section id={id} class="doc-entry">
-          <h2 class="oracle-section-title">{title}</h2>
+          <h2 id={`${id}-title`} class="oracle-section-title">{title}</h2>
           {text && <p class="oracle-text"><InlineCode text={text} /></p>}
-          {code && <pre class="gx-escuro oracle-code"><code>{code.join('\n')}</code></pre>}
+          {code && <pre class="gx-escuro oracle-code" tabindex="0" aria-labelledby={`${id}-title`}><code>{code.join('\n')}</code></pre>}
+          {id === 'mutation-check' && (
+            <div class="oracle-comparison">
+              <div class="gx-cartao gx-cartao--plano oracle-test">
+                <h3>{t.oraclePageRuleTestTitle}</h3>
+                <p class="gx-chip oracle-status--caught">{t.oraclePageRuleTestStatus}</p>
+                <p>{t.oraclePageRuleTestResult}</p>
+              </div>
+              <div id="loose-test" class="gx-cartao gx-cartao--plano oracle-test oracle-test--muted">
+                <h3>{t.oraclePageLooseTestTitle}</h3>
+                <p class="gx-chip">{t.oraclePageLooseTestStatus}</p>
+                <p><code>{t.oraclePageLooseTestCode}</code></p>
+              </div>
+            </div>
+          )}
+          {id === 'rule-report' && (
+            <table class="oracle-report" aria-labelledby="rule-report-title">
+              <thead>
+                <tr>
+                  {t.oraclePageReportColumns.map((column) => <th scope="col">{column}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>R1</code></th>
+                  <td>{t.oraclePageReportTest}</td>
+                  <td>{t.oraclePageReportCase}</td>
+                  <td>4</td>
+                  <td>0</td>
+                </tr>
+              </tbody>
+            </table>
+          )}
           {after && <p class="oracle-text"><InlineCode text={after} /></p>}
         </section>
       ))}
@@ -101,8 +132,8 @@ const sections: Section[] = [
   .oracle-title {
     font-size: clamp(2.4rem, 5.6vw, 4.4rem);
   }
-  .oracle-problem {
-    margin-block: var(--s-4) var(--s-2);
+  .oracle-intro {
+    margin-block: var(--s-4) var(--s-3);
     color: var(--ink);
   }
   .oracle-text {
@@ -179,14 +210,66 @@ const sections: Section[] = [
     line-height: 1.1;
   }
   .oracle-code {
+    max-width: 100%;
     padding: clamp(var(--s-3), 3vw, var(--s-5));
     border-radius: var(--r-2);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+    overflow-x: auto;
+    white-space: pre;
   }
   .oracle-code code {
     color: var(--ink-on-deep);
     font-size: var(--fs-meta);
     line-height: 1.65;
+  }
+  .oracle-comparison {
+    display: grid;
+    gap: var(--s-3);
+  }
+  @media (min-width: 640px) {
+    .oracle-comparison {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .oracle-test {
+    display: grid;
+    justify-items: start;
+    align-content: start;
+    gap: var(--s-2);
+    padding: var(--s-4);
+  }
+  .oracle-test h3 {
+    font-size: var(--fs-ui);
+    font-weight: 600;
+  }
+  .oracle-test--muted {
+    background: var(--bg-alt);
+    color: var(--ink-3);
+  }
+  .oracle-status--caught {
+    border-color: var(--neg);
+    color: var(--neg);
+  }
+
+  .oracle-report {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-ui);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .oracle-report th,
+  .oracle-report td {
+    padding: var(--s-2) clamp(var(--s-1), 1.4vw, var(--s-4));
+    border-block-end: 1px solid var(--rule-soft);
+    vertical-align: top;
+  }
+  .oracle-report thead {
+    background: var(--bg-alt);
+  }
+  .oracle-report th:nth-last-child(-n + 2),
+  .oracle-report td:nth-last-child(-n + 2) {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
   }
 </style>

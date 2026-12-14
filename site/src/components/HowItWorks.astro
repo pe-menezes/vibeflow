@@ -21,7 +21,7 @@ const steps = [
 
 // The verdict past the last gate: the first sentence of the audit output ("PASS").
 const verdict = t.heroQuickStart4Desc.split('.')[0];
-const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit];
+const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit, t.oracleHomeReport];
 ---
 
 <section class="pipe" id="how" data-pipeline-scene>
@@ -57,11 +57,12 @@ const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit];
 
   <!-- Below the track and out of the pinned stage, so the stage only holds what the scene moves. -->
   <article id="oracle-rules" class="container pipe-rules" aria-labelledby="oracle-rules-title">
-    <h3 id="oracle-rules-title" class="section-title pipe-rules__problem">{t.oracleHomeProblem}</h3>
+    <h3 id="oracle-rules-title" class="section-title pipe-rules__title">{t.oracleHomeTitle}</h3>
+    <p class="section-sub pipe-rules__subtitle">{t.oracleHomeSubtitle}</p>
     <ol class="pipe-rules__steps" role="list">
       {ruleSteps.map((step, i) => (
-        <li class="gx-cartao pipe-rules__step">
-          <span class="gx-chip gx-chip--marcado" aria-hidden="true">{i + 1}</span>
+        <li class:list={['gx-cartao', 'pipe-rules__step', { 'pipe-rules__step--result': i === ruleSteps.length - 1 }]}>
+          <span class:list={['gx-chip', { 'gx-chip--marcado': i === ruleSteps.length - 1 }]} aria-hidden="true">{i + 1}</span>
           <p>{step}</p>
         </li>
       ))}
@@ -198,9 +199,12 @@ const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit];
     margin-top: clamp(40px, 6vw, 72px);
     scroll-margin-top: var(--s-6);
   }
-  .pipe-rules__problem {
-    max-width: 32ch;
+  .pipe-rules__title {
+    max-width: 30ch;
     margin-bottom: 0;
+  }
+  .pipe-rules__subtitle {
+    margin-block: var(--s-3) 0;
   }
   .pipe-rules__steps {
     display: grid;
@@ -216,9 +220,18 @@ const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit];
     padding: var(--s-3) var(--s-4);
     line-height: 1.45;
   }
+  .pipe-rules__step--result {
+    background: var(--accent-halo);
+    box-shadow: inset 0 0 0 1px var(--accent-edge);
+  }
   @media (min-width: 720px) {
     .pipe-rules__steps {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 980px) {
+    .pipe-rules__steps {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
 
