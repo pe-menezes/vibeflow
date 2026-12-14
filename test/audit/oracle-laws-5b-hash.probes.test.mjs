@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -196,4 +196,56 @@ test('Run now executes verbatim with spaces in the spec and ledger paths', () =>
     assert.equal(record.status, 0, `${command}\n${record.stderr}`);
     assert.ok(readFileSync(ledger, 'utf8').endsWith(`Spec lock: ${sha256(AMENDED)} ${spec}\n`));
   }, ORIGINAL, { specName: 'spec with spaces.md', ledgerName: "ledger with spaces and a 'quote'.md" });
+});
+
+// Contract: every printed record command runs verbatim in /bin/sh and appends the exact lock to the intended ledger, even from another directory when the spec and ledger paths are absolute.
+// Breaks when: an instruction leaves prose punctuation attached to the ledger argument, prints a relative script path, or fails to quote a path with shell metacharacters.
+// Not covered by: existing tests execute Run now: only, and the refusal and dispatch tests just match the start of the command.
+test('all record instructions execute verbatim from another directory', () => {
+  const scenarios = [
+    { scenario: 'dispatch', marker: "Record it at the part's dispatch: ", status: 1 },
+    { scenario: 'refusal', marker: 'After adding the decision, run ', status: 1 },
+    { scenario: 'acceptance', marker: 'Run now: ', status: 0 },
+  ];
+  for (const { scenario, marker, status } of scenarios) {
+    withLock(({ lock, spec, ledger }) => {
+      const dir = dirname(spec);
+      const shellDir = join(dir, 'other working directory');
+      const scriptName = "rules-lock $kit's script.mjs";
+      mkdirSync(shellDir);
+      copyFileSync(join(SCRIPTS_DIR, 'rules-lock.mjs'), join(dir, scriptName));
+      const env = hermeticEnv(dir, { PATH: `${dirname(process.execPath)}:/usr/bin:/bin` });
+      const decision = `Decision: approve amendment — sha256 ${sha256(AMENDED)}\n`;
+
+      if (scenario === 'dispatch') writeFileSync(ledger, '# Ledger\n');
+      else writeFileSync(spec, AMENDED);
+      if (scenario === 'acceptance') appendFileSync(ledger, decision);
+
+      const result = spawnSync(process.execPath, [`./${scriptName}`, 'check', spec, ledger], {
+        cwd: dir, env, encoding: 'utf8',
+      });
+      assert.equal(result.status, status, `${scenario}\n${result.stdout}${result.stderr}`);
+      const line = result.stdout.split('\n').find((line) => line.includes(marker));
+      assert.ok(line, `${scenario}\n${result.stdout}`);
+      const command = line.slice(line.indexOf(marker) + marker.length);
+      if (scenario === 'refusal') appendFileSync(ledger, decision);
+      const before = readFileSync(ledger, 'utf8');
+      const record = spawnSync('/bin/sh', ['-s'], {
+        cwd: shellDir, env, input: `${command}\n`, encoding: 'utf8',
+      });
+      assert.equal(record.status, 0, `${scenario}\n${command}\n${record.stderr}`);
+      const expected = scenario === 'dispatch' ? ORIGINAL : AMENDED;
+      const newLock = `Spec lock: ${sha256(expected)} ${spec}\n`;
+      assert.equal(readFileSync(ledger, 'utf8'), before + newLock, `${scenario}\n${command}`);
+
+      if (scenario === 'acceptance') {
+        const pending = `${AMENDED}Another edit without a decision.\n`;
+        writeFileSync(spec, pending);
+        const check = lock('check');
+        assert.equal(check.status, 1, check.out);
+        assert.ok(check.stdout.includes(sha256(pending)), check.out);
+        assert.equal(readFileSync(ledger, 'utf8'), before + newLock);
+      }
+    }, ORIGINAL, { specName: "spec $draft's notes.md", ledgerName: "ledger $draft's notes.md" });
+  }
 });
