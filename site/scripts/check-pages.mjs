@@ -1,4 +1,4 @@
-// Checks on the built commands and anatomy pages, in both languages. A program: run it after
+// Checks on the built inner pages, in both languages. A program: run it after
 // `npm run build` (`node scripts/check-pages.mjs` in site/); it always runs the checks, exits with 1
 // and lists every problem it finds. Do not import it; what a test needs is in loop-setup.mjs.
 //
@@ -6,6 +6,8 @@
 // * every in-page link lands on an id of the same page, and the index links to every entry;
 // * every i18n text the component uses is on the page, in that page's language, every item of a
 //   list included;
+// * the oracle rules walkthrough opens with the approval message and example, follows its index
+//   order, preserves the code blocks, and renders both outcomes and the rule report table;
 // * on the commands page, the four operation lists of the loop sit once in the implement entry,
 //   after the loop mode block, under their own id, with the i18n items character for character,
 //   and none of their items is anywhere else (the rule and its limits are in loop-setup.mjs);
@@ -14,8 +16,8 @@
 //   commands page).
 //
 // What it does not decide: it reads the HTML as text with regular expressions (no DOM, no CSS), so
-// it does not see what a browser would hide or move. The check of every text of the two pages
-// other than the loop's list items compares with all spaces removed.
+// it does not see what a browser would hide or move. The general text check compares with all
+// spaces removed.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,8 +29,16 @@ const outputs = [join(siteDir, 'dist'), join(siteDir, '.vercel', 'output', 'stat
 const problems = [];
 const fail = (msg) => problems.push(msg);
 
-// The ids the built pages had at the start of the redesign (commit 52704a8).
 const HEADER_IDS = ['header', 'hamburger', 'mobile-menu'];
+const ORACLE_SECTIONS = [
+  ['rule-in-spec', 'Spec', true],
+  ['oracle-test', 'Test', true],
+  ['mutation-check', 'Mutation', true],
+  ['rule-report', 'Report'],
+  ['when-to-use', 'Usage'],
+  ['spec-lock', 'Lock'],
+  ['reaudit-limit', 'Limit'],
+];
 const PAGES = {
   commands: {
     component: 'CommandsDocs.astro',
@@ -38,6 +48,10 @@ const PAGES = {
   anatomy: {
     component: 'VibeflowAnatomy.astro',
     ids: [...HEADER_IDS],
+  },
+  'oracle-rules': {
+    component: 'OracleRules.astro',
+    ids: [...HEADER_IDS, ...ORACLE_SECTIONS.map(([id]) => id), 'loose-test'],
   },
 };
 
@@ -62,6 +76,71 @@ function loopSetupExpected(lang) {
     mode: i18nValue(lang, 'cmdLoopMode'),
     lists: LOOP_LISTS.map((b) => ({ key: `${b}Items`, title: i18nValue(lang, `${b}Title`), items: i18nArray(lang, `${b}Items`) ?? [] })),
   };
+}
+
+function checkOracleSections(main, lang, where) {
+  const value = (key) => i18nValue(lang, 'oraclePage' + key);
+  const opening = /<header\b[^>]*>\s*<h1\b[^>]*>([\s\S]*?)<\/h1>\s*<p\b[^>]*>([\s\S]*?)<\/p>\s*<p\b[^>]*>([\s\S]*?)<\/p>\s*<\/header>/.exec(main);
+  if (JSON.stringify(opening?.slice(1).map(plain)) !== JSON.stringify(['Title', 'Intro', 'Example'].map(value))) {
+    fail(where + ': expected the rules title, approval message and cart rule in the opening');
+  }
+
+  const entries = [...main.matchAll(/<section\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)];
+  const index = /<nav\b[^>]*>([\s\S]*?)<\/nav>/.exec(main)?.[1] ?? '';
+  const links = [...index.matchAll(/<a\b[^>]*href="#([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)]
+    .map(([, id, label]) => [id, plain(label)]);
+  if (entries.map(([, id]) => id).join() !== ORACLE_SECTIONS.map(([id]) => id).join()
+      || JSON.stringify(links) !== JSON.stringify(ORACLE_SECTIONS.map(([id, key]) => [id, value(key + 'Title')]))) {
+    fail(where + ': the rules sections and index are out of order');
+  }
+  const sections = new Map(entries.map(([, id, content]) => [id, content]));
+  for (const [id, key, hasCode] of ORACLE_SECTIONS) {
+    const content = sections.get(id) ?? '';
+    const heading = /<h2\b[^>]*>([\s\S]*?)<\/h2>/.exec(content)?.[1] ?? '';
+    if (plain(heading) !== value(key + 'Title')) fail(where + ': missing heading in #' + id);
+    if (!hasCode) continue;
+    const code = [...content.matchAll(/<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/g)];
+    const lines = i18nArray(lang, 'oraclePage' + key + 'Code');
+    if (code.length !== 1 || !lines?.length || decode(code[0][1]) !== lines.join('\n')) {
+      fail(where + ': missing or changed code block in #' + id);
+    }
+  }
+
+  const mutation = sections.get('mutation-check') ?? '';
+  const comparison = /<\/pre>\s*<div\b[^>]*class="oracle-comparison"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/.exec(mutation)?.[1] ?? '';
+  const cards = [...comparison.matchAll(/(<div\b[^>]*>)\s*<h3\b[^>]*>([\s\S]*?)<\/h3>\s*(<p\b[^>]*>)([\s\S]*?)<\/p>\s*<p\b[^>]*>([\s\S]*?)<\/p>/g)];
+  const expectedCards = [
+    ['RuleTestTitle', 'RuleTestStatus', 'RuleTestResult'].map(value),
+    ['LooseTestTitle', 'LooseTestStatus', 'LooseTestCode'].map(value),
+  ];
+  if (JSON.stringify(cards.map(([, , title, , status, detail]) => [title, status, detail].map(plain))) !== JSON.stringify(expectedCards)
+      || !/\boracle-status--caught\b/.test(cards[0]?.[3] ?? '')
+      || !/\boracle-test--muted\b/.test(cards[1]?.[1] ?? '')
+      || !/^<code\b[^>]*>[^<]+<\/code>$/.test(cards[1]?.[5] ?? '')) {
+    fail(where + ': expected the caught result and the muted type check, side by side below the mutation');
+  }
+
+  const report = sections.get('rule-report') ?? '';
+  const table = /<table\b[^>]*>\s*<thead\b[^>]*>\s*<tr\b[^>]*>([\s\S]*?)<\/tr>\s*<\/thead>\s*<tbody\b[^>]*>\s*<tr\b[^>]*>([\s\S]*?)<\/tr>\s*<\/tbody>\s*<\/table>/.exec(report);
+  const cells = (row) => [...row.matchAll(/<(th|td)\b([^>]*)>([\s\S]*?)<\/\1>/g)]
+    .map(([, tag, attrs, label]) => [tag, /\bscope="([^"]+)"/.exec(attrs)?.[1], plain(label)]);
+  const columns = i18nArray(lang, 'oraclePageReportColumns');
+  const expectedRow = [
+    ['th', 'row', 'R1'],
+    ['td', undefined, value('ReportTest')],
+    ['td', undefined, value('ReportCase')],
+    ['td', undefined, '4'],
+    ['td', undefined, '0'],
+  ];
+  if (!table || columns?.length !== 5
+      || JSON.stringify(cells(table[1])) !== JSON.stringify(columns.map((label) => ['th', 'col', label]))
+      || JSON.stringify(cells(table[2])) !== JSON.stringify(expectedRow)) {
+    fail(where + ': expected the report table with five column headers and one R1 row');
+  }
+  const note = /<\/table>\s*(?:<\/div>\s*)?<p\b[^>]*>([\s\S]*?)<\/p>/.exec(report)?.[1] ?? '';
+  if (plain(note) !== shown(value('ReportNote') ?? '')) {
+    fail(where + ': expected the audit report and loop note below the table');
+  }
 }
 
 if (!outputs.length) fail('no build output found (dist/ or .vercel/output/static/)');
@@ -121,6 +200,7 @@ for (const out of outputs) {
         }
       }
       if (page === 'commands') for (const p of loopSetupProblems(main, loopSetupExpected(lang))) fail(`${where}: ${p}`);
+      if (page === 'oracle-rules') checkOracleSections(main, lang, where);
     }
   }
 }

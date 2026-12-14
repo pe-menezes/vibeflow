@@ -25,6 +25,7 @@ const github = 'https://github.com/pe-menezes/vibeflow';
       <a href={`/${lang}/#how`}>{t.navHow}</a>
       <a href={`/${lang}/commands`}>{t.navCommands}</a>
       <a href={`/${lang}/anatomy`}>{t.navAnatomy}</a>
+      <a href={`/${lang}/oracle-rules`}>{t.navOracleRules}</a>
       <a href={`/${lang}/#editions`}>{t.navInstall}</a>
       <a href={github} target="_blank" rel="noopener">{t.headerGithub}</a>
     </nav>
@@ -46,6 +47,7 @@ const github = 'https://github.com/pe-menezes/vibeflow';
     <a href={`/${lang}/#how`}>{t.navHow}</a>
     <a href={`/${lang}/commands`}>{t.navCommands}</a>
     <a href={`/${lang}/anatomy`}>{t.navAnatomy}</a>
+    <a href={`/${lang}/oracle-rules`}>{t.navOracleRules}</a>
     <a href={`/${lang}/#editions`}>{t.navInstall}</a>
     <a href={github} target="_blank" rel="noopener">{t.headerGithub}</a>
     <a href={github} target="_blank" rel="noopener" class="gx-btn gx-btn--primario">{t.navStarGithub}</a>
@@ -127,7 +129,8 @@ const github = 'https://github.com/pe-menezes/vibeflow';
 
   .nav {
     display: flex;
-    gap: var(--s-5);
+    align-items: center;
+    gap: clamp(var(--s-2), 1.6vw, var(--s-5));
     font-size: var(--fs-ui);
   }
   .nav a {
