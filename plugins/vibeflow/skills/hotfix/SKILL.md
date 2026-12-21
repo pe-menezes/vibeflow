@@ -218,12 +218,15 @@ The command commits nothing. Close with:
   and Critical Gate results, `reproduction`, final `status`.
 - The commit instruction: commit fix + test + doc together, one unit.
 - Run `git check-ignore -q` on the doc path first. Exit 0 — the doc is
-  ignored; default installs gitignore `.vibeflow/` entirely — → add to the
-  instruction: `git add -f <doc path>`, or the durable carve-out in the
-  Vibeflow block of `.gitignore`: switch `.vibeflow/` to `.vibeflow/*` and
-  add `!.vibeflow/hotfixes/` (git does not re-include inside an excluded
-  directory). Guidance, not a gate. The check erroring (no git repo) →
-  instruct the commit without the note.
+  ignored here — → add to the instruction the case that applies: the
+  repository is yours, or the team uses Vibeflow → once `.vibeflow/.gitignore`
+  exists (analyze writes it unless a feature paper is already versioned or a
+  rule such as `.vibeflow/*` keeps the base out), remove the line that ignores
+  `.vibeflow/` (`git check-ignore -v <doc path>` names it), and that file
+  versions `hotfixes/` with the knowledge base; the team has not adopted it →
+  `git add -f <doc path>` commits the doc while the folder stays out.
+  Guidance, not a gate. The check erroring (no git repo) → instruct the commit
+  without the note.
 
 ---
 
