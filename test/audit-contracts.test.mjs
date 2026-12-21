@@ -638,7 +638,7 @@ test('audit --reaudit audits the fix diff only and writes its own report', () =>
     assert.match(reaudit, /`--reaudit <round-commit>`/, `${edition}: --reaudit flag`);
     assert.match(reaudit, /review-package\.mjs <project root> <round-commit>/, `${edition}: the package starts at the round commit`);
     assert.match(reaudit, /the fix diff only/i, `${edition}: fix diff only`);
-    assert.match(reaudit, /runs? the suite and the audit's probes\. A failing test runs again on the audit's base \(its `Base:` line\), not the round commit \(step 4\)/i, `${edition}: suite and probes run with the usual failure rule, on the audit's base`);
+    assert.match(reaudit, /runs? the suite and the audit's probes\. A failing test runs again on the first audit's `Base:`, never a round commit \(step 4\)/i, `${edition}: suite and probes run with the usual failure rule, on the audit's base`);
     assert.match(reaudit, /closes or keeps each open finding with its proof/i, `${edition}: each open finding judged with proof`);
     assert.match(reaudit, /new defects in the fix diff only/i, `${edition}: new defects only in the fix diff`);
     assert.match(reaudit, /full audit only when the fix left the findings' scope, saying why/i, `${edition}: full audit only out of scope`);

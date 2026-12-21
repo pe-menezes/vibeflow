@@ -47,7 +47,7 @@ Audit the implementation identified in the user's current request.
 |---|---|
 | nothing to audit where a change is expected | FAIL |
 | an unresolved CRITICAL or HIGH gate finding | FAIL |
-| a test failing now, not shown failing on the base too | FAIL |
+| a test failing now, not shown with the same failure on the base | FAIL |
 | a DoD check not met, or a DoD check or pattern that cannot be verified ("insufficient context to verify") | FAIL |
 | an unresolved WARNING gate finding | PARTIAL |
 | more changed files than the budget, with no recorded approval | PARTIAL |
@@ -57,7 +57,7 @@ Audit the implementation identified in the user's current request.
 | none of the rows above | PASS |
 
 These never lower the verdict: `low`, `closed-by-probe`, INFO, a valid
-override, a test failing on the base too (a DoD check asking for a green suite
+override, a test with the same failure on the base (a DoD check asking for a green suite
 is met when only those fail, with that caveat written), a missing knowledge
 base. A recorded
 approval is a `Decision:` line in the ledger, the spec's text, the PR body, or
@@ -137,7 +137,7 @@ the person says so in the conversation; with that word, it runs as in the
 With `--consolidate-hotfixes` in the input, the round's target is
 `.vibeflow/hotfixes/` instead of a spec — jump to Consolidation mode below.
 With `--reaudit <round-commit>`, follow Re-audit mode below.
-Nothing that runs the project's code (test, build, script) runs before the Critical Gate reads the diff.
+Nothing that runs the project's code (test, build, script) runs before the Critical Gate ends.
 A standalone audit (no loop briefing) writes the probe file and sabotages only
 with `--probes`; a loop part (briefing present) runs both as written (steps 6
 and 7).
@@ -724,7 +724,7 @@ reports already there).
    step 1 applies.
 3. The Critical Gate runs on the fix diff first, with its stop of step 4;
    then run the suite and the audit's probes. A failing test runs again on
-   the audit's base (its `Base:` line), not the round commit (step 4).
+   the first audit's `Base:`, never a round commit (step 4).
 4. The re-audit closes or keeps each open finding with its proof (the test,
    the sabotage that now dies, the line), and looks for new defects in the fix
    diff only, with cause `fix` when the fix introduced them. A probe still under its skip or expected-failure marker is no proof that its finding closed: run it without the marker, and the finding closes only when it passes. It appends its

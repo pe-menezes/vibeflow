@@ -204,7 +204,7 @@ test('the table closes with its rule: the most severe row that applies, and noth
 });
 
 // What never lowers the verdict, and what a recorded approval is.
-const NOT_LOWERING = [/`low`/, /`closed-by-probe`/, /\bINFO\b/, /\b(valid )?override\b/, /\bbase too\b|\balready existed\b/, /\bknowledge base\b/];
+const NOT_LOWERING = [/`low`/, /`closed-by-probe`/, /\bINFO\b/, /\b(valid )?override\b/, /\bbase too\b|\balready existed\b|\bsame failure on the base\b/, /\bknowledge base\b/];
 const APPROVAL_FORMS = [/`Decision:`[^.]*\bledger\b/, /\bspec\b/, /\bPR (body|description)\b/, /\bperson's word\b|\bconversation\b/];
 
 function listsWhatNeverLowers(sectionText) {
@@ -726,19 +726,19 @@ const stepsOpening = (raw, edition) => fold(between(raw, '\n## Steps\n', '\n1. *
 function nothingRunsBeforeTheGate(text) {
   const rule = sentences(text).find((s) => /\b(nothing|no command) that runs the project's code\b/i.test(s)) ?? '';
   return /\btests?\b/.test(rule) && /\bbuild\b/.test(rule) && /\bscript\b/.test(rule)
-    && /\bbefore the Critical Gate (has )?(read|reads|scanned|scans) the diff\b/.test(rule)
+    && gateMomentInEveryPath(text)
     && !/\bstep \d\b/.test(rule);
 }
 
-test('nothing that runs the project\'s code runs before the Critical Gate has read the diff', () => {
+test('nothing that runs the project\'s code runs before the Critical Gate ends', () => {
   forEachEdition((raw, edition) => {
     const text = stepsOpening(raw, edition);
     assert.ok(nothingRunsBeforeTheGate(text), `${edition}: ${text}`);
-    const named = /before the Critical Gate reads the diff/;
+    const named = /before the Critical Gate ends/;
     assert.equal(nothingRunsBeforeTheGate(text.replace(named, 'before the tests have run')), false, `${edition}: rejected, after the tests`);
     assert.equal(nothingRunsBeforeTheGate(text.replace(named, 'before step 3 ends')), false, `${edition}: rejected, a step number that the re-audit reads as its own item 3`);
     assert.equal(nothingRunsBeforeTheGate(text.replace(/, build/, '')), false, `${edition}: rejected, a build may run`);
-    assert.ok(nothingRunsBeforeTheGate('No command that runs the project\'s code, be it a test, a build or a script, runs before the Critical Gate has read the diff.'), 'accepted, a rewrite');
+    assert.ok(nothingRunsBeforeTheGate('No command that runs the project\'s code, be it a test, a build or a script, runs before the Critical Gate has finished.'), 'accepted, a rewrite');
   });
 });
 
@@ -896,5 +896,90 @@ test('a DoD check that asks for a green suite is met when only failures that alr
     assert.equal(greenSuiteCountsAsMet(text.replace(/ \(a DoD check asking for a green suite is met when only those fail, with that caveat written\)/, '')), false, `${edition}: rejected, the case left out`);
     assert.equal(greenSuiteCountsAsMet(text.replace(/is met when only those fail/, 'is not met when those fail')), false, `${edition}: rejected, not met`);
     assert.equal(greenSuiteCountsAsMet(text.replace(/, with that caveat written/, '')), false, `${edition}: rejected, no caveat`);
+  });
+});
+
+// ------------------------------------------------------------ fix 2 (N1 to N3)
+
+// N1. The table decides alone, so its two sentences on a test that also fails
+// on the base say what step 4 says: only the same failure there excuses it. A
+// test that fails on the base for another reason (a file the fresh worktree
+// lacks, a connection error where the checkout shows an assertion) was shown
+// failing, and is still a failure of the change.
+const SAME_FAILURE = /\b(same|identical)\b[^,|(]*\bfailure\b|\bfail\w* (the same way|identically)\b/i;
+function tableAsksTheSameFailure(sectionText) {
+  const row = tableRows(sectionText).find(([finding]) => kindOf(finding ?? '') === 'newFailure')?.[0] ?? '';
+  const rowSays = /\b(not|never|without)\b/i.test(row.split(SAME_FAILURE)[0] ?? '') && SAME_FAILURE.test(row);
+  const list = sentences(fold(sectionText).split(/\bnever lower the verdict:/i)[1] ?? '')[0] ?? '';
+  const items = list.replace(/\([^)]*\)/g, '').split(/[,:]/).filter((item) => /\bbase\b/i.test(item) && !/\bknowledge base\b/i.test(item));
+  const listSays = items.length > 0 && items.every((item) => SAME_FAILURE.test(item) && !/\b(not|any|another|different)\b[^,]*\bfailure\b/i.test(item));
+  return rowSays && listSays;
+}
+
+test('the verdict table excuses a test failing on the base only for the same failure', () => {
+  forEachEdition((raw, edition) => {
+    const text = mustSection(raw, '## Verdict table', edition).text;
+    assert.ok(tableAsksTheSameFailure(text), `${edition}: the row and the list ask for the same failure on the base`);
+    const row = /\| a test failing now[^|]*\|/;
+    const item = /a\s+test\s+with\s+the\s+same\s+failure\s+on\s+the\s+base(?=\s\()/;
+    assert.match(text, row, `${edition}: the mutations below change the text`);
+    assert.match(text, item, `${edition}: the mutations below change the text`);
+    assert.equal(tableAsksTheSameFailure(text.replace(row, '| a test failing now, not shown failing on the base too |')), false, `${edition}: rejected, the row of v1.23.1, any failure on the base`);
+    assert.equal(tableAsksTheSameFailure(text.replace(row, '| a test failing now, shown with the same failure on the base |')), false, `${edition}: rejected, the row inverted`);
+    assert.equal(tableAsksTheSameFailure(text.replace(item, 'a test failing on the base too')), false, `${edition}: rejected, the list of v1.23.1, any failure on the base`);
+    assert.equal(tableAsksTheSameFailure(text.replace(item, 'a test with a different failure on the base')), false, `${edition}: rejected, another failure on the base`);
+    assert.ok(tableAsksTheSameFailure(text.replace(row, '| a test failing now, never shown failing identically on the base |')), `${edition}: accepted, the row reworded`);
+    assert.ok(tableAsksTheSameFailure(text.replace(item, 'a test the base fails the same way')), `${edition}: accepted, the list reworded`);
+  });
+});
+
+// N2. In the re-audit of round 2 the previous report is re-audit 1, whose
+// `Base:` line is round commit 1, which holds the audited work. Item 3 names the
+// base of the part's first audit, the full one, and sets every round commit
+// aside, not only the one this re-audit was packaged from.
+function rerunsOnTheFirstAuditsBase(item) {
+  const sentence = sentences(item).find((s) => /\b(runs?|is run) again\b|\breruns?\b/i.test(s)) ?? '';
+  const on = /\b(?:again|reruns?) on (.*)$/i.exec(sentence)?.[1] ?? '';
+  const [named, ...rest] = on.split(/\b(?:not|never|rather than|instead of)\b/i);
+  const aside = rest.join(' ');
+  return /\b(first|initial|full)\b[^,]*\baudit('s)?\b|`<feature>-<part>-audit\.md`/i.test(named ?? '')
+    && !/\bre-audit\b|\bround commit\b|\bpackage\b|\blast\b|\bprevious\b/i.test(named ?? '')
+    && /\b(a|any|every|no) round commit\b|\bround commits\b/i.test(aside);
+}
+
+test('a re-audit in any round runs a failing test again on the first audit\'s base, never on a round commit', () => {
+  forEachEdition((raw, edition) => {
+    const item = fold(between(mustSection(raw, '## Re-audit mode — `--reaudit <round-commit>`', edition).text, '\n3. ', '\n4. ', edition));
+    assert.ok(rerunsOnTheFirstAuditsBase(item), `${edition}: ${item}`);
+    const named = /the first audit's `Base:`, never a round commit/;
+    assert.match(item, named, `${edition}: the mutations below change the text`);
+    assert.equal(rerunsOnTheFirstAuditsBase(item.replace(named, "the audit's base (its `Base:` line), not the round commit")), false, `${edition}: rejected, the item of fix 1, read in round 2 as re-audit 1's base`);
+    assert.equal(rerunsOnTheFirstAuditsBase(item.replace(named, "the previous audit's `Base:`, never a round commit")), false, `${edition}: rejected, the previous report's base`);
+    assert.equal(rerunsOnTheFirstAuditsBase(item.replace(named, "the first re-audit's `Base:`, never a round commit")), false, `${edition}: rejected, a re-audit's base`);
+    assert.equal(rerunsOnTheFirstAuditsBase(item.replace(named, "a round commit, never the first audit's `Base:`")), false, `${edition}: rejected, the bases swapped`);
+    assert.ok(rerunsOnTheFirstAuditsBase(item.replace(named, 'the base in the `Base:` line of `<feature>-<part>-audit.md`, in every round and never on any round commit')), `${edition}: accepted, reworded`);
+  });
+});
+
+// N3. The opening rule of "## Steps" holds in the three paths of step 1: with a
+// package, with the spec's files read whole, and with no package over the
+// code. "reads the diff" has nothing to point at in the last two.
+function gateMomentInEveryPath(text) {
+  const rule = sentences(text).find((s) => /\b(nothing|no command) that runs the project's code\b/i.test(s)) ?? '';
+  const after = /\bbefore the Critical Gate\b(.*)$/i.exec(rule)?.[1] ?? '';
+  if (/^\s*(ends|has ended|finishes|has finished|is done)\b/i.test(after)) return true;
+  return /^\s*(has )?(read|reads|scanned|scans)\b/i.test(after) && (!/\bdiff\b/i.test(after) || /\bfiles?\b/i.test(after) && /\bcode\b/i.test(after));
+}
+
+test('nothing runs before the Critical Gate, in the three paths of step 1, with a diff or without one', () => {
+  forEachEdition((raw, edition) => {
+    const text = stepsOpening(raw, edition);
+    assert.ok(gateMomentInEveryPath(text), `${edition}: ${text}`);
+    const named = /before the Critical Gate ends/;
+    assert.match(text, named, `${edition}: the mutations below change the text`);
+    assert.equal(gateMomentInEveryPath(text.replace(named, 'before the Critical Gate reads the diff')), false, `${edition}: rejected, the opening of fix 1, with no diff to point at`);
+    assert.equal(gateMomentInEveryPath(text.replace(named, 'before the Critical Gate has read the diff or the files')), false, `${edition}: rejected, the path over the code left out`);
+    assert.equal(gateMomentInEveryPath(text.replace(named, 'after the Critical Gate starts')), false, `${edition}: rejected, while the gate runs`);
+    assert.ok(gateMomentInEveryPath(text.replace(named, 'before the Critical Gate has read the diff, the files read whole or the code')), `${edition}: accepted, the three paths named`);
   });
 });

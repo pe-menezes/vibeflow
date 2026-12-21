@@ -227,9 +227,9 @@ test('a re-audit runs a failing test again on the audit\'s base, not on the roun
     });
     const item = reauditItem3(raw, edition);
     assert.ok(rerunsOnTheAuditsBase(item), `${edition}: item 3 of the re-audit says a failing test runs again on the audit's base: ${item}`);
-    const named = /the audit's base \(its `Base:` line\), not the round commit/;
+    const named = /the first audit's `Base:`, never a round commit/;
     assert.match(item, named, `${edition}: the mutations below change the text`);
-    assert.equal(rerunsOnTheAuditsBase(item.replace(named, "the round commit, not the audit's base")), false, `${edition}: rejected, the two bases swapped`);
+    assert.equal(rerunsOnTheAuditsBase(item.replace(named, "a round commit, never the first audit's `Base:`")), false, `${edition}: rejected, the two bases swapped`);
     assert.equal(rerunsOnTheAuditsBase(item.replace(named, "the package's base")), false, `${edition}: rejected, the package's base (the round commit, in a re-audit)`);
     assert.equal(rerunsOnTheAuditsBase(item.replace(/ A failing test runs again[^.]*\(step 4\)\./, '')), false, `${edition}: rejected, no rerun named`);
     assert.ok(rerunsOnTheAuditsBase(item.replace(named, "the base the audit report's `Base:` line names, never on the round commit")), `${edition}: accepted, reworded`);
