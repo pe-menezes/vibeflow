@@ -5,6 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -18,8 +19,10 @@ const rot13 = (text) => text.replace(/[A-Za-z]/g, (c) => {
   const start = c <= 'Z' ? 65 : 97;
   return String.fromCharCode(((c.charCodeAt(0) - start + 13) % 26) + start);
 });
-// A stored line whose fields the driver splits on ";": with the driver, one stored line reads as
-// several, so a count taken through it no longer matches the stored diff.
+// A stored line whose fields the driver splits on ";": through the driver, one stored line reads
+// as several. `git diff --numstat` never applies a textconv, so Files and lines always counts the
+// stored lines; what keeps the diff in the package matching that count is --no-textconv on the
+// content diff, the one that prints the lines.
 const stored = (...words) => `${words.map(rot13).join(';')}\n`;
 
 // A textconv that decodes ROT13 and splits on ";", and a filter whose clean step encodes (the
@@ -74,20 +77,64 @@ function counts(text, path) {
 
 // --- the git calls of the kit -----------------------------------------------------------------
 
-test('every diff, show and log call of the kit scripts passes --no-textconv and --no-ext-diff', () => {
+// The git subcommand of a list literal: its first string that is not an option nor the value of
+// a -c or -C, with spreads and variables skipped, in any quotes. `['check-attr', ..., 'diff']`
+// names the attribute, not the subcommand, so it is not a call.
+function subcommandOf(values) {
+  for (let i = 0; i < values.length; i += 1) {
+    if (values[i] === '-c' || values[i] === '-C') i += 1;
+    else if (!values[i].startsWith('-')) return values[i];
+  }
+  return null;
+}
+
+// Every list literal of the kit scripts whose subcommand is diff, show or log, with its strings.
+function gitCalls() {
   const calls = [];
   for (const name of readdirSync(SCRIPTS_DIR).filter((file) => file.endsWith('.mjs'))) {
     const source = readFileSync(join(SCRIPTS_DIR, name), 'utf8');
-    for (const match of source.matchAll(/\[\s*'(diff|show|log)'[^\]]*\]/g)) {
-      calls.push({ where: `${name}: ${match[0].slice(0, 120)}`, args: match[0] });
+    for (const list of source.matchAll(/\[[^[\]]*\]/g)) {
+      const values = [...list[0].matchAll(/(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)].map((match) => match[2]);
+      if (['diff', 'show', 'log'].includes(subcommandOf(values))) {
+        calls.push({ where: `${name}: ${list[0].slice(0, 120)}`, values });
+      }
     }
   }
+  return calls;
+}
+
+test('the reader of the kit calls finds a call by its subcommand, in any place and quotes', () => {
+  const found = (text) => ['diff', 'show', 'log'].includes(subcommandOf(
+    [...text.matchAll(/(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)].map((match) => match[2]),
+  ));
+  assert.ok(found(`[...COMMON, "diff", base]`));
+  assert.ok(found("['-c', 'core.quotepath=off', `log`, '--oneline']"));
+  assert.ok(found("['-C', '/repo', 'show', 'HEAD']"));
+  assert.ok(!found("['check-attr', '-z', '--stdin', 'filter', 'diff']"));
+  assert.ok(!found("['ls-files', '--others']"));
+});
+
+test('every diff, show and log call of the kit scripts passes --no-textconv and --no-ext-diff', () => {
+  const calls = gitCalls();
   // The calls of review-package.mjs, check-probes.mjs and perimeter.mjs: a reader that finds
   // fewer has stopped reading them.
   assert.ok(calls.length >= 12, `only ${calls.length} call(s) found`);
   for (const call of calls) {
-    assert.ok(call.args.includes("'--no-textconv'"), `no --no-textconv in ${call.where}`);
-    assert.ok(call.args.includes("'--no-ext-diff'"), `no --no-ext-diff in ${call.where}`);
+    assert.ok(call.values.includes('--no-textconv'), `no --no-textconv in ${call.where}`);
+    assert.ok(call.values.includes('--no-ext-diff'), `no --no-ext-diff in ${call.where}`);
+  }
+});
+
+// git runs a submodule's own diff without the parent's --no-textconv when diff.submodule asks
+// for it in full: every call that prints lines or counts them fixes the short form.
+test('every kit call that reads content or counts lines fixes the submodule form', () => {
+  const reads = gitCalls().filter(({ values }) => values.some((value) => (
+    ['--numstat', '--stat', '--no-index', '-p', '--patch'].includes(value) || /^-U\d+$/.test(value)
+  )));
+  // The numstat, the content diff and the new-file diff of review-package.mjs.
+  assert.ok(reads.length >= 3, `only ${reads.length} call(s) found`);
+  for (const call of reads) {
+    assert.ok(call.values.includes('--submodule=short'), `no --submodule=short in ${call.where}`);
   }
 });
 
@@ -225,5 +272,53 @@ test('an external diff driver never runs for the package', () => {
     assertNoClear(text, CLEAR);
     assert.match(text, /^\+dois$/m);
     assert.match(text, /^## New file: config\/new\.txt$/m, 'a driver with a command and no textconv lets the new file in');
+  });
+});
+
+// --- submodules: the pointer, whatever diff.submodule says ------------------------------------
+
+// Breaks when the content diff leaves --submodule to the config: under diff.submodule=diff git
+// runs the submodule's own diff without --no-textconv, its driver decodes, and the package
+// carries vendor/sub/a.enc while Files and lines counts vendor/sub.
+test('a submodule goes in as its commit line under any diff.submodule, counted as listed', () => {
+  withSandbox((box) => {
+    addDrivers(box);
+    const upstream = join(box.root, 'upstream');
+    mkdirSync(upstream, { recursive: true });
+    const at = (cwd) => (...args) => {
+      const result = spawnSync('git', args, { cwd, env: box.env(), encoding: 'utf8' });
+      if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+      return result.stdout;
+    };
+    const setUp = (cwd) => {
+      const git = at(cwd);
+      git('config', 'user.name', 'Vibeflow Test');
+      git('config', 'user.email', 'test@vibeflow.invalid');
+      git('config', 'commit.gpgsign', 'false');
+      git('config', 'diff.decode.textconv', 'fake-decode');
+      return git;
+    };
+    at(upstream)('init', '-q', '-b', 'main');
+    const up = setUp(upstream);
+    writeFileSync(join(upstream, '.gitattributes'), '*.enc diff=decode\n');
+    writeFileSync(join(upstream, 'a.enc'), stored(CLEAR, 'um'));
+    up('add', '-A');
+    up('commit', '-q', '-m', 'one');
+    box.git('-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', upstream, 'vendor/sub');
+    box.git('commit', '-q', '-m', 'add the submodule');
+    const base = box.git('rev-parse', 'HEAD').trim();
+    const inner = setUp(join(box.repo, 'vendor/sub'));
+    writeFileSync(join(box.repo, 'vendor/sub/a.enc'), stored(CLEAR_TWO, 'um'));
+    inner('commit', '-q', '-am', 'two');
+    for (const form of [null, 'diff', 'log']) {
+      if (form) box.git('config', 'diff.submodule', form);
+      const text = pack(box, box.repo, base);
+      assertNoClear(text, CLEAR, CLEAR_TWO);
+      assert.ok(!text.includes('diff --git a/vendor/sub/a.enc'), `diff.submodule=${form}: the inner file is in the package`);
+      assert.match(text, /^\+Subproject commit [0-9a-f]{40}$/m, `diff.submodule=${form}`);
+      const { listed, inDiff } = counts(text, 'vendor/sub');
+      assert.deepEqual(listed, inDiff, `diff.submodule=${form}: Files and lines counts the diff the package carries`);
+      assert.deepEqual(listed, [1, 1]);
+    }
   });
 });
