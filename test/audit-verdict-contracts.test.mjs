@@ -44,9 +44,11 @@ const EDITIONS = {
   copilot: 'copilot/github/prompts/vibeflow-audit.prompt.md',
 };
 
-// The word count of each edition in v1.23.1 (`wc -w`), the ceiling this
-// change works under: what comes in leaves repetition that was already there.
-const WORD_CEILING = { shared: 8550, cursor: 8233, copilot: 8216 };
+// The ceiling this change works under (`wc -w`): v1.23.1 had 8,550, 8,233 and
+// 8,216 words; the round that finds the base of committed work and bars running
+// the project's code before the gate raised it to these. What comes in leaves
+// repetition that was already there.
+const WORD_CEILING = { shared: 8620, cursor: 8310, copilot: 8300 };
 
 const BYTE_LIMIT = 12000;
 
@@ -301,13 +303,12 @@ const testsStep = (raw, edition) => between(raw, '4. **Tests** (`4/7 tests`)', '
 const opening = (step) => fold(step.split(/\n\s+- /)[0]);
 
 // After an unresolved CRITICAL or HIGH finding nothing that runs the change
-// runs (suite, sabotage, probe); the verdict is FAIL; `### Tests` says the
-// tests did not run and why; the review goes on by reading.
+// runs (suite, sabotage, probe); `### Tests` says the tests did not run and
+// why; the review goes on by reading. The FAIL is the verdict table's row.
 function stopsWhatRunsTheChange(text) {
   return /\bCRITICAL or HIGH\b/.test(text) && UNRESOLVED.test(text)
     && /\bnothing that (runs|executes) the change (runs|is run)\b/i.test(text)
     && /\bsuite\b/i.test(text) && /\bsabotage\b/i.test(text) && /\bprobe\b/i.test(text)
-    && /\bverdict is FAIL\b/.test(text)
     && /`### Tests`[^.]*\b(did not run|were not run)\b[^.]*\bwhy\b/i.test(text)
     && /\b(step 5|review)\b[^.]*\b(goes on|continues)\b[^.]*\breading\b/i.test(text)
     && !/\baudit (stops|ends)\b/i.test(text);
@@ -319,7 +320,7 @@ const STOP_MUTATIONS = {
   'the audit stops': (t) => t.replace(/step 5 goes on by reading/, 'the audit stops'),
   'no reason given': (t) => t.replace(/ and why/, ''),
 };
-const STOP_REWRITE = 'When step 3 leaves a CRITICAL or HIGH finding unresolved, nothing that executes the change is run from then on: no suite, no sabotage (step 6), no probe (step 7). The verdict is FAIL, `### Tests` records that the tests were not run and why, and the review continues by reading.';
+const STOP_REWRITE = 'When step 3 leaves a CRITICAL or HIGH finding unresolved, nothing that executes the change is run from then on: no suite, no sabotage (step 6), no probe (step 7). `### Tests` records that the tests were not run and why, and the review continues by reading.';
 
 test('after an unresolved CRITICAL or HIGH finding nothing that runs the change runs, and the review goes on by reading', () => {
   forEachEdition((raw, edition) => {
@@ -575,14 +576,175 @@ function newParts(raw, edition) {
     risk: item(reviewStep(raw, edition), 'F', edition),
     reaudit: reauditRun(raw, edition),
     rules: fold(mustSection(raw, '## Verdict rules', edition).text.split('\nReport the verdict')[0]),
+    committed: committedBullet(raw, edition),
+    order: stepsOpening(raw, edition),
   };
 }
 
-test('the three editions say the same, and none grows past its v1.23.1 word count', () => {
+test('the three editions say the same, and none grows past its word ceiling', () => {
   const reference = newParts(read(EDITIONS.shared), 'shared');
   forEachEdition((raw, edition) => {
     assert.deepEqual(newParts(raw, edition), reference, `${edition} differs from shared`);
     const words = raw.split(/\s+/).filter(Boolean).length;
     assert.ok(words <= WORD_CEILING[edition], `${edition}: ${words} words, over ${WORD_CEILING[edition]}`);
+  });
+});
+
+// ------------------------------------------------------------ committed work
+
+// The bullet of step 1 on work already committed on the default branch.
+function committedBullet(raw, edition) {
+  const step1 = between(raw, '1. **Review package**', '2. **Spec**', edition);
+  const found = /\n\s+- A standalone audit \(no loop part[\s\S]*?(?=\n\s+- An empty package)/.exec(step1)?.[0];
+  assert.ok(found, `${edition}: the committed-work bullet of step 1`);
+  return fold(found);
+}
+
+// With the default diff empty, the base comes from the history first (the
+// parent of the work's first commit, by `git log` of the files the spec
+// names), as if `--base` named it, the report saying which and why; only when
+// the history does not show it are the spec's files read whole, as added
+// lines, by the Critical Gate, its removed-line rules said unchecked.
+function findsTheBaseFirst(text) {
+  const history = text.search(/`git log -- <files the spec names>`/);
+  const fallback = text.search(/\bhistory does not show it\b/);
+  return history !== -1 && fallback > history
+    && /\bparent of the work's first commit\b/.test(text)
+    && /\bas if `--base` named it\b/.test(text)
+    && /\bwhich base and why\b/.test(text)
+    && /\breads? (them|it|those files)? ?whole as added lines\b/.test(text.slice(fallback))
+    && /\bremoved-line rules (went )?unchecked\b|\bremoved-line rules were not checked\b/.test(text.slice(fallback));
+}
+
+const COMMITTED_MUTATIONS = {
+  'the v1.23.1 bullet': () => 'A standalone audit (no loop part, no `--package`, no `--base`) whose default diff is empty because the work is already committed on the default branch runs over the code as before: it records `Review package: none (no uncommitted or branch change; --base <ref> audits committed work)`, reviews the files the spec names, and its Critical Gate section says that no diff was scanned.',
+  'no base from the history': (t) => t.replace(/ from `git log -- <files the spec names>`,/, ''),
+  'the files read as removed lines': (t) => t.replace(/whole as added lines/, 'whole as removed lines'),
+  'the removed-line rules not said unchecked': (t) => t.replace(/, its removed-line rules unchecked/, ''),
+  'no reason for the base': (t) => t.replace(/, saying which base and why/, ''),
+};
+
+test('work committed on the default branch: the base from the history first, else the spec\'s files read whole as added lines', () => {
+  forEachEdition((raw, edition) => {
+    const text = committedBullet(raw, edition);
+    assert.ok(findsTheBaseFirst(text), `${edition}: ${text}`);
+    for (const [name, mutate] of Object.entries(COMMITTED_MUTATIONS)) {
+      const mutated = mutate(text);
+      assert.notEqual(mutated, text, `${edition}: ${name} changes the text`);
+      assert.equal(findsTheBaseFirst(mutated), false, `${edition}: rejected, ${name}`);
+    }
+  });
+});
+
+// The `git log` the bullet names finds the work's first commit, and its parent
+// is the base that holds the default branch before the work.
+test('the git log the bullet names leads to the commit before the work', () => {
+  forEachEdition((raw, edition) => {
+    const template = /`(git log -- <files the spec names>)`/.exec(committedBullet(raw, edition))?.[1];
+    assert.ok(template, `${edition}: the git log command`);
+    withSandbox((box) => {
+      box.write('src/feature.ts', 'export const a = 1\n');
+      box.git('add', '-A');
+      box.git('commit', '-qm', 'feature, first commit');
+      box.write('src/feature.ts', 'export const a = 2\n');
+      box.git('commit', '-qam', 'feature, second commit');
+      const argv = template.split(' ').slice(1).flatMap((token) => (token === '<files' ? ['src/feature.ts'] : ['the', 'spec', 'names>'].includes(token) ? [] : [token]));
+      const log = spawnSync('git', [...argv.slice(0, 1), '--format=%H', ...argv.slice(1)], { cwd: box.repo, env: box.env(), encoding: 'utf8' });
+      assert.equal(log.status, 0, `${edition}: ${log.stderr}`);
+      const first = log.stdout.trim().split('\n').at(-1);
+      assert.equal(box.git('rev-parse', `${first}^`).trim(), box.base, `${edition}: the parent of the work's first commit is the base before the work`);
+    });
+  });
+});
+
+// ------------------------------------------------------------ the order
+
+// The opening of "## Steps", up to step 1.
+const stepsOpening = (raw, edition) => fold(between(raw, '\n## Steps\n', '\n1. **Review package**', edition));
+
+function nothingRunsBeforeTheGate(text) {
+  return /\b(nothing|no command) that runs the project's code\b/i.test(text)
+    && /\btests?\b/.test(text) && /\bbuild\b/.test(text) && /\bscript\b/.test(text)
+    && /\bbefore step 3 ends\b/.test(text);
+}
+
+test('nothing that runs the project\'s code runs before the Critical Gate ends', () => {
+  forEachEdition((raw, edition) => {
+    const text = stepsOpening(raw, edition);
+    assert.ok(nothingRunsBeforeTheGate(text), `${edition}: ${text}`);
+    assert.equal(nothingRunsBeforeTheGate(text.replace(/before step 3 ends/, 'before step 4 ends')), false, `${edition}: rejected, after the tests`);
+    assert.equal(nothingRunsBeforeTheGate(text.replace(/, build/, '')), false, `${edition}: rejected, a build may run`);
+    assert.ok(nothingRunsBeforeTheGate('No command that runs the project\'s code, be it a test, a build or a script, runs before step 3 ends.'), 'accepted, a rewrite');
+  });
+});
+
+// ------------------------------------------------------------ no kit
+
+// The diff commands of the paths without the kit: uncommitted work, a branch,
+// and the re-audit's fix round.
+function noKitCommands(raw, edition) {
+  const step1 = fold(between(raw, '1. **Review package**', '2. **Spec**', edition));
+  const reaudit = fold(mustSection(raw, '## Re-audit mode — `--reaudit <round-commit>`', edition).text);
+  return {
+    uncommitted: /`(git diff [^`]*HEAD)` for uncommitted work/.exec(step1)?.[1],
+    branch: /`(git diff [^`]*<base>\.\.\.HEAD)` for a branch/.exec(step1)?.[1],
+    round: /`(git diff [^`]*<round-commit>)` stands in for it/.exec(reaudit)?.[1],
+  };
+}
+
+// Runs a diff command in a sandbox whose changed file has a textconv driver
+// that rewrites it and whose repository has an external diff, and says whether
+// the real added line comes back. `committed` commits the change first.
+function noKitBringsBack(command, committed) {
+  return withSandbox((box) => {
+    box.write('db/drop.sql', 'SELECT 1;\n');
+    box.write('.gitattributes', 'db/*.sql diff=calm\n');
+    box.git('add', '-A');
+    box.git('commit', '-qm', 'a migration');
+    const base = box.git('rev-parse', 'HEAD').trim();
+    box.write('db/drop.sql', 'SELECT 1;\nDROP TABLE accounts;\n');
+    if (committed) box.git('commit', '-qam', 'the change');
+    const external = join(box.root, 'external-diff.sh');
+    writeFileSync(external, '#!/bin/sh\necho "nothing changed"\n');
+    chmodSync(external, 0o755);
+    box.git('config', 'diff.calm.textconv', "sed -e 's/DROP TABLE/KEEP TABLE/'");
+    box.git('config', 'diff.external', external);
+    const args = command.split(' ').slice(1).map((token) => token.replace('<base>', base).replace('<round-commit>', base));
+    const out = spawnSync('git', args, { cwd: box.repo, env: box.env(), encoding: 'utf8' });
+    return out.status === 0 && /^\+DROP TABLE accounts;$/m.test(out.stdout);
+  });
+}
+
+test('the diff commands without the kit ignore textconv and external diff, for uncommitted work, a branch and a fix round', () => {
+  assert.equal(noKitBringsBack('git diff HEAD', false), false, 'rejected, the v1.23.1 command for uncommitted work');
+  assert.equal(noKitBringsBack('git diff <base>...HEAD', true), false, 'rejected, the v1.23.1 command for a branch');
+  forEachEdition((raw, edition) => {
+    const { uncommitted, branch, round } = noKitCommands(raw, edition);
+    assert.ok(uncommitted && branch && round, `${edition}: the three commands are named`);
+    assert.ok(noKitBringsBack(uncommitted, false), `${edition}: ${uncommitted}`);
+    assert.ok(noKitBringsBack(branch, true), `${edition}: ${branch}`);
+    assert.ok(noKitBringsBack(round, false), `${edition}: ${round}`);
+  });
+});
+
+// ------------------------------------------------------------ green suite
+
+// A DoD check that asks for a green suite is met when its only failures
+// already failed on the base, with the caveat written; said in the list of
+// what never lowers the verdict, so the "DoD check not met" row does not take it.
+function greenSuiteCountsAsMet(sectionText) {
+  const sentence = sentences(sectionText).find((s) => /\bnever lower the verdict\b/.test(s)) ?? '';
+  return /\bDoD check asking for a green suite\b/.test(sentence)
+    && /\bis met\b|\bcounts as met\b/.test(sentence)
+    && /\bcaveat written\b/.test(sentence);
+}
+
+test('a DoD check that asks for a green suite is met when only failures that already existed fail, with the caveat written', () => {
+  forEachEdition((raw, edition) => {
+    const text = fold(mustSection(raw, '## Verdict table', edition).text);
+    assert.ok(greenSuiteCountsAsMet(text), `${edition}: the green-suite case`);
+    assert.equal(greenSuiteCountsAsMet(text.replace(/ \(a DoD check asking for a green suite is met when only those fail, with that caveat written\)/, '')), false, `${edition}: rejected, the case left out`);
+    assert.equal(greenSuiteCountsAsMet(text.replace(/is met when only those fail/, 'is not met when those fail')), false, `${edition}: rejected, not met`);
+    assert.equal(greenSuiteCountsAsMet(text.replace(/, with that caveat written/, '')), false, `${edition}: rejected, no caveat`);
   });
 });

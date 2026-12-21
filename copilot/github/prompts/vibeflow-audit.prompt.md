@@ -47,7 +47,9 @@ the `###` headings of the report, and the severity, cause and
 | none of the rows above | PASS |
 
 These never lower the verdict: `low`, `closed-by-probe`, INFO, a valid
-override, a test failing on the base too, a missing knowledge base. A recorded
+override, a test failing on the base too (a DoD check asking for a green suite
+is met when only those fail, with that caveat written), a missing knowledge
+base. A recorded
 approval is a `Decision:` line in the ledger, the spec's text, the PR body, or
 the person's word in the conversation. The verdict is the most severe row that
 applies, and nothing outside this table changes it.
@@ -122,6 +124,8 @@ the person says so in the conversation; with that word, it runs as in the
 With `--consolidate-hotfixes` in the input, the round's target is
 `.vibeflow/hotfixes/` instead of a spec — jump to Consolidation mode below.
 With `--reaudit <round-commit>`, follow Re-audit mode below.
+Nothing that runs the project's code (test, build, script) runs before step
+3 ends.
 A standalone audit (no loop briefing) writes the probe file and sabotages only
 with `--probes`; a loop part (briefing present) runs both as written (steps 6
 and 7).
@@ -130,8 +134,7 @@ Save the report to `.vibeflow/audits/<feature-slug>-audit.md` (in a loop part, t
 briefing names, `<feature>-<part>-audit.md`; create the directory if needed).
 Write it at the first stage and rewrite the report at the end of every stage
 with `Stage: <k>/7 <name>` and `**Verdict: pending**` until the last write, so
-a partial report never reads as a finished one and a retry knows what a dead
-attempt left. The last write sets `Stage: final` and the verdict; when the
+a partial report never reads as finished. The last write sets `Stage: final` and the verdict; when the
 audit stops early, that stop is the last write. When a report that a dead
 attempt left is already at that path, restore every sabotage it records as in
 progress (step 6) before anything else, from its copy, comparing the hash.
@@ -174,8 +177,8 @@ restore.
      missing), is an error, not a verdict: quote it as an error and fix the
      base, the path or the install.
    - Kit not installed, or `node --version` shows no Node 18 or newer:
-     compute the diff as before — `git diff HEAD` for uncommitted work,
-     `git diff <base>...HEAD` for a branch, leaving the same artifact folders
+     compute the diff as before — `git diff --no-textconv --no-ext-diff HEAD` for uncommitted work,
+     `git diff --no-textconv --no-ext-diff <base>...HEAD` for a branch, leaving the same artifact folders
      out and reading a change only under `.vibeflow/` as no change — and
      record `Review package: none (kit not installed)` with the
      install hint above, or `Review package: none (Node.js 18+ not found)`
@@ -183,10 +186,14 @@ restore.
      host's package manager).
    - A standalone audit (no loop part, no `--package`, no `--base`) whose
      default diff is empty because the work is already committed on the
-     default branch runs over the code as before: it records
-     `Review package: none (no uncommitted or branch change; --base <ref> audits committed work)`,
-     reviews the files the spec names, and its Critical Gate section says
-     that no diff was scanned.
+     default branch first takes as base the parent of the work's first
+     commit, from `git log -- <files the spec names>`, as if `--base` named
+     it, saying which base and why. When the history does not show it, the
+     audit records
+     `Review package: none (no uncommitted or branch change; --base <ref> audits committed work)`
+     and reviews the files the spec names, which the Critical Gate reads
+     whole as added lines, its removed-line rules unchecked. With no file
+     named, it runs over the code as before.
    - An empty package — the script exits 1 and the file says EMPTY PACKAGE,
      or the given package or the computed diff shows no change — in every
      other case, where a change is expected (a loop part, a given
@@ -358,9 +365,9 @@ restore.
 
 4. **Tests** (`4/7 tests`). With an unresolved CRITICAL or HIGH finding from
    step 3, nothing that runs the change runs from here on (suite, sabotage,
-   probe): the verdict is FAIL, `### Tests` says the tests did not run and
-   why, and step 5 goes on by reading. Otherwise run the tests. Prefer
-   commands listed in the spec; otherwise detect the project's runner from the stack (`.vibeflow/index.md`,
+   probe); `### Tests` says the tests did not run and why, and step 5 goes
+   on by reading. Otherwise run the tests. Prefer commands listed in the
+   spec; otherwise detect the project's runner from the stack (`.vibeflow/index.md`,
    then the test command that the project's manifest or build file declares or implies, such as package.json, pyproject.toml, Cargo.toml, go.mod, a `.csproj`, `build.gradle` or `Package.swift`, or the equivalent in the project's stack).
    - A test that fails runs again on the package's base, in a temporary
      folder outside the project (`git worktree add --detach <folder> <base>`,
@@ -684,7 +691,7 @@ more than the re-audit reports already there).
 2. Build the package from the round commit, so it holds the fix diff only:
    `node .github/vibeflow/loop/scripts/review-package.mjs <project root> <round-commit> <out>`,
    into `.vibeflow/reviews/<feature>-<part>-round-<n>.md`. Without the kit or
-   Node.js 18+, `git diff <round-commit>` stands in for it. The empty-package rule of
+   Node.js 18+, `git diff --no-textconv --no-ext-diff <round-commit>` stands in for it. The empty-package rule of
    step 1 applies.
 3. The Critical Gate runs on the fix diff first, with its stop of step 4;
    then run the suite and the audit's probes; a failing test is FAIL unless
@@ -730,8 +737,8 @@ Classification silences nothing: docs with `reproduction` below `real` or
 `status: halted(...)` have no fix to re-execute and enter the same list
 with their resume instruction — a filled `test:` path names the red oracle
 the HALT left in the suite, and the entry records its current state.
-`Deviations` entries — deferred findings included — are consumed into the
-report as listed debt.
+`Deviations` entries, deferred findings included, go to the report as listed
+debt.
 
 Per-doc classification, no PASS/PARTIAL/FAIL verdict. Save the report to
 `.vibeflow/audits/<YYYY-MM-DD>-hotfix-consolidation.md`:
