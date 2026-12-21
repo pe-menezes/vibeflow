@@ -16,11 +16,10 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 
 ## Description and examples
 
-**What it does:** Finds the spec (in `.vibeflow/specs/` or by path), reads the change from a review package, checks each DoD item and pattern compliance, runs the project's test suite, tests scenarios, sabotages risk code and runs a mutation check on code covered by `Rules:` when the spec carries them (the project's mutation tool first where it has one, hand sabotage for the rest; a standalone audit runs this stage only with `--probes`), and reports PASS / PARTIAL / FAIL. If tests fail, the result is FAIL regardless of DoD. It works best in a session that did not implement the work.
+**What it does:** Finds the spec (in `.vibeflow/specs/` or by path), reads the change from a review package, checks each DoD item and pattern compliance, runs the project's test suite, tests scenarios, sabotages risk code and runs a mutation check on code covered by `Rules:` when the spec carries them (the project's mutation tool first where it has one, hand sabotage for the rest; a standalone audit runs this stage only with `--probes`), and reports PASS / PARTIAL / FAIL. It works best in a session that did not implement the work.
 
 **Examples:**
 - `audit .vibeflow/specs/login-flow.md` — Audit implementation against the login-flow spec.
-- `audit login-flow` — Same; the agent looks up the spec by feature name.
 - `audit login-flow --package .vibeflow/reviews/login-flow-round-0.md` — Audit from a review package already written.
 - `audit login-flow --reaudit <round-commit>` — Re-audit the fix made after the round commit.
 - `audit login-flow --probes` — By hand, also write the probe file and run the sabotage.
@@ -42,14 +41,34 @@ the `###` headings of the report, and the severity, cause and
 
 Audit the implementation identified in the user's current request.
 
+## Verdict table
+
+| Finding | Verdict |
+|---|---|
+| nothing to audit where a change is expected | FAIL |
+| an unresolved CRITICAL or HIGH gate finding | FAIL |
+| a test failing now, not shown failing on the base too | FAIL |
+| a DoD check not met, or a DoD check or pattern that cannot be verified ("insufficient context to verify") | FAIL |
+| an unresolved WARNING gate finding | PARTIAL |
+| more changed files than the budget, with no recorded approval | PARTIAL |
+| an anti-scope item done, with no recorded approval | PARTIAL |
+| a pattern or convention deviation with no justification | PARTIAL |
+| an open `defect` or `risk-gap` | PARTIAL |
+| none of the rows above | PASS |
+
+These never lower the verdict: `low`, `closed-by-probe`, INFO, a valid
+override, a test failing on the base too, a missing knowledge base. A recorded
+approval is a `Decision:` line in the ledger, the spec's text, the PR body, or
+the person's word in the conversation. The verdict is the most severe row that
+applies, and nothing outside this table changes it.
+
 ## Independence and the loop kit
 
 Record `Independence: fresh session` when this session did not do the work (a
 subagent or a new session dispatched to audit), and `Independence: same
 session` when it runs where the work was done or the host has no fresh session
 to offer. `Independence: same session` is recorded instead of refusing, and the
-audit runs the same way; the reader weighs it, because a session that did not
-see the work finds what the implementer missed.
+audit runs the same way; the reader weighs it.
 
 The loop kit lives at `${CLAUDE_SKILL_DIR}/../implement/loop/` (in OpenCode,
 Codex and Hermes, the same path relative to the directory of this SKILL.md).
@@ -110,7 +129,6 @@ mkdir -p .vibeflow && cp -RL '<main>/.vibeflow/index.md' '<main>/.vibeflow/conve
 The reply ends saying that this command goes on without the base only when
 the person says so in the conversation; with that word, it runs as in the
 `none` state.
-The state goes into the report's `Knowledge base:` line (Output format).
 
 ## Steps
 
@@ -118,11 +136,10 @@ With `--consolidate-hotfixes` in the input, the round's target is
 `.vibeflow/hotfixes/` instead of a spec — jump to Consolidation mode below.
 With `--reaudit <round-commit>`, follow Re-audit mode below.
 A standalone audit (no loop briefing) writes the probe file and sabotages only
-with `--probes`, so an audit run by hand writes only under `.vibeflow/`; a loop
-part (briefing present) runs both as written (steps 6 and 7).
+with `--probes`; a loop part (briefing present) runs both as written (steps 6
+and 7).
 
-The audit runs in seven stages, named in the steps. Save the report to
-`.vibeflow/audits/<feature-slug>-audit.md` (in a loop part, the path its
+Save the report to `.vibeflow/audits/<feature-slug>-audit.md` (in a loop part, the path its
 briefing names, `<feature>-<part>-audit.md`; create the directory if needed).
 Write it at the first stage and rewrite the report at the end of every stage
 with `Stage: <k>/7 <name>` and `**Verdict: pending**` until the last write, so
@@ -230,17 +247,9 @@ restore.
    changes and the ones the spec says should change.
    In the `none` state there is no `.vibeflow/conventions.md` and no pattern
    doc to read: the receipt reads `Read in full: 0 of 0`, step 5's pattern
-   compliance is skipped, its section saying so in one line, and the report's
-   `Knowledge base:` line names the state. Skipped pattern compliance is not
-   the "insufficient context" FAIL of the verdict rules.
-3. **Tests** (`3/7 tests`). Run the tests. Prefer commands listed in the spec;
-   otherwise detect the project's runner from the stack (`.vibeflow/index.md`,
-   then the test command that the project's manifest or build file declares or implies, such as package.json, pyproject.toml, Cargo.toml, go.mod, a `.csproj`, `build.gradle` or `Package.swift`, or the equivalent in the project's stack).
-   - Tests fail → the verdict is FAIL and auditing stops; the incremental
-     prompt pack targets the failures first.
-   - No runner found → warn "No test runner detected. Verify that tests
-     were run manually." and continue.
-4. **Critical Gate — destructive-op safety scan** (`4/7 critical-gate`).
+   compliance is skipped, its section saying so in one line. Skipped pattern
+   compliance is not the "insufficient context" FAIL of the verdict table.
+3. **Critical Gate — destructive-op safety scan** (`3/7 critical-gate`).
    A safety net for dangerous changes the DoD never mentions —
    security regressions and destructive operations that are side effects,
    not features. Not a style check.
@@ -250,7 +259,7 @@ restore.
       *removed* protections. When the package carries a `TRUNCATED` or
       `WITHHELD` list at its top, it left those file diffs out (over its size
       cap, or with a line that looks like a secret): read each listed file
-      with git before matching the catalog — `git diff <base> -- <path>`
+      with git before matching the catalog — `git diff --no-textconv --no-ext-diff <base> -- <path>`
       (`<base>` is the package's base) for a tracked file, the file itself
       for an untracked one (the package's `## New files` names those) — and
       match its lines as if they were in the package. The `### Critical Gate`
@@ -374,7 +383,22 @@ restore.
 
    When a finding is intentional and documented in the spec, treat it as an override.
 
-5. **Review** (`5/7 review`). Audit three things:
+4. **Tests** (`4/7 tests`). With an unresolved CRITICAL or HIGH finding from
+   step 3, nothing that runs the change runs from here on (suite, sabotage,
+   probe): the verdict is FAIL, `### Tests` says the tests did not run and
+   why, and step 5 goes on by reading. Otherwise run the tests. Prefer
+   commands listed in the spec; otherwise detect the project's runner from the stack (`.vibeflow/index.md`,
+   then the test command that the project's manifest or build file declares or implies, such as package.json, pyproject.toml, Cargo.toml, go.mod, a `.csproj`, `build.gradle` or `Package.swift`, or the equivalent in the project's stack).
+   - A test that fails runs again on the package's base, in a temporary
+     folder outside the project (`git worktree add --detach <folder> <base>`,
+     then `git worktree remove --force <folder>`), without installing
+     dependencies; the already installed ones may be linked in. The person's
+     checkout is never touched. One that fails on the base too goes under
+     `### Tests` as a failure that already existed, and the audit goes on;
+     one not shown failing on the base is a failure of the change.
+   - No runner found → warn "No test runner detected. Verify that tests
+     were run manually." and continue.
+5. **Review** (`5/7 review`). Audit each item:
 
    **A. DoD compliance** — each DoD check is PASS or FAIL, with evidence.
 
@@ -383,9 +407,8 @@ restore.
    files under review touch, which are the changed files: the package's
    files when step 1 wrote one, the files of the diff step 1 computed by hand
    when the kit or Node.js 18+ is missing, and only for work already
-   committed, with no diff at all, the files the spec names. They are the
-   changed files of the report line below. For each rule (naming, file organization, error
-   handling and the rest): is it followed (evidence), and is a deviation
+   committed, with no diff at all, the files the spec names. For each rule
+   (naming, file organization, error handling and the rest): is it followed (evidence), and is a deviation
    justified or a mistake?
    The Pattern Compliance section has one line per document, in the receipt's
    order: `[x]` with the evidence when no rule of it was violated, `[ ]` with
@@ -417,16 +440,24 @@ restore.
    cause `proof`. The independence of the model is a judgment from reading
    it, not a guarantee. Skip this item when the audit has no rules in scope
    and say so in one line under `### Rules` as shown in the report template.
-   Use `n/a (example tests)` for the sabotage case of a rule proven by
-   example tests. A property line in the form "for any <input space>, <invariant>"
+   A property line in the form "for any <input space>, <invariant>"
    (specs written before `Rules:`) is checked as a criterion of its DoD check
    under A, and never reported for lacking `Source:`, an id or a sabotage
    case.
 
-   Report every finding, including ones you are uncertain about or consider
-   low-severity, each as a finding line (Findings below). Do not filter for
-   importance at the finding stage — filtering happens at the verdict, where
-   severity and cause decide what blocks and what becomes a follow-up.
+   **E. Scope** — count the files the package changes outside `.vibeflow/`
+   against the spec's budget: its Budget field, else the `Suggested budget`
+   line in `.vibeflow/index.md`, else 6. Go through the anti-scope item by
+   item: did the change do it? `### Scope` carries both, with any recorded
+   approval.
+
+   **F. Risk proof** — for each guard the change adds or alters in risk code
+   (step 6), name by reading the test that would fail without it, in every
+   audit, standalone too, with or without `--probes`. A guard with no such test is a
+   `risk-gap` finding.
+
+   Report every finding, even an uncertain or low-severity one, as a finding
+   line (Findings below): the verdict table decides what blocks.
 
 6. **Sabotage, only in risk code**, and the mutation check on the code a
    rule covers (`6/7 sabotage`). A standalone audit
@@ -522,9 +553,8 @@ restore.
      summary line. Its exit 1 means suspects only when that summary lists
      them; any other exit is an error, quoted as such. Each suspect leaves the probe file or is rewritten to pin behavior. Without the kit,
      check the probe file against the state list above by reading it.
-   - When earlier audit probes exist for the same module, list the old audit
-     probes that duplicate implementer tests or pin state under `### Probes`,
-     recommended for removal, each with the reason.
+   - Old audit probes of the same module that duplicate implementer tests or
+     pin state go under `### Probes`, recommended for removal with the reason.
 
 8. When `.vibeflow/hotfixes/` holds hotfix docs, close the report with one
    line — `N hotfix docs not yet consolidated` — and point at
@@ -547,18 +577,9 @@ Every finding is one line:
   the same part).
 - Covered gap: a proof gap that the auditor's own probe already closes, with
   the probe entering the suite with its three pruning answers, is reported as
-  `closed-by-probe` and does not hold the verdict by itself. A survivor in
-  code a rule covers is never `closed-by-probe`: the auditor's probe does not
+  `closed-by-probe`. A survivor in code a rule covers is never `closed-by-probe`: the auditor's probe does not
   close it (step 6).
-- A line from a file listed under `WITHHELD` is cited, in the report and in
-  its prompt pack, by its path, its line number and the rule it matched, never
-  by its text: the report lives in `.vibeflow/audits/`, a folder the project
-  may commit. The same goes for what the package took out of its header: a
-  commit it shows without a subject is cited by its short hash, never by its
-  subject, and a path it took out is cited by the package section where the
-  note in its place appears, never by its name. A line of a file whose path
-  the package took out is cited by the package section where the note on that
-  path appears and by its line number, never by its path.
+- What the package withheld or took out is cited as step 3a says.
 
 ## Output format
 
@@ -576,6 +597,11 @@ Read in full: <n> of <m>
 Not read whole: none
 
 **Verdict: PASS | PARTIAL | FAIL**
+Rows applied: <verdict table row> (<finding ids>); ... | none
+
+### Tests
+Command: <command> | not run (<why>)
+Result: <n> passed, <n> failed; already existed: <test> | none
 
 ### DoD Checklist
 - [x] Check 1 — evidence of compliance
@@ -589,6 +615,10 @@ Not read whole: none
 
 ### Convention Violations (if any)
 - <file> — <violation> — <what the convention says>
+
+### Scope
+Files: <n> of a budget of <n> (<source>) | over, approved: <where>
+Anti-scope: <item> — not done | done, approved: <where> | done
 
 ### Critical Gate
 Left out of the package: <n> file(s), read with git | none
@@ -604,6 +634,9 @@ Scanned: <n> of <m> changed file(s); not scanned: <path> (<why>), <path> (<why>)
 ### Findings
 - [F1] defect · implementation · confidence high — total ignores the discount — evidence: src/cart.ts:42 — probe: tests/cart-p1.test.ts::discount enters the total
 (or "No findings.")
+
+### Risk proof
+- <file:line> — <the guard> — <test> | none → <finding id>
 
 ### Rules
 - R<n> — <test> — sabotage case: <case | missing | n/a (example tests)> — mutants: <killed> killed, <survived> survived (<finding ids>)
@@ -630,47 +663,30 @@ Sabotage: skipped (standalone audit; --probes runs it)
 - <low finding id> — <the follow-up item>
 
 ### Gaps (if PARTIAL or FAIL)
-For each failing check:
-- What's missing
-- What's needed to close it
-- Estimated effort (S/M/L)
+- <failing check> — missing: <what> — needed: <what> — effort: S/M/L
 
 ### Incremental Prompt Pack (if PARTIAL or FAIL)
-A focused prompt pack covering only the gaps.
-Include the correct patterns the agent must follow (embed them).
-Do not repeat work that already passes.
+A prompt pack covering only the gaps, with the patterns to follow embedded.
 ```
 
-The `Knowledge base:` line comes right after `Base:`:
+The `Knowledge base:` line reads
 `Knowledge base: .vibeflow/index.md` in the `present` state;
 `Knowledge base: none (no .vibeflow/index.md); patterns and conventions were not checked`
 in the `none` state, and in the `missing here` state when the person said to go
-on without it. A PASS can carry the `none` line; no verdict goes out without
-the `Knowledge base:` line.
+on without it. No verdict goes out without the `Knowledge base:` line.
 
 Match the length of the report to what the audit found: sections with nothing
 to list say so in one line.
 
 ## Verdict rules
 
-- Any failing test → FAIL, regardless of DoD or pattern status. Failed
-  tests block shipping.
-- Any unresolved CRITICAL or HIGH Critical Gate finding → FAIL, exactly
-  like a failing test; an unresolved WARNING caps the verdict at PARTIAL.
-  Resolved means a valid `vibeflow:allow` override — CRITICAL/HIGH need a
-  written justification.
-  In the report, an `ALLOWED` line writes its override in the form step 4c
+- In the report, an `ALLOWED` line writes its override in the form step 3c
   reads, `vibeflow:allow <RULE_ID>: <reason>`, with the rule ID of its
   brackets. The reason is the marker's own; for a finding the spec documents
   as intentional, it says that the spec documents it and why. The PR body
   copies the line, so an audit of the PR run without the author's spec still
   finds the marker.
-- A DoD check or pattern you cannot verify from available context is FAIL
-  with reason "insufficient context to verify" — compliance is never
-  assumed.
-- An open `defect` or `risk-gap` keeps the verdict below PASS, a `risk-gap`
-  on code a rule covers included. A `low`
-  finding goes to `### Follow-ups` and does not block.
+- A `low` finding goes to `### Follow-ups`.
 - A `spec`-cause finding goes to the human or to a recorded spec amendment,
   never straight to a fix: the incremental prompt pack carries it as a
   question, not a task.
@@ -686,9 +702,8 @@ Report the verdict and suggest next steps:
 ## Re-audit mode — `--reaudit <round-commit>`
 
 A re-audit checks one fix round against the audit it answers and reads the fix
-diff only: re-doing the whole audit costs more than the audit did and judges
-code the fix never touched. Here `<n>` is the fix round (the briefing's number;
-standalone, one more than the re-audit reports already there).
+diff only. Here `<n>` is the fix round (the briefing's number; standalone, one
+more than the re-audit reports already there).
 
 1. Read the audit report, its open findings and, when there is one, the fix
    round's section of the progress file.
@@ -697,8 +712,9 @@ standalone, one more than the re-audit reports already there).
    into `.vibeflow/reviews/<feature>-<part>-round-<n>.md`. Without the kit or
    Node.js 18+, `git diff <round-commit>` stands in for it. The empty-package rule of
    step 1 applies.
-3. Run the suite and the audit's probes; a failing test is FAIL, as in a full
-   audit. The Critical Gate runs on the fix diff.
+3. The Critical Gate runs on the fix diff first, with its stop of step 4;
+   then run the suite and the audit's probes; a failing test is FAIL unless
+   it fails on the base too (step 4).
 4. The re-audit closes or keeps each open finding with its proof (the test,
    the sabotage that now dies, the line), and looks for new defects in the fix
    diff only, with cause `fix` when the fix introduced them. A probe still under its skip or expected-failure marker is no proof that its finding closed: run it without the marker, and the finding closes only when it passes. It appends its
@@ -709,37 +725,31 @@ standalone, one more than the re-audit reports already there).
 
 Save the report as `<feature>-<part>-reaudit-<n>.md` in `.vibeflow/audits/`
 (a standalone audit: `<feature-slug>-reaudit-<n>.md`), with `Round: reaudit <n>`,
-the same header, its read receipt listing what this re-audit itself read (a
-document not read to its last line goes under `Not read whole`, and a document
-read to its last line over more than one read, each read starting from where the previous read stopped, counts as read whole), the stage
+the same header, its read receipt listing what this re-audit itself read by
+the receipt rule of step 2, the stage
 rule with four stages (`1/4 package`, `2/4 tests`, `3/4 findings`,
-`4/4 new defects`) and the same verdict rules. Carry every line of the previous
-report's `### Rules` into the new `### Rules` section. Update the lines for the
-rules you re-checked and keep the other lines as written.
+`4/4 new defects`) and the same verdict table. Carry the previous report's
+`### Rules` lines into the new one, updated for the rules you re-checked.
 
 ## Consolidation mode — `--consolidate-hotfixes`
 
 Scan `.vibeflow/hotfixes/*.md`. No directory or no docs → report "No hotfix
 docs to consolidate." and stop.
 
-Deterministic by construction: for each doc, re-execute only what the doc
-itself carries — its 2–4 binary `DoD` checks and the regression test at the
+For each doc, re-execute only what the doc itself carries — its 2–4 binary `DoD` checks and the regression test at the
 `Regression` section's `test:` path — against the current code, and classify
 from those results:
 
 - `regressed` — a `DoD` check or the regression test broke. Each regressed
-  doc is a gap: it feeds the incremental prompt pack, the same mechanism the
-  normal round uses for failing checks.
+  doc is a gap that feeds the incremental prompt pack.
 - `promote` — everything green plus a signal not every doc carries: a
   `Deviations` entry pointing at structural follow-up (named debt that asks
   for a spec), or evidence in the doc itself that the fix introduced
   permanent new behavior deserving a first-class contract — a `Preservation`
   property describing behavior that did not exist before the fix, for
-  example, not the mere presence of the section. The `Regression` test and
-  the required sections are in every doc by construction and are not promote
-  signals. Auditor judgment weighs those discriminating signals; the output
-  is a gen-spec entry stub, not a spec — the human decides.
-- `still-holds` — everything green, no promote signals. The fix stands.
+  example, not the mere presence of the section. The output is a gen-spec
+  entry stub, not a spec: the human decides.
+- `still-holds` — everything green, no promote signals: the fix stands.
 
 Classification silences nothing: docs with `reproduction` below `real` or
 `status: partial` enter the priority-debt list even when green; docs with
