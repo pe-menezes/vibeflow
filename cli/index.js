@@ -7,8 +7,14 @@ import pc from 'picocolors';
 // --- Config ---
 
 const REPO = 'pe-menezes/vibeflow';
-const BRANCH = 'main';
 const PLUGIN_MARKETPLACE_REPO = 'pe-menezes/vibeflow';
+
+// An install comes from one release: the tag that the latest release's page leads to (the page,
+// not the API, which limits calls per address), and every file is downloaded from that tag.
+const RELEASE = {
+  latestUrl: `https://github.com/${REPO}/releases/latest`,
+  rawBase: `https://raw.githubusercontent.com/${REPO}`,
+};
 
 // The install log names this CLI's version, read from the package.json published beside it,
 // so whoever runs an older copy through a cached npx sees which one ran.
@@ -20,16 +26,20 @@ const CLI_VERSION = (() => {
   }
 })();
 
-// Every download starts from this base. The override exists for tests and mirrors.
+// Every download starts from one base: the release's, or this one when it is set. The override
+// exists for tests and mirrors.
 const BASE_URL_ENV = 'VIBEFLOW_BASE_URL';
-const DEFAULT_BASE_URL = `https://raw.githubusercontent.com/${REPO}/${BRANCH}`;
-const BASE_URL = (process.env[BASE_URL_ENV] || DEFAULT_BASE_URL).replace(/\/+$/, '');
+
+// What each install leaves, written after everything else: per edition, the version, where it
+// came from and the installer that wrote it. The version is the plugin's, at the base.
+const REGISTRY = '.vibeflow/install.json';
+const PLUGIN_MANIFEST = 'plugins/vibeflow/.claude-plugin/plugin.json';
 
 // The loop kit has one source, inside the plugin's implement skill; its manifest lists the
-// files, so a kit file added later needs no change here.
-const KIT_BASE_URL = `${BASE_URL}/plugins/vibeflow/skills/implement/loop`;
+// files, so a kit file added later needs no change here. Paths below are under the base.
+const KIT_DIR = 'plugins/vibeflow/skills/implement/loop';
 // The shared skills, which an edition that runs them unchanged installs from their one source.
-const SKILLS_BASE_URL = `${BASE_URL}/plugins/vibeflow/skills`;
+const SKILLS_DIR = 'plugins/vibeflow/skills';
 const KIT_MANIFEST = 'manifest.json';
 // A manifest entry is a plain relative path: no absolute path, no "..", no hidden segment. That
 // stops lexical traversal only: a link already in the user's project can still lead out of it,
@@ -68,8 +78,8 @@ const CURSOR_FILES = [
 
 // OpenCode runs the shared skills as they are: each goes to .opencode/skills/<name>/, keeping
 // its name, because the host loads a skill only when its name matches its folder, and the
-// implement skill reaches the kit as loop/ beside its SKILL.md. An entry with its own baseUrl
-// is fetched from there instead of the edition's base.
+// implement skill reaches the kit as loop/ beside its SKILL.md. An entry with its own `from` is
+// fetched from that folder of the base instead of the edition's folder.
 const OPENCODE_WORKFLOWS = ['analyze', 'audit', 'discover', 'gen-spec', 'hotfix', 'implement', 'prompt-pack', 'quick', 'stats', 'teach'];
 
 const OPENCODE_FILES = [
@@ -77,13 +87,13 @@ const OPENCODE_FILES = [
   { src: 'agents/executor.md', dest: '.opencode/agents/executor.md' },
   { src: 'agents/auditor.md', dest: '.opencode/agents/auditor.md' },
   ...OPENCODE_WORKFLOWS.map((name) => ({ src: `commands/vibeflow-${name}.md`, dest: `.opencode/commands/vibeflow-${name}.md` })),
-  ...OPENCODE_WORKFLOWS.map((name) => ({ src: `${name}/SKILL.md`, dest: `.opencode/skills/${name}/SKILL.md`, baseUrl: SKILLS_BASE_URL })),
+  ...OPENCODE_WORKFLOWS.map((name) => ({ src: `${name}/SKILL.md`, dest: `.opencode/skills/${name}/SKILL.md`, from: SKILLS_DIR })),
 ];
 
 const EDITIONS = {
   copilot: {
     name: 'Copilot',
-    baseUrl: `${BASE_URL}/copilot`,
+    dir: 'copilot',
     files: COPILOT_FILES,
     kitDest: '.github/vibeflow/loop',
     marker: '.github/prompts/vibeflow-analyze.prompt.md',
@@ -94,7 +104,7 @@ const EDITIONS = {
   },
   cursor: {
     name: 'Cursor',
-    baseUrl: `${BASE_URL}/cursor`,
+    dir: 'cursor',
     files: CURSOR_FILES,
     kitDest: '.cursor/skills/vibeflow-implement/loop',
     marker: '.cursor/rules/vibeflow.mdc',
@@ -105,7 +115,7 @@ const EDITIONS = {
   },
   opencode: {
     name: 'OpenCode',
-    baseUrl: `${BASE_URL}/opencode`,
+    dir: 'opencode',
     files: OPENCODE_FILES,
     kitDest: '.opencode/skills/implement/loop',
     marker: '.opencode/commands/vibeflow-analyze.md',
@@ -301,7 +311,13 @@ function writeInside(root, cwd, dest, content) {
 
 async function downloadFile(baseUrl, srcPath) {
   const url = `${baseUrl}/${srcPath}`;
-  const res = await fetch(url);
+  let res;
+  try {
+    res = await fetch(url);
+  } catch (err) {
+    const code = err.cause && err.cause.code ? `: ${err.cause.code}` : '';
+    throw new Error(`Failed to download ${url}: ${err.message}${code}`);
+  }
   if (!res.ok) {
     const error = new Error(`Failed to download ${url}: ${res.status} ${res.statusText}`);
     error.status = res.status;
@@ -310,13 +326,104 @@ async function downloadFile(baseUrl, srcPath) {
   return res.text();
 }
 
+// Where the install comes from: { base, source }. A `given` base (VIBEFLOW_BASE_URL) is used as
+// it is, its trailing slashes aside, and is its own source. Otherwise `fetch` asks for the latest
+// release's page and follows its redirect: the last name of the URL it lands on, after
+// /releases/tag/, is the tag, which must read vN.N.N, and the base is `rawBase` at that tag.
+// Anything else throws, and nothing falls back to a branch. It takes `fetch` and the two URLs as
+// arguments and reaches nothing else, so the suite runs it alone (test/cli-release.test.mjs).
+async function resolveSource(given, fetch, { latestUrl, rawBase }) {
+  if (given) {
+    const base = given.replace(/\/+$/, '');
+    return { base, source: base };
+  }
+  let res;
+  try {
+    res = await fetch(latestUrl, { redirect: 'follow' });
+  } catch (err) {
+    const code = err.cause && err.cause.code ? `: ${err.cause.code}` : '';
+    throw new Error(`the latest release could not be asked at ${latestUrl} (${err.message}${code})`);
+  }
+  if (!res.ok) throw new Error(`the latest release could not be read: ${latestUrl} answered ${res.status}`);
+  try {
+    if (res.body && typeof res.body.cancel === 'function') await res.body.cancel();
+  } catch {
+    // the page itself is not needed, only where it landed
+  }
+  let tag = null;
+  try {
+    const match = /\/releases\/tag\/([^/]+)$/.exec(new URL(res.url).pathname);
+    if (match) tag = decodeURIComponent(match[1]);
+  } catch {
+    tag = null;
+  }
+  if (!tag || !/^v\d+\.\d+\.\d+$/.test(tag)) {
+    throw new Error(`the latest release could not be read: ${latestUrl} led to ${res.url}, which is not a release tag of the form vN.N.N`);
+  }
+  return { base: `${rawBase}/${tag}`, source: tag };
+}
+
+// The version an install records: the plugin's, from its manifest (`name`) at the base.
+function pluginVersion(text, name) {
+  let manifest;
+  try {
+    manifest = JSON.parse(text);
+  } catch {
+    throw new Error(`${name} at the base is not valid JSON`);
+  }
+  const version = manifest && typeof manifest.version === 'string' ? manifest.version : '';
+  if (!/^\d+\.\d+\.\d+/.test(version)) throw new Error(`${name} at the base has no version`);
+  return version;
+}
+
+// A file of the user's that the install edits, as text: its bytes must be UTF-8, a BOM kept as
+// it is (ignoreBOM leaves it in the text, so it is written back), or it throws with what to
+// do. Pure: the caller reads the bytes.
+function decodeUserText(bytes, name) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new Error(`${name} is not valid UTF-8, and the installer would garble it: save it as UTF-8 (most editors offer "Save with Encoding"), then run the installer again`);
+  }
+}
+
+// The record of what is installed: an object with one entry per edition. A text that is not a
+// JSON object throws, so a record nobody can read is never overwritten.
+function parseRegistry(text) {
+  let registry;
+  try {
+    registry = JSON.parse(text);
+  } catch {
+    throw new Error('is not valid JSON');
+  }
+  if (!registry || typeof registry !== 'object' || Array.isArray(registry)) throw new Error('is not a JSON object');
+  return registry;
+}
+
+// What a run without --force finds, before it asks the network for anything: `recorded` is the
+// edition's entry in the record, `present` says which of the edition's `files` are in the
+// project, `legacy` whether the old layout's marker is. Gives 'recorded', 'unrecorded' (every
+// file there, or the old layout alone: an installer before the record), 'partial' with the
+// count missing (an install that stopped part way), or 'fresh'. Only a file with "vibeflow" in
+// its path tells of an earlier install: OpenCode's agents and skills carry plain names
+// (architect.md, skills/audit/) that a project may have of its own, and those are skipped
+// without --force, as before.
+function installState(recorded, files, present, legacy) {
+  if (recorded) return { state: 'recorded' };
+  const there = files.filter((dest) => present(dest));
+  const missing = files.length - there.length;
+  if (missing === 0 || (legacy && there.length === 0)) return { state: 'unrecorded' };
+  if (there.some((dest) => dest.includes('vibeflow'))) return { state: 'partial', missing, total: files.length };
+  return { state: 'fresh' };
+}
+
 // The kit's files, or null when the base has no manifest (404): a base published before the
 // kit, or a mirror without it, still installs the edition. A manifest that is there but
 // malformed throws, so nothing is written from a list nobody can trust.
-async function loadKitFiles(kitDest) {
+async function loadKitFiles(kitBaseUrl, kitDest) {
   let raw;
   try {
-    raw = await downloadFile(KIT_BASE_URL, KIT_MANIFEST);
+    raw = await downloadFile(kitBaseUrl, KIT_MANIFEST);
   } catch (err) {
     if (err.status === 404) return null;
     throw err;
@@ -335,7 +442,7 @@ async function loadKitFiles(kitDest) {
       throw new Error(`loop kit ${KIT_MANIFEST} lists ${JSON.stringify(path)}, which is not a plain path inside the kit folder`);
     }
   }
-  return manifest.files.map((path) => ({ src: path, dest: `${kitDest}/${path}`, baseUrl: KIT_BASE_URL }));
+  return manifest.files.map((path) => ({ src: path, dest: `${kitDest}/${path}`, from: KIT_DIR }));
 }
 
 // The text below the source's `---`.
@@ -593,10 +700,16 @@ function printUsage() {
   console.log(`    ${pc.cyan('--claude')}    Show install instructions for Claude Code ${pc.dim('(plugin system)')}`);
   console.log('');
   console.log(`  ${pc.bold('Options:')}`);
-  console.log(`    ${pc.cyan('--force')}     Overwrite existing files`);
+  console.log(`    ${pc.cyan('--force')}     Overwrite existing files, and finish an install that stopped part way`);
+  console.log('');
+  console.log(`  ${pc.bold('Source:')}`);
+  console.log(`    Every file comes from the latest release of ${REPO}, the tag that`);
+  console.log(`    ${pc.dim(RELEASE.latestUrl)} leads to. If it cannot be found, nothing is written.`);
+  console.log(`    Everything is downloaded before the first write, and ${pc.cyan(REGISTRY)} records,`);
+  console.log(`    per edition, the version installed, where it came from and the installer.`);
   console.log('');
   console.log(`  ${pc.bold('Environment:')}`);
-  console.log(`    ${pc.cyan(BASE_URL_ENV)}   Download from this base instead of ${pc.dim(DEFAULT_BASE_URL)}`);
+  console.log(`    ${pc.cyan(BASE_URL_ENV)}   Download from this base instead of the latest release`);
   console.log(`    ${' '.repeat(BASE_URL_ENV.length)}   ${pc.dim('(for tests and mirrors; the layout below it must match the repository)')}`);
   console.log('');
   console.log(`  ${pc.bold('Examples:')}`);
@@ -652,32 +765,89 @@ async function main() {
     process.exit(1);
   }
 
-  // Check if already installed
+  // What is there already, read before anything is asked of the network or written.
   const markerPath = join(cwd, edition.marker);
   const markerLegacyPath = edition.markerLegacy ? join(cwd, edition.markerLegacy) : null;
-  // Read before anything is written: the install writes the marker itself. The .gitignore
-  // block takes it as the edition being installed already (GITIGNORE_UPDATES); the legacy
-  // marker does not count, since a project of the old layout may predate the block.
+  // The install writes the marker itself. The .gitignore block takes it as the edition being
+  // installed already (GITIGNORE_UPDATES); the legacy marker does not count, since a project of
+  // the old layout may predate the block.
   const wasInstalled = existsSync(markerPath);
-  if ((wasInstalled || (markerLegacyPath && existsSync(markerLegacyPath))) && !force) {
-    log(pc.yellow('!'), 'Vibeflow already installed. Use --force to reinstall.');
-    console.log('');
-    process.exit(0);
+  const nothingWritten = 'Nothing was written.';
+
+  // The record of earlier installs: one that cannot be read stops the install, so the entries of
+  // the other editions are never lost to an overwrite.
+  let registry = {};
+  if (existsSync(join(cwd, REGISTRY))) {
+    try {
+      registry = parseRegistry(readFileSync(join(cwd, REGISTRY), 'utf-8'));
+    } catch (err) {
+      log(pc.red('x'), `${REGISTRY} — ${err.code ? `cannot be read (${err.code})` : err.message}: fix it, or delete it to start the record again, then run the installer again`);
+      log(pc.red('x'), nothingWritten);
+      console.log('');
+      process.exit(1);
+    }
   }
 
-  // The loop kit's manifest is read and checked before anything is written
+  if (!force) {
+    const recorded = registry[editionKey];
+    const found = installState(recorded, edition.files.map((file) => file.dest), (dest) => existsSync(join(cwd, dest)), Boolean(markerLegacyPath && existsSync(markerLegacyPath)));
+    if (found.state === 'recorded') {
+      const version = recorded && recorded.version ? recorded.version : 'unknown';
+      const source = recorded && recorded.source ? recorded.source : 'an unknown source';
+      log(pc.yellow('!'), `Vibeflow ${version} already installed for ${edition.name}, from ${source} (${REGISTRY}). Use --force to reinstall it from the latest release.`);
+      console.log('');
+      process.exit(0);
+    }
+    if (found.state === 'unrecorded') {
+      log(pc.yellow('!'), `Vibeflow already installed for ${edition.name} by an older installer, which kept no ${REGISTRY}, so its version is unknown. Use --force to reinstall it from the latest release and record it.`);
+      console.log('');
+      process.exit(0);
+    }
+    if (found.state === 'partial') {
+      log(pc.red('x'), `${found.missing} of ${found.total} files of the ${edition.name} edition are missing and there is no record of the install, so an earlier install stopped part way. Run the installer again with --force to finish it.`);
+      console.log('');
+      process.exit(1);
+    }
+  }
+
+  // The base: the latest release's tag, or VIBEFLOW_BASE_URL. Never a branch.
+  let source;
+  try {
+    source = await resolveSource(process.env[BASE_URL_ENV], fetch, RELEASE);
+  } catch (err) {
+    log(pc.red('x'), err.message);
+    log(pc.red('x'), `${nothingWritten} Check the connection and run the installer again, or set ${BASE_URL_ENV} to install from another base.`);
+    console.log('');
+    process.exit(1);
+  }
+
+  // The version the base holds, and the loop kit's manifest, read and checked before anything is written
+  let version;
+  try {
+    version = pluginVersion(await downloadFile(source.base, PLUGIN_MANIFEST), PLUGIN_MANIFEST);
+  } catch (err) {
+    log(pc.red('x'), err.message);
+    log(pc.red('x'), nothingWritten);
+    console.log('');
+    process.exit(1);
+  }
+  log(pc.cyan('→'), `Vibeflow ${version}, from ${source.source}`);
+  console.log('');
+
+  const kitBaseUrl = `${source.base}/${KIT_DIR}`;
   let kitFiles;
   try {
-    kitFiles = await loadKitFiles(edition.kitDest);
+    kitFiles = await loadKitFiles(kitBaseUrl, edition.kitDest);
   } catch (err) {
     log(pc.red('x'), `loop kit — ${err.message}`);
+    log(pc.red('x'), nothingWritten);
     process.exit(1);
   }
   if (kitFiles === null) {
-    log(pc.yellow('!'), `loop kit — ${KIT_BASE_URL}/${KIT_MANIFEST} answered 404, so this base has no kit; installing ${edition.name} without it (implement --loop and stats need it: rerun with --force once the base has it)`);
+    log(pc.yellow('!'), `loop kit — ${kitBaseUrl}/${KIT_MANIFEST} answered 404, so this base has no kit; installing ${edition.name} without it (implement --loop and stats need it: rerun with --force once the base has it)`);
     kitFiles = [];
   }
-  const files = [...edition.files.map((file) => ({ baseUrl: edition.baseUrl, ...file })), ...kitFiles];
+  const files = [...edition.files, ...kitFiles].map((file) => ({ ...file, baseUrl: `${source.base}/${file.from || edition.dir}` }));
 
   // Every path the install may write is checked before the first download: a link in the project
   // that leads out of it refuses the whole install, so nothing lands half installed or outside.
@@ -685,7 +855,7 @@ async function main() {
   // itself first, since every other path is measured against where it lands. Each refusal has a
   // kind (a link, a hard link, a check that could not run), and the closing lines give the remedy
   // for each kind that is there, since what undoes a link does nothing for a hard link.
-  const writes = [...files.map((file) => file.dest), 'AGENTS.md', '.gitignore'];
+  const writes = [...files.map((file) => file.dest), 'AGENTS.md', '.gitignore', REGISTRY];
   if (edition.handleCopilotInstructions) writes.push('.github/copilot-instructions.md');
   const refused = [];
   const unresolved = (err, dest) => {
@@ -725,118 +895,132 @@ async function main() {
     process.exit(1);
   }
 
-  // Download and install files
-  let created = 0;
-  let skipped = 0;
-
-  for (const file of files) {
-    const destPath = join(cwd, file.dest);
-
-    if (existsSync(destPath) && !force) {
-      log(pc.dim('-'), `${pc.dim(file.dest)} ${pc.dim('(exists, skipped)')}`);
-      skipped++;
+  // The user's files the install edits are read as UTF-8, or the install stops before any write:
+  // reading another encoding as UTF-8 would write it back garbled.
+  const userText = {};
+  const unreadable = [];
+  const userFiles = ['AGENTS.md', '.gitignore'];
+  if (edition.handleCopilotInstructions) userFiles.push('.github/copilot-instructions.md');
+  for (const dest of userFiles) {
+    const path = join(cwd, dest);
+    if (!existsSync(path)) {
+      userText[dest] = null;
       continue;
     }
-
     try {
-      const content = await downloadFile(file.baseUrl, file.src);
-      writeInside(root, cwd, file.dest, content);
-      log(pc.green('+'), file.dest);
-      created++;
+      userText[dest] = decodeUserText(readFileSync(path), dest);
     } catch (err) {
-      log(pc.red('x'), `${file.dest} — ${err.message}`);
-      process.exit(1);
+      unreadable.push(`${dest} — ${err.code ? `cannot be read (${err.code})` : err.message}`);
     }
   }
+  if (unreadable.length > 0) {
+    for (const line of unreadable) log(pc.red('x'), line);
+    log(pc.red('x'), `${nothingWritten} The files above are yours and stay as they are.`);
+    console.log('');
+    process.exit(1);
+  }
 
-  console.log('');
-
-  // Handle AGENTS.md
-  const agentsPath = join(cwd, 'AGENTS.md');
+  // Every download ends before the first write: a network that fails at any point leaves the
+  // project as it was.
+  const planned = [];
+  let skipped = 0;
+  let agentsSource;
+  let snippetSource = null;
   try {
-    const agentsSource = await downloadFile(edition.baseUrl, edition.agentsSrc);
-    const appendContent = extractAgentsAppendContent(agentsSource);
-    const existing = existsSync(agentsPath) ? readFileSync(agentsPath, 'utf-8') : null;
-    const result = upsertDelimitedBlock(existing, appendContent, '## Vibeflow Methodology');
-    writeInside(root, cwd, 'AGENTS.md', result.content);
-
-    if (result.action === 'created') {
-      log(pc.green('+'), `AGENTS.md ${pc.dim('(created)')}`);
-    } else if (result.action === 'replaced') {
-      log(pc.green('+'), `AGENTS.md ${pc.dim('(vibeflow block updated)')}`);
-    } else if (result.action === 'appended') {
-      log(pc.green('+'), `AGENTS.md ${pc.dim('(appended vibeflow block)')}`);
-    } else if (result.warning) {
-      log(pc.yellow('!'), `AGENTS.md ${pc.dim('(new delimited block appended — please remove the old vibeflow block manually)')}`);
+    for (const file of files) {
+      if (existsSync(join(cwd, file.dest)) && !force) {
+        log(pc.dim('-'), `${pc.dim(file.dest)} ${pc.dim('(exists, skipped)')}`);
+        skipped++;
+        continue;
+      }
+      planned.push({ dest: file.dest, content: await downloadFile(file.baseUrl, file.src) });
+    }
+    agentsSource = await downloadFile(`${source.base}/${edition.dir}`, edition.agentsSrc);
+    if (edition.handleCopilotInstructions && userText['.github/copilot-instructions.md'] !== null) {
+      snippetSource = await downloadFile(`${source.base}/${edition.dir}`, 'copilot-instructions.md');
     }
   } catch (err) {
-    log(pc.red('x'), `AGENTS.md — ${err.message}`);
+    log(pc.red('x'), err.message);
+    log(pc.red('x'), `${nothingWritten} Every file is downloaded before the first write: run the installer again.`);
+    console.log('');
+    process.exit(1);
   }
 
-  // Handle copilot-instructions.md (Copilot only)
-  if (edition.handleCopilotInstructions) {
-    const copilotInstrPath = join(cwd, '.github/copilot-instructions.md');
-    try {
-      if (existsSync(copilotInstrPath)) {
-        const existing = readFileSync(copilotInstrPath, 'utf-8');
-        const snippetSource = await downloadFile(edition.baseUrl, 'copilot-instructions.md');
-        const snippet = extractCopilotInstructionsSnippet(snippetSource);
-        if (snippet) {
-          const result = upsertDelimitedBlock(existing, snippet, '## Vibeflow');
-          writeInside(root, cwd, '.github/copilot-instructions.md', result.content);
+  // What each edited file becomes, worked out before the first write too.
+  const agents = upsertDelimitedBlock(userText['AGENTS.md'], extractAgentsAppendContent(agentsSource), '## Vibeflow Methodology');
+  const agentsNote = {
+    created: `AGENTS.md ${pc.dim('(created)')}`,
+    replaced: `AGENTS.md ${pc.dim('(vibeflow block updated)')}`,
+    appended: `AGENTS.md ${pc.dim('(appended vibeflow block)')}`,
+    'legacy-append': `AGENTS.md ${pc.dim('(new delimited block appended — please remove the old vibeflow block manually)')}`,
+  }[agents.action];
+  const edits = [{ dest: 'AGENTS.md', content: agents.content, icon: agents.warning ? pc.yellow('!') : pc.green('+'), note: agentsNote }];
 
-          if (result.action === 'replaced') {
-            log(pc.green('+'), `.github/copilot-instructions.md ${pc.dim('(vibeflow snippet updated)')}`);
-          } else if (result.action === 'appended') {
-            log(pc.green('+'), `.github/copilot-instructions.md ${pc.dim('(appended vibeflow snippet)')}`);
-          } else if (result.warning) {
-            log(pc.yellow('!'), `.github/copilot-instructions.md ${pc.dim('(new delimited snippet appended — please remove the old vibeflow block manually)')}`);
-          }
-        }
-      } else {
-        log(pc.dim('-'), `${pc.dim('.github/copilot-instructions.md')} ${pc.dim('(not found, skipping — instructions auto-loaded)')}`);
-      }
-    } catch (err) {
-      log(pc.red('x'), `.github/copilot-instructions.md — ${err.message}`);
+  if (edition.handleCopilotInstructions) {
+    const existing = userText['.github/copilot-instructions.md'];
+    const snippet = snippetSource === null ? null : extractCopilotInstructionsSnippet(snippetSource);
+    if (existing === null) {
+      log(pc.dim('-'), `${pc.dim('.github/copilot-instructions.md')} ${pc.dim('(not found, skipping — instructions auto-loaded)')}`);
+    } else if (snippet) {
+      const result = upsertDelimitedBlock(existing, snippet, '## Vibeflow');
+      const note = {
+        replaced: `.github/copilot-instructions.md ${pc.dim('(vibeflow snippet updated)')}`,
+        appended: `.github/copilot-instructions.md ${pc.dim('(appended vibeflow snippet)')}`,
+        'legacy-append': `.github/copilot-instructions.md ${pc.dim('(new delimited snippet appended — please remove the old vibeflow block manually)')}`,
+      }[result.action];
+      edits.push({ dest: '.github/copilot-instructions.md', content: result.content, icon: result.warning ? pc.yellow('!') : pc.green('+'), note });
     }
   }
 
   // Append Vibeflow paths to .gitignore (default: do not track; user can remove to track)
-  const gitignorePath = join(cwd, '.gitignore');
-  try {
-    const block = GITIGNORE_BLOCKS[editionKey];
-    if (block) {
-      let content = '';
-      if (existsSync(gitignorePath)) {
-        content = readFileSync(gitignorePath, 'utf-8');
-      }
-      const result = upsertGitignoreBlock(content, block, {
-        marker: GITIGNORE_MARKER,
-        shared: GITIGNORE_UPDATES.shared,
-        since: GITIGNORE_UPDATES.since[editionKey] || [],
-        installed: wasInstalled,
-      });
-      if (result.action === 'present') {
-        log(pc.dim('-'), `${pc.dim('.gitignore')} ${pc.dim('(Vibeflow block already present)')}`);
-      } else {
-        writeInside(root, cwd, '.gitignore', result.content);
-        if (result.action === 'appended') {
-          log(pc.green('+'), `.gitignore ${pc.dim('(Vibeflow paths added — remove that block to track in git)')}`);
-        } else {
-          log(pc.green('+'), `.gitignore ${pc.dim(`(Vibeflow block gained ${result.added.join(', ')})`)}`);
-        }
-      }
+  const block = GITIGNORE_BLOCKS[editionKey];
+  if (block) {
+    const result = upsertGitignoreBlock(userText['.gitignore'] || '', block, {
+      marker: GITIGNORE_MARKER,
+      shared: GITIGNORE_UPDATES.shared,
+      since: GITIGNORE_UPDATES.since[editionKey] || [],
+      installed: wasInstalled,
+    });
+    if (result.action === 'present') {
+      log(pc.dim('-'), `${pc.dim('.gitignore')} ${pc.dim('(Vibeflow block already present)')}`);
+    } else {
+      const note = result.action === 'appended'
+        ? `.gitignore ${pc.dim('(Vibeflow paths added — remove that block to track in git)')}`
+        : `.gitignore ${pc.dim(`(Vibeflow block gained ${result.added.join(', ')})`)}`;
+      edits.push({ dest: '.gitignore', content: result.content, icon: pc.green('+'), note });
     }
-  } catch (err) {
-    log(pc.red('x'), `.gitignore — ${err.message}`);
+  }
+
+  // The writes. The first one that fails ends the install with exit 1 and no record, so the next
+  // run without --force sees an install that stopped part way.
+  const record = { ...registry, [editionKey]: { version, source: source.source, installer: CLI_VERSION } };
+  const steps = [
+    ...planned.map(({ dest, content }) => ({ dest, content, icon: pc.green('+'), note: dest })),
+    ...edits,
+    { dest: REGISTRY, content: `${JSON.stringify(record, null, 2)}\n`, icon: pc.green('+'), note: `${REGISTRY} ${pc.dim(`(${edition.name}: ${version} from ${source.source})`)}` },
+  ];
+  let written = 0;
+  for (const [index, step] of steps.entries()) {
+    if (index === planned.length) console.log('');
+    try {
+      writeInside(root, cwd, step.dest, step.content);
+    } catch (err) {
+      log(pc.red('x'), `${step.dest} — ${err.message}`);
+      console.log('');
+      log(pc.red('x'), `The install stopped part way: ${written} of ${steps.length} writes were done, and ${REGISTRY} does not record it. Fix what the line above names, then run the installer again with --force.`);
+      console.log('');
+      process.exit(1);
+    }
+    written++;
+    log(step.icon, step.note);
   }
 
   // Summary
   console.log('');
-  if (created > 0) {
-    log(pc.green('✓'), pc.bold(`Done! ${created} files installed.`));
+  if (planned.length > 0) {
+    log(pc.green('✓'), pc.bold(`Done! ${planned.length} files installed: Vibeflow ${version} from ${source.source}.`));
   } else if (skipped > 0) {
-    log(pc.yellow('!'), pc.bold('All files already exist. Nothing to do.'));
+    log(pc.yellow('!'), pc.bold(`All files already exist. Vibeflow ${version} from ${source.source} recorded.`));
   }
   console.log('');
   log(pc.cyan('→'), edition.doneMessage);

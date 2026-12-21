@@ -179,10 +179,11 @@ test('--opencode installs the three agents, the ten commands and the ten shared 
       assert.ok(server.requests.includes(src), `${dest} not fetched from ${src}`);
     }
     // nothing else of the edition: .opencode/ holds those files and the kit, and the project root
-    // holds AGENTS.md and .gitignore beside it
+    // holds AGENTS.md, .gitignore and the install record beside it
     const kit = manifestFiles().map((file) => `${KIT_DEST.opencode}/${file}`);
     assert.deepEqual(walk(join(workspace.project, '.opencode')).map((path) => `.opencode/${path}`).sort(), [...expected.map(([dest]) => dest), ...kit].sort());
-    assert.deepEqual(readdirSync(workspace.project).sort(), ['.gitignore', '.opencode', 'AGENTS.md']);
+    assert.deepEqual(readdirSync(workspace.project).sort(), ['.gitignore', '.opencode', '.vibeflow', 'AGENTS.md']);
+    assert.deepEqual(walk(join(workspace.project, '.vibeflow')), ['install.json']);
     assert.ok(server.requests.includes('opencode/AGENTS.md'), result.out);
     const agents = readFileSync(join(workspace.project, 'AGENTS.md'), 'utf8');
     assert.ok(agents.includes('<!-- vibeflow:start -->') && agents.includes('<!-- vibeflow:end -->'), agents);
