@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, parse, relative, sep } from 'node:path';
 import pc from 'picocolors';
 
@@ -33,6 +33,10 @@ const BASE_URL_ENV = 'VIBEFLOW_BASE_URL';
 // What each install leaves, written after everything else: per edition, the version, where it
 // came from and the installer that wrote it. The version is the plugin's, at the base.
 const REGISTRY = '.vibeflow/install.json';
+// An install under way, per edition: written before the first write of the install and removed
+// right after the record, so it stays only when a write failed. No installer before the record
+// wrote it, which is what tells an install this one left unfinished from one an older one finished.
+const pendingOf = (editionKey) => `.vibeflow/install.${editionKey}.pending`;
 const PLUGIN_MANIFEST = 'plugins/vibeflow/.claude-plugin/plugin.json';
 
 // The loop kit has one source, inside the plugin's implement skill; its manifest lists the
@@ -323,7 +327,12 @@ async function downloadFile(baseUrl, srcPath) {
     error.status = res.status;
     throw error;
   }
-  return res.text();
+  try {
+    return await res.text();
+  } catch (err) {
+    const code = err.cause && err.cause.code ? `: ${err.cause.code}` : '';
+    throw new Error(`Failed to download ${url}: ${err.message}${code}`);
+  }
 }
 
 // Where the install comes from: { base, source }. A `given` base (VIBEFLOW_BASE_URL) is used as
@@ -400,15 +409,18 @@ function parseRegistry(text) {
   return registry;
 }
 
-// What a run without --force finds, before it asks the network for anything: `recorded` is the
-// edition's entry in the record, `present` says which of the edition's `files` are in the
-// project, `legacy` whether the old layout's marker is. Gives 'recorded', 'unrecorded' (every
-// file there, or the old layout alone: an installer before the record), 'partial' with the
-// count missing (an install that stopped part way), or 'fresh'. Only a file with "vibeflow" in
+// What a run without --force finds, before it asks the network for anything: `pending` says
+// whether an install of this edition left its pending marker (it stopped at a write), `recorded`
+// is the edition's entry in the record, `present` says which of the edition's `files` are in the
+// project, `legacy` whether the old layout's marker is. Gives 'unfinished' (the marker, over any
+// record: a --force reinstall can stop part way too), 'recorded', 'unrecorded' (every file
+// there, or the old layout alone: an installer before the record), 'partial' with the count
+// missing (an install that stopped part way), or 'fresh'. Only a file with "vibeflow" in
 // its path tells of an earlier install: OpenCode's agents and skills carry plain names
 // (architect.md, skills/audit/) that a project may have of its own, and those are skipped
 // without --force, as before.
-function installState(recorded, files, present, legacy) {
+function installState(pending, recorded, files, present, legacy) {
+  if (pending) return { state: 'unfinished' };
   if (recorded) return { state: 'recorded' };
   const there = files.filter((dest) => present(dest));
   const missing = files.length - there.length;
@@ -534,8 +546,10 @@ function markerLines(text, marker) {
   const { code } = codeLines(text);
   const whole = new RegExp(`^([ \\t]*)${marker}[ \\t]*$`);
   for (const { start, text: line } of linesOf(text)) {
-    const match = whole.exec(line);
-    if (match && !code.has(start)) offsets.push(start + match[1].length);
+    // A BOM heads the text, not the line: the first line is read after it, and it stays where it is.
+    const bom = start === 0 && line.startsWith('\uFEFF') ? 1 : 0;
+    const match = whole.exec(line.slice(bom));
+    if (match && !code.has(start)) offsets.push(start + bom + match[1].length);
   }
   return offsets;
 }
@@ -788,9 +802,15 @@ async function main() {
     }
   }
 
+  const pending = pendingOf(editionKey);
   if (!force) {
     const recorded = registry[editionKey];
-    const found = installState(recorded, edition.files.map((file) => file.dest), (dest) => existsSync(join(cwd, dest)), Boolean(markerLegacyPath && existsSync(markerLegacyPath)));
+    const found = installState(existsSync(join(cwd, pending)), recorded, edition.files.map((file) => file.dest), (dest) => existsSync(join(cwd, dest)), Boolean(markerLegacyPath && existsSync(markerLegacyPath)));
+    if (found.state === 'unfinished') {
+      log(pc.red('x'), `An earlier install of Vibeflow for ${edition.name} stopped part way: ${pending} is still there, and it goes only once the install is recorded. Run the installer again with --force to finish it.`);
+      console.log('');
+      process.exit(1);
+    }
     if (found.state === 'recorded') {
       const version = recorded && recorded.version ? recorded.version : 'unknown';
       const source = recorded && recorded.source ? recorded.source : 'an unknown source';
@@ -855,7 +875,7 @@ async function main() {
   // itself first, since every other path is measured against where it lands. Each refusal has a
   // kind (a link, a hard link, a check that could not run), and the closing lines give the remedy
   // for each kind that is there, since what undoes a link does nothing for a hard link.
-  const writes = [...files.map((file) => file.dest), 'AGENTS.md', '.gitignore', REGISTRY];
+  const writes = [...files.map((file) => file.dest), 'AGENTS.md', '.gitignore', REGISTRY, pending];
   if (edition.handleCopilotInstructions) writes.push('.github/copilot-instructions.md');
   const refused = [];
   const unresolved = (err, dest) => {
@@ -991,8 +1011,17 @@ async function main() {
     }
   }
 
-  // The writes. The first one that fails ends the install with exit 1 and no record, so the next
-  // run without --force sees an install that stopped part way.
+  // The writes. The pending marker goes first, so the first one after it that fails ends the
+  // install with exit 1, no record and the marker left, and the next run without --force sees an
+  // install that stopped part way. The marker itself failing leaves no file written.
+  try {
+    writeInside(root, cwd, pending, `An install of Vibeflow for ${edition.name} started here and has not finished. Run the installer again with --force to finish it.\n`);
+  } catch (err) {
+    log(pc.red('x'), `${pending} — ${err.message}`);
+    log(pc.red('x'), 'No file was written. Fix what the line above names, then run the installer again.');
+    console.log('');
+    process.exit(1);
+  }
   const record = { ...registry, [editionKey]: { version, source: source.source, installer: CLI_VERSION } };
   const steps = [
     ...planned.map(({ dest, content }) => ({ dest, content, icon: pc.green('+'), note: dest })),
@@ -1013,6 +1042,13 @@ async function main() {
     }
     written++;
     log(step.icon, step.note);
+  }
+  try {
+    unlinkSync(join(cwd, pending));
+  } catch (err) {
+    log(pc.red('x'), `${pending} — ${err.message}: the install is done and recorded, but this marker says it stopped part way. Delete it.`);
+    console.log('');
+    process.exit(1);
   }
 
   // Summary
