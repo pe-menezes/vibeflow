@@ -57,7 +57,7 @@ Record `Independence: fresh session` when this session did not do the work (a
 subagent or a new session dispatched to audit), and `Independence: same
 session` when it runs where the work was done or the host has no fresh session
 to offer. `Independence: same session` is recorded instead of refusing, and the
-audit runs the same way; the reader weighs it.
+audit runs the same way.
 
 The loop kit lives at `.cursor/skills/vibeflow-implement/loop/`. This
 command uses two of its scripts, `review-package.mjs` and `check-probes.mjs`.
@@ -121,8 +121,7 @@ the person says so in the conversation; with that word, it runs as in the
 With `--consolidate-hotfixes` in the input, the round's target is
 `.vibeflow/hotfixes/` instead of a spec — jump to Consolidation mode below.
 With `--reaudit <round-commit>`, follow Re-audit mode below.
-Nothing that runs the project's code (test, build, script) runs before step
-3 ends.
+Nothing that runs the project's code (test, build, script) runs before the Critical Gate reads the diff.
 A standalone audit (no loop briefing) writes the probe file and sabotages only
 with `--probes`; a loop part (briefing present) runs both as written (steps 6
 and 7).
@@ -146,9 +145,9 @@ delete its copy; once every sabotage the dead attempt left in progress is
 restored, delete its temporary folder, as step 6 does after its last
 restore.
 
-1. **Review package** (`1/7 package`). The audit reads the change from one
-   file, so the Critical Gate and the review judge the same diff. Build or
-   read it before the report's first write, so the report is never part of
+1. **Review package** (`1/7 package`). The Critical Gate and the review
+   judge the same diff, read from one file. Build or read it before the
+   report's first write, so the report is never part of
    the change.
    - `--package <path>` given: read that file; `Base:` is the base it names.
    - Otherwise build it into `.vibeflow/reviews/<feature-slug>-round-0.md`
@@ -185,8 +184,9 @@ restore.
      default diff is empty because the work is already committed on the
      default branch first takes as base the parent of the work's first
      commit, from `git log -- <files the spec names>`, as if `--base` named
-     it, saying which base and why. When the history does not show it, the
-     audit records
+     it, saying which base and why: the oldest commit whose message and diff
+     do the spec's work, never one older than the work. When the history
+     does not show it or cannot tell them apart, the audit records
      `Review package: none (no uncommitted or branch change; --base <ref> audits committed work)`
      and reviews the files the spec names, which the Critical Gate reads
      whole as added lines, its removed-line rules unchecked. With no file
@@ -287,9 +287,8 @@ restore.
       | Unresolved finding | Effect |
       |---|---|
       | CRITICAL / HIGH | **FAIL** — listed first in the incremental prompt pack |
-      | WARNING | caps the verdict at **PARTIAL**; listed, does not block |
-      | INFO | informational note only |
-      | none | proceed normally |
+      | WARNING | caps the verdict at **PARTIAL** |
+      | INFO | a note |
 
    **Rules Catalog (~40 rules, 6 domains).** Each rule is a behaviour. A
    domain's "where" says where that behaviour usually lives, as a guide and
@@ -367,12 +366,16 @@ restore.
    spec; otherwise detect the project's runner from the stack (`.vibeflow/index.md`,
    then the test command that the project's manifest or build file declares or implies, such as package.json, pyproject.toml, Cargo.toml, go.mod, a `.csproj`, `build.gradle` or `Package.swift`, or the equivalent in the project's stack).
    - A test that fails runs again on the package's base, in a temporary
-     folder outside the project (`git worktree add --detach <folder> <base>`,
+     folder outside the project
+     (`git -c core.hooksPath=/dev/null worktree add --detach <folder> <base>`,
      then `git worktree remove --force <folder>`), without installing
-     dependencies; the already installed ones may be linked in. The person's
-     checkout is never touched. One that fails on the base too goes under
-     `### Tests` as a failure that already existed, and the audit goes on;
-     one not shown failing on the base is a failure of the change.
+     dependencies; the already installed ones are linked in. The person's
+     checkout is never touched. One that fails on the base too, with the same
+     failure (same test and assertion or error), goes under `### Tests`
+     as a failure that already existed, and the audit goes on; one not shown
+     failing on the base is a failure of the change. A base that cannot run
+     the test (a module or build artifact missing) has not shown it: link
+     what is installed and run it again.
    - No runner found → warn "No test runner detected. Verify that tests
      were run manually." and continue.
 5. **Review** (`5/7 review`). Audit each item:
@@ -546,9 +549,10 @@ Every finding is one line:
 `- [<id>] <severity> · <cause> · confidence <high|medium|low> — <what> — evidence: <file:line or failing test> — probe: <path::case | report only>`
 
 - Severity: `defect` (wrong behavior), which includes a rule of the spec
-  without the proof that item D of step 5 asks for; `risk-gap` (code right,
-  proof missing, in risk code), which also holds in code a rule covers
-  (step 6); `low` (anything else).
+  without the proof that item D of step 5 asks for and a finding under the
+  verdict table's budget, anti-scope or deviation row; `risk-gap` (code
+  right, proof missing, in risk code), which also holds in code a rule covers
+  (step 6); `low` (anything else), to which no row applies.
 - Cause: `spec` (the spec did not foresee it or foresaw it wrong),
   `implementation` (the spec asked, the code did not do it), `proof` (code
   right, test missing or weak), `fix` (introduced by an earlier fix round of
@@ -644,7 +648,7 @@ Sabotage: skipped (standalone audit; --probes runs it)
 - <failing check> — missing: <what> — needed: <what> — effort: S/M/L
 
 ### Incremental Prompt Pack (if PARTIAL or FAIL)
-A prompt pack covering only the gaps, with the patterns to follow embedded.
+A prompt pack covering only the gaps, the failures first, with the patterns to follow embedded.
 ```
 
 The `Knowledge base:` line reads
@@ -653,8 +657,7 @@ The `Knowledge base:` line reads
 in the `none` state, and in the `missing here` state when the person said to go
 on without it. No verdict goes out without the `Knowledge base:` line.
 
-Match the length of the report to what the audit found: sections with nothing
-to list say so in one line.
+A section with nothing to list says so in one line.
 
 ## Verdict rules
 
@@ -679,9 +682,9 @@ Report the verdict and suggest next steps:
 
 ## Re-audit mode — `--reaudit <round-commit>`
 
-A re-audit checks one fix round against the audit it answers and reads the fix
-diff only. Here `<n>` is the fix round (the briefing's number; standalone, one
-more than the re-audit reports already there).
+A re-audit checks one fix round against the audit it answers. Here `<n>` is
+the fix round (the briefing's number; standalone, one more than the re-audit
+reports already there).
 
 1. Read the audit report, its open findings and, when there is one, the fix
    round's section of the progress file.
@@ -691,8 +694,8 @@ more than the re-audit reports already there).
    Node.js 18+, `git diff --no-textconv --no-ext-diff <round-commit>` stands in for it. The empty-package rule of
    step 1 applies.
 3. The Critical Gate runs on the fix diff first, with its stop of step 4;
-   then run the suite and the audit's probes; a failing test is FAIL unless
-   it fails on the base too (step 4).
+   then run the suite and the audit's probes. A failing test runs again on
+   the audit's base (its `Base:` line), not the round commit (step 4).
 4. The re-audit closes or keeps each open finding with its proof (the test,
    the sabotage that now dies, the line), and looks for new defects in the fix
    diff only, with cause `fix` when the fix introduced them. A probe still under its skip or expected-failure marker is no proof that its finding closed: run it without the marker, and the finding closes only when it passes. It appends its
@@ -705,8 +708,8 @@ Save the report as `<feature>-<part>-reaudit-<n>.md` in `.vibeflow/audits/`
 (a standalone audit: `<feature-slug>-reaudit-<n>.md`), with `Round: reaudit <n>`,
 the same header, its read receipt listing what this re-audit itself read by
 the receipt rule of step 2, the stage
-rule with four stages (`1/4 package`, `2/4 tests`, `3/4 findings`,
-`4/4 new defects`) and the same verdict table. Carry the previous report's
+rule with five stages (`1/5 package`, `2/5 critical-gate`, `3/5 tests`,
+`4/5 findings`, `5/5 new defects`) and the same verdict table. Carry the previous report's
 `### Rules` lines into the new one, updated for the rules you re-checked.
 
 ## Consolidation mode — `--consolidate-hotfixes`

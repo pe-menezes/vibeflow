@@ -46,9 +46,11 @@ const EDITIONS = {
 
 // The ceiling this change works under (`wc -w`): v1.23.1 had 8,550, 8,233 and
 // 8,216 words; the round that finds the base of committed work and bars running
-// the project's code before the gate raised it to these. What comes in leaves
-// repetition that was already there.
-const WORD_CEILING = { shared: 8620, cursor: 8310, copilot: 8300 };
+// the project's code before the gate raised it to 8,620, 8,310 and 8,300, and
+// the fix round of its audit (the severities of the scope rows, the base of a
+// re-audit, the same failure on the base, the work's first commit in the log)
+// to these. What comes in leaves repetition that was already there.
+const WORD_CEILING = { shared: 8660, cursor: 8350, copilot: 8340 };
 
 const BYTE_LIMIT = 12000;
 
@@ -358,15 +360,23 @@ test('the re-audit runs the Critical Gate on the fix diff before any test', () =
 // The bullet of step 4 on a failing test.
 const failingBullet = (raw, edition) => fold(/\n\s+- A test that fails[\s\S]*?(?=\n\s+- |$)/.exec(testsStep(raw, edition))?.[0] ?? '');
 
+// The failure counts as old only when the base shows the same one (the same
+// test, with the same assertion or error); a base that cannot run the test (a
+// module not installed, a build artifact missing in the fresh worktree) has
+// shown nothing, and the test runs again there with the installed dependencies
+// linked in. The worktree is added with the project's hooks off.
 function rerunsOnTheBase(text) {
+  const sameFailure = /\bfails on the base too\b[^.;]*\bsame failure\b[^.;]*\bsame test\b[^.;]*\b(assertion|error)\b[^.;]*\balready existed\b[^.]*\bgoes on\b/i;
+  const cannotRun = /\bcannot run the test\b[^.]*\b(module|dependenc)[^.]*\bbuild artifact\b[^.]*\b(not shown|shown nothing)\b[^.]*\blink\w*\b[^.]*\binstalled\b[^.]*\bagain\b/i;
   return /\bagain on the (package's )?base\b/i.test(text)
-    && /`git worktree add --detach [^`]+`/.test(text)
+    && /`git -c core\.hooksPath=\/dev\/null worktree add --detach [^`]+`/.test(text)
     && /\boutside the project\b/i.test(text)
     && /`git worktree remove [^`]+`/.test(text)
     && /\bwithout installing (any )?dependenc/i.test(text)
     && /\balready installed\b[^.]*\blinked\b/i.test(text)
     && /\bcheckout is never touched\b/i.test(text)
-    && /\b(fails|failed) on the base too\b[^.]*\balready existed\b[^.]*\bgoes on\b/i.test(text)
+    && sameFailure.test(text)
+    && cannotRun.test(text)
     && /\bnot shown failing on the base\b[^.]*\bfailure of the change\b/i.test(text);
 }
 
@@ -376,14 +386,20 @@ const BASE_MUTATIONS = {
   'not shown counts as old': (t) => t.replace(/one not shown failing on the base is a failure of the change/, 'one not shown failing on the base already existed too'),
   'the checkout may be touched': (t) => t.replace(/The person's checkout is never touched\. ?/, ''),
   'the audit stops on an old failure': (t) => t.replace(/already existed, and the audit goes on/, 'already existed, and the audit stops'),
+  'any failure on the base counts as old': (t) => t.replace(/ with the same failure \([^)]*\),/, ''),
+  'a base that cannot run the test counts as old': (t) => t.replace(/A base that cannot run the test[^.]*\./, 'A base that cannot run the test shows the failure too.'),
+  'not run again with the dependencies linked': (t) => t.replace(/: link[^.]*again\./, '.'),
+  'the hooks run': (t) => t.replace(/git -c core\.hooksPath=\/dev\/null worktree add/, 'git worktree add'),
 };
 
-// The command of a backticked template, with its placeholders filled.
+// The command of a backticked template, with its placeholders filled. The
+// opening is a regular expression for the words before the placeholders.
 function commandFrom(text, opening, values) {
   const template = new RegExp('`(' + opening + ' [^`]*)`').exec(text)?.[1];
   assert.ok(template, `a \`${opening} ...\` command`);
   return template.split(' ').slice(1).map((token) => values[token] ?? token);
 }
+const WORKTREE_ADD = 'git (?:-c \\S+ )*worktree add';
 
 test('a failing test is run again on the base in a detached worktree outside the project, without installing anything', () => {
   forEachEdition((raw, edition) => {
@@ -409,7 +425,7 @@ test('the worktree commands step 4 names check out the base apart and leave the 
       const folder = realpathSync(mkdtempSync(join(tmpdir(), 'vibeflow-base-')));
       try {
         const values = { '<folder>': folder, '<base>': box.base };
-        const add = commandFrom(text, 'git worktree add', values);
+        const add = commandFrom(text, WORKTREE_ADD, values);
         const added = spawnSync('git', add, { cwd: box.repo, env: box.env(), encoding: 'utf8' });
         assert.equal(added.status, 0, `${edition}: ${added.stderr}`);
         const there = (...args) => spawnSync('git', args, { cwd: folder, env: box.env(), encoding: 'utf8' }).stdout;
@@ -428,6 +444,48 @@ test('the worktree commands step 4 names check out the base apart and leave the 
         rmSync(folder, { recursive: true, force: true });
       }
     });
+  });
+});
+
+// The worktree add of step 4 runs after the gate, on the base: a
+// `post-checkout` hook of the project, in `.git/hooks/` or in a folder the
+// project's own `core.hooksPath` names, would run the project's code there.
+// The command runs here against both kinds of hook, and the same command
+// without the option is shown to run them, so the hooks are real.
+function hookRuns(add, where) {
+  return withSandbox((box) => {
+    const marker = join(box.root, 'hook-ran');
+    const body = `#!/bin/sh\necho ran > '${marker}'\n`;
+    if (where === 'project config') {
+      box.write('.husky/post-checkout', body);
+      chmodSync(join(box.repo, '.husky/post-checkout'), 0o755);
+      box.git('config', 'core.hooksPath', '.husky');
+    } else {
+      writeFileSync(join(box.repo, '.git/hooks/post-checkout'), body);
+      chmodSync(join(box.repo, '.git/hooks/post-checkout'), 0o755);
+    }
+    const folder = join(realpathSync(mkdtempSync(join(tmpdir(), 'vibeflow-hook-'))), 'base');
+    try {
+      const argv = add.map((token) => ({ '<folder>': folder, '<base>': box.base })[token] ?? token);
+      const added = spawnSync('git', argv, { cwd: box.repo, env: box.env(), encoding: 'utf8' });
+      assert.equal(added.status, 0, added.stderr);
+      spawnSync('git', ['worktree', 'remove', '--force', folder], { cwd: box.repo, env: box.env(), encoding: 'utf8' });
+      return existsSync(marker);
+    } finally {
+      rmSync(dirname(folder), { recursive: true, force: true });
+    }
+  });
+}
+
+test('the worktree add of step 4 runs no hook of the project', () => {
+  for (const where of ['.git/hooks', 'project config']) {
+    assert.equal(hookRuns(['worktree', 'add', '--detach', '<folder>', '<base>'], where), true, `rejected, a plain worktree add runs the ${where} hook`);
+  }
+  forEachEdition((raw, edition) => {
+    const add = commandFrom(failingBullet(raw, edition), WORKTREE_ADD, {});
+    for (const where of ['.git/hooks', 'project config']) {
+      assert.equal(hookRuns(add, where), false, `${edition}: ${add.join(' ')} runs the ${where} hook`);
+    }
   });
 });
 
@@ -662,19 +720,111 @@ test('the git log the bullet names leads to the commit before the work', () => {
 // The opening of "## Steps", up to step 1.
 const stepsOpening = (raw, edition) => fold(between(raw, '\n## Steps\n', '\n1. **Review package**', edition));
 
+// The rule names the Critical Gate, not a step number: the opening of
+// "## Steps" comes after the turn to the re-audit, where the gate is item 3
+// and the suite runs in that same item.
 function nothingRunsBeforeTheGate(text) {
-  return /\b(nothing|no command) that runs the project's code\b/i.test(text)
-    && /\btests?\b/.test(text) && /\bbuild\b/.test(text) && /\bscript\b/.test(text)
-    && /\bbefore step 3 ends\b/.test(text);
+  const rule = sentences(text).find((s) => /\b(nothing|no command) that runs the project's code\b/i.test(s)) ?? '';
+  return /\btests?\b/.test(rule) && /\bbuild\b/.test(rule) && /\bscript\b/.test(rule)
+    && /\bbefore the Critical Gate (has )?(read|reads|scanned|scans) the diff\b/.test(rule)
+    && !/\bstep \d\b/.test(rule);
 }
 
-test('nothing that runs the project\'s code runs before the Critical Gate ends', () => {
+test('nothing that runs the project\'s code runs before the Critical Gate has read the diff', () => {
   forEachEdition((raw, edition) => {
     const text = stepsOpening(raw, edition);
     assert.ok(nothingRunsBeforeTheGate(text), `${edition}: ${text}`);
-    assert.equal(nothingRunsBeforeTheGate(text.replace(/before step 3 ends/, 'before step 4 ends')), false, `${edition}: rejected, after the tests`);
+    const named = /before the Critical Gate reads the diff/;
+    assert.equal(nothingRunsBeforeTheGate(text.replace(named, 'before the tests have run')), false, `${edition}: rejected, after the tests`);
+    assert.equal(nothingRunsBeforeTheGate(text.replace(named, 'before step 3 ends')), false, `${edition}: rejected, a step number that the re-audit reads as its own item 3`);
     assert.equal(nothingRunsBeforeTheGate(text.replace(/, build/, '')), false, `${edition}: rejected, a build may run`);
-    assert.ok(nothingRunsBeforeTheGate('No command that runs the project\'s code, be it a test, a build or a script, runs before step 3 ends.'), 'accepted, a rewrite');
+    assert.ok(nothingRunsBeforeTheGate('No command that runs the project\'s code, be it a test, a build or a script, runs before the Critical Gate has read the diff.'), 'accepted, a rewrite');
+  });
+});
+
+// The re-audit names the Critical Gate as a stage of its own, before its tests,
+// so a partial report says whether the scan has ended.
+function reauditStages(raw, edition) {
+  const text = fold(mustSection(raw, '## Re-audit mode — `--reaudit <round-commit>`', edition).text);
+  const list = /\bstages? \(([^)]*)\)/.exec(text)?.[1] ?? '';
+  return [...list.matchAll(/`(\d)\/(\d) ([a-z -]+)`/g)].map((m) => ({ k: Number(m[1]), of: Number(m[2]), name: m[3] }));
+}
+function gateIsAStageBeforeTheTests(stages) {
+  const gate = stages.findIndex((s) => /critical-gate|gate/.test(s.name));
+  const tests = stages.findIndex((s) => s.name === 'tests');
+  return stages.length > 0 && gate !== -1 && tests > gate
+    && stages.every((s, i) => s.k === i + 1 && s.of === stages.length)
+    && stages[0].name === 'package';
+}
+
+test('the re-audit\'s stages name the Critical Gate before the tests', () => {
+  forEachEdition((raw, edition) => {
+    const stages = reauditStages(raw, edition);
+    assert.ok(gateIsAStageBeforeTheTests(stages), `${edition}: ${JSON.stringify(stages)}`);
+    const old = [{ k: 1, of: 4, name: 'package' }, { k: 2, of: 4, name: 'tests' }, { k: 3, of: 4, name: 'findings' }, { k: 4, of: 4, name: 'new defects' }];
+    assert.equal(gateIsAStageBeforeTheTests(old), false, 'rejected, the v1.23.1 stages');
+    const swapped = stages.map((s) => (s.name === 'tests' ? { ...s, name: 'critical-gate' } : /gate/.test(s.name) ? { ...s, name: 'tests' } : s));
+    assert.equal(gateIsAStageBeforeTheTests(swapped), false, `${edition}: rejected, the tests before the gate`);
+  });
+});
+
+// ------------------------------------------------------------ the severities
+
+// The rows of the table on budget, anti-scope and deviation are `defect`
+// findings, and no row applies to a `low` one: every row that lowers the
+// verdict has a severity the loop sends to a fix or to the person.
+const severityLine = (raw, edition) => fold(between(mustSection(raw, '## Findings', edition).text, '- Severity: ', '- Cause: ', edition));
+function rowsAreDefects(line) {
+  const defect = line.slice(line.indexOf('`defect`'), line.indexOf('`risk-gap`'));
+  const low = line.slice(line.indexOf('`low`'));
+  return line.indexOf('`defect`') !== -1 && line.indexOf('`risk-gap`') > line.indexOf('`defect`')
+    && /\bbudget\b/.test(defect) && /\banti-scope\b/.test(defect) && /\bdeviation\b/.test(defect)
+    && /\b(row|rows)\b[^;]*\bverdict table\b|\bverdict table('s)?\b[^;]*\brows?\b|\b(no|without( a)?) (recorded approval|justification)\b/.test(defect)
+    && /^`low` \(anything else\)/.test(low) && /\bno row\b[^.;]*\bappl(y|ies)\b/.test(low);
+}
+
+test('a budget overrun, an anti-scope item done and an unjustified deviation are defect findings, and no row applies to a low one', () => {
+  forEachEdition((raw, edition) => {
+    const line = severityLine(raw, edition);
+    assert.ok(rowsAreDefects(line), `${edition}: ${line}`);
+    assert.equal(rowsAreDefects(line.replace(/, to which no row applies/, '')), false, `${edition}: rejected, low left open to a row`);
+    const defectPart = line.slice(0, line.indexOf('`risk-gap`'));
+    assert.equal(rowsAreDefects(line.replace(defectPart, defectPart.replace(/budget/g, 'scope'))), false, `${edition}: rejected, the budget row left out`);
+    assert.equal(rowsAreDefects(line.replace(defectPart, defectPart.replace(/deviation/g, 'drift'))), false, `${edition}: rejected, the deviation row left out`);
+  });
+});
+
+// ------------------------------------------------------------ committed work, the log
+
+// In the log of the files the spec names, the work's first commit is told by
+// message and diff from the older commits of those files; when the two cannot
+// be told apart, the files are read whole.
+function tellsTheWorkApart(text) {
+  const log = text.indexOf('`git log -- <files the spec names>`');
+  const fallback = text.search(/\bhistory does not show it\b/);
+  const between_ = log === -1 || fallback === -1 ? '' : text.slice(log, fallback);
+  return /\bmessage and (its )?diff\b/.test(between_) && /\bspec's work\b/.test(between_)
+    && /\bolder than the work\b/.test(between_)
+    && /\bcannot (be told|tell them) apart\b/.test(text.slice(log));
+}
+
+test('committed work: the log tells the work\'s first commit from the older commits of the same files', () => {
+  forEachEdition((raw, edition) => {
+    const text = committedBullet(raw, edition);
+    assert.ok(tellsTheWorkApart(text), `${edition}: ${text}`);
+    assert.equal(tellsTheWorkApart(text.replace(/message and diff/, 'date')), false, `${edition}: rejected, by date`);
+    assert.equal(tellsTheWorkApart(text.replace(/ or cannot tell them apart/, '')), false, `${edition}: rejected, no way out when they cannot be told apart`);
+  });
+});
+
+// ------------------------------------------------------------ the prompt pack
+
+test('the incremental prompt pack takes the failures first', () => {
+  forEachEdition((raw, edition) => {
+    const lines = template(raw).split('\n');
+    const at = lines.indexOf('### Incremental Prompt Pack (if PARTIAL or FAIL)');
+    const body = lines[at + 1] ?? '';
+    assert.match(body, /\bonly the gaps\b[^.]*\bfailures first\b/, `${edition}: ${body}`);
   });
 });
 
