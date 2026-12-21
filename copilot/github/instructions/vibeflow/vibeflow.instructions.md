@@ -8,7 +8,7 @@ This repository uses Vibeflow, a spec-driven development methodology.
 Non-trivial work follows the pipeline:
 
 ```
-discover → analyze → gen-spec → prompt-pack → implement → audit
+analyze → discover → gen-spec → prompt-pack → implement → audit
 ```
 
 Small tasks (≤4 files) fast-track through the `vibeflow-quick` prompt. An
