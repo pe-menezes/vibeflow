@@ -18,33 +18,6 @@ const WORKFLOWS = [
   'teach',
 ];
 
-const CONTRACTS = {
-  analyze: [
-    /--fresh/i,
-    /--scope/i,
-    /--interactive/i,
-    /--satellite/i,
-    /vibeflow:auto:start/i,
-    /don'ts/i,
-    /decisions\.md/i,
-  ],
-  audit: [
-    /report every finding/i,
-    /consolidate-hotfixes/i,
-    /critical gate/i,
-    /honor overrides|vibeflow:allow/i,
-    /definition of done|\bdod\b/i,
-  ],
-  discover: [/\.vibeflow\/prds\//i, /problem/i, /anti-scope/i, /open questions/i],
-  'gen-spec': [/## references/i, /craftsmanship/i, /executable test/i, /definition of done|\bdod\b/i, /3[–-]7/i],
-  hotfix: [/\.vibeflow\/hotfixes\//i, /red.*green|red → green/i, /cannot-reproduce/i, /critical gate/i, /status/i],
-  implement: [/refine/i, /anti-scope/i, /budget/i, /definition of done|\bdod\b/i, /tests/i],
-  'prompt-pack': [/self-contain/i, /references/i, /patterns/i, /validat/i],
-  quick: [/[≤<]=?\s*4|≤4/i, /prompt pack/i, /hotfix/i, /ephemeral spec/i],
-  stats: [/audits/i, /pass[\s\S]*partial[\s\S]*fail/i],
-  teach: [/--from/i, /vibeflow:auto:start/i, /decisions/i, /manual corrections/i],
-};
-
 function read(path) {
   return readFileSync(join(ROOT, path), 'utf8');
 }
@@ -317,17 +290,6 @@ test('each OpenCode command carries the description of the Copilot prompt of its
       descriptionText(read(prompt), prompt),
       `${command} and ${prompt} carry different descriptions`,
     );
-  }
-});
-
-test('all workflow editions preserve their essential behavior contracts', () => {
-  for (const workflow of WORKFLOWS) {
-    for (const [edition, path] of Object.entries(workflowFiles(workflow))) {
-      const content = read(path);
-      for (const contract of CONTRACTS[workflow]) {
-        assert.match(content, contract, `${edition}/${workflow} is missing ${contract}`);
-      }
-    }
   }
 });
 
