@@ -131,7 +131,7 @@ test('the re-audit keeps the stop of the gate before it runs the suite', () => {
 // Not covered by: audit-verdict-contracts.test.mjs checks the rows and the
 // list of what never lowers each on its own, and rejects a table where "a
 // `low` finding gives PARTIAL"; no test reads the rows against the severities.
-test('a finding marked low that also falls under a row of the table: the text says which one decides', { todo: 'open finding F1: a pattern deviation, a budget overrun and an anti-scope item are low by the severity rule, the table gives them PARTIAL, and the same table says low never lowers the verdict; nothing says which wins' }, () => {
+test('a finding marked low that also falls under a row of the table: the text says which one decides', () => {
   forEachEdition((raw, edition) => {
     const table = verdictTable(raw, edition);
     const findings = fold(between(raw, '\n## Findings\n', '\n## Output format\n', edition));
@@ -160,7 +160,7 @@ test('a finding marked low that also falls under a row of the table: the text sa
 // Not covered by: audit-verdict-contracts.test.mjs runs the worktree commands
 // with the audit's base only, and no test reads item 3 of the re-audit
 // against the base of its package.
-test('a re-audit runs a failing test again on the audit\'s base, not on the round commit it was packaged from', { todo: 'open finding F2: in a re-audit the package base is the round commit, so a test the audited work broke "fails on the base too" and stops counting' }, () => {
+test('a re-audit runs a failing test again on the audit\'s base, not on the round commit it was packaged from', () => {
   forEachEdition((raw, edition) => {
     withSandbox((box) => {
       // The audited round breaks the check; the fix round touches something else.
@@ -208,7 +208,7 @@ test('a re-audit runs a failing test again on the audit\'s base, not on the roun
 // Not covered by: audit-verdict-contracts.test.mjs runs the worktree commands
 // on a sandbox with no dependencies and checks HEAD and status, never what a
 // test does inside the new worktree.
-test('a failure is old only when the base shows the same failure, not when the base worktree cannot run the test', { todo: 'open finding F3: a fresh worktree has no installed dependencies, the test fails there for that reason, and the text excuses any failure on the base' }, () => {
+test('a failure is old only when the base shows the same failure, not when the base worktree cannot run the test', () => {
   forEachEdition((raw, edition) => {
     withSandbox((box) => {
       box.write('.gitignore', 'node_modules/\n');
@@ -255,7 +255,7 @@ test('a failure is old only when the base shows the same failure, not when the b
 // Not covered by: audit-verdict-contracts.test.mjs ("the git log the bullet
 // names leads to the commit before the work") builds only a file the work
 // itself created, where the oldest commit of the log is the work's first.
-test('committed work on a file older than the work: the bullet says how to tell the work\'s first commit in the log', { todo: 'open finding F4: git log of a file the spec names lists commits from before the work, and the bullet does not say how to find where the work starts' }, () => {
+test('committed work on a file older than the work: the bullet says how to tell the work\'s first commit in the log', () => {
   forEachEdition((raw, edition) => {
     withSandbox((box) => {
       box.write('src/cart.ts', 'export const total = 1\n');

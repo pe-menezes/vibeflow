@@ -316,7 +316,7 @@ test('A5: the severity definitions cover a rule without its proof and a risk-gap
     const findings = flat(content.slice(content.indexOf('## Findings'), content.indexOf('## Output format')));
     const severity = after(findings, '- Severity: ', ['- Cause:']);
     assert.equal(severity?.trim(),
-      '`defect` (wrong behavior), which includes a rule of the spec without the proof that item D of step 5 asks for; `risk-gap` (code right, proof missing, in risk code), which also holds in code a rule covers (step 6); `low` (anything else).',
+      '`defect` (wrong behavior), which includes a rule of the spec without the proof that item D of step 5 asks for and a finding under the verdict table\'s budget, anti-scope or deviation row; `risk-gap` (code right, proof missing, in risk code), which also holds in code a rule covers (step 6); `low` (anything else), to which no row applies.',
       `${edition}: the severity line, to its end`);
     assert.match(findings, /`proof` \(code right, test missing or weak\),/, `${edition}: the proof cause is unchanged`);
   });
