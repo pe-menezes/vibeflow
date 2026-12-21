@@ -2,8 +2,9 @@
 // install began (its current marker file was there) never gives back to the block a line of its
 // first release that the file does not have: the user took it out to track those files. It only
 // adds the lines that entered its block later (GITIGNORE_UPDATES.since) and are missing. An
-// edition not installed yet, over a block that has none of its first-release lines, adds all of
-// its own lines, as before.
+// installed edition with none of its own lines left (no marker line, or none under it) was taken
+// out, by the user or by --team, and gets nothing back. An edition not installed yet, over a block
+// that has none of its first-release lines, adds all of its own lines, as before.
 //
 // Two layers. The matrix takes `upsertGitignoreBlock` out of cli/index.js, as `confinementOf` does
 // in test/cli-kit.test.mjs, and runs it over every combination of the shapes a block can have; the
@@ -138,7 +139,11 @@ function check({ edition, installed, input, eol }) {
   if (added.some((line) => inSet.has(line)) || new Set(added).size !== added.length) broken.push('a line the file had entered again');
 
   const firstPresent = FIRST[edition].filter((line) => inSet.has(line));
-  if (installed) {
+  const ownPresent = OWN[edition].filter((line) => inSet.has(line));
+  if (installed && ownPresent.length === 0) {
+    // taken out: nothing comes back
+    if (output !== input) broken.push(`installed with none of its lines left, yet the file changed: added [${added}]`);
+  } else if (installed) {
     // never a first-release line the file does not have; every missing `since` line
     const back = FIRST[edition].filter((line) => !inSet.has(line) && outBare.includes(line));
     if (back.length) broken.push(`installed, yet gave back ${back.join(', ')}`);
@@ -152,12 +157,14 @@ function check({ edition, installed, input, eol }) {
   }
 
   // what the CLI reads back
-  if ((result.action === 'present') !== (output === input)) broken.push(`action ${result.action} for ${output === input ? 'an unchanged' : 'a changed'} file`);
-  if (result.action !== 'present' && (result.added || []).join('\n') !== added.join('\n')) broken.push(`added says [${result.added}], the file got [${added}]`);
+  const unchanged = result.action === 'present' || result.action === 'taken-out';
+  if (unchanged !== (output === input)) broken.push(`action ${result.action} for ${output === input ? 'an unchanged' : 'a changed'} file`);
+  if (result.action === 'taken-out' && !(installed && ownPresent.length === 0)) broken.push('taken-out for an edition that was not taken out');
+  if (!unchanged && (result.added || []).join('\n') !== added.join('\n')) broken.push(`added says [${result.added}], the file got [${added}]`);
 
   // a second run, as the installed edition, changes nothing
   const again = run(output, edition, true);
-  if (again.content !== output || again.action !== 'present') broken.push('a rerun as the installed edition changed the file');
+  if (again.content !== output || !['present', 'taken-out'].includes(again.action)) broken.push('a rerun as the installed edition changed the file');
   return broken;
 }
 
@@ -196,18 +203,24 @@ for (const edition of Object.keys(OWN)) {
     assert.equal(failures.length, 0, `${failures.length} of ${total} cases broke the contract, first ones:\n${failures.slice(0, 5).join('\n')}`);
   });
 
-  for (const installed of [true, false]) {
-    test(`${edition} installed=${installed}: a .gitignore without the marker line gets the whole block at the end, once`, () => {
-      const input = 'node_modules/\n.env\n';
-      const result = run(input, edition, installed);
-      assert.equal(result.content, `node_modules/\n.env\n${BLOCK[edition].trim()}\n`);
-      assert.equal(result.action, 'appended');
-      assert.deepEqual(result.added, [SHARED, ...OWN[edition]]);
-      const again = run(result.content, edition, true);
-      assert.equal(again.content, result.content);
-      assert.equal(again.action, 'present');
-    });
-  }
+  test(`${edition} not installed: a .gitignore without the marker line gets the whole block at the end, once`, () => {
+    const input = 'node_modules/\n.env\n';
+    const result = run(input, edition, false);
+    assert.equal(result.content, `node_modules/\n.env\n${BLOCK[edition].trim()}\n`);
+    assert.equal(result.action, 'appended');
+    assert.deepEqual(result.added, [SHARED, ...OWN[edition]]);
+    const again = run(result.content, edition, true);
+    assert.equal(again.content, result.content);
+    assert.equal(again.action, 'present');
+  });
+
+  test(`${edition} installed: a .gitignore without the marker line, the block taken out, stays as it is`, () => {
+    const input = 'node_modules/\n.env\n';
+    const result = run(input, edition, true);
+    assert.equal(result.content, input);
+    assert.equal(result.action, 'taken-out');
+    assert.deepEqual(result.added, []);
+  });
 }
 
 // --- End to end, through the CLI ---
@@ -288,11 +301,12 @@ test('[144] Copilot installed, its three first-release lines taken out of the bl
   assert.match(out, /\.gitignore.*already/);
 });
 
-test('Copilot installed over a block with only Cursor lines: --copilot --force gives none of its first-release lines back, only the missing since line', async () => {
+test('Copilot installed over a block with only Cursor lines: --copilot --force gives none of its lines back, and says they were taken out', async () => {
   const block = [MARKER, ...CARVE_OUT, ...FIRST.cursor];
   const before = [...block, '', '.env', ''].join('\n');
-  const { after } = await reinstallCopilot(before, [MARKER_FILE.copilot]);
-  assert.equal(after, [...block, ...SINCE.copilot, '', '.env', ''].join('\n'));
+  const { after, out } = await reinstallCopilot(before, [MARKER_FILE.copilot]);
+  assert.equal(after, before);
+  assert.match(out, /\.gitignore.*taken out/);
 });
 
 test('Copilot with only its legacy marker, over a block without its lines: --copilot --force adds all of them', async () => {

@@ -357,9 +357,9 @@ for (const edition of ['copilot', 'cursor']) {
 }
 
 // Contract: the README's "remove the Vibeflow block to track in git" holds across a reinstall.
-// Breaks when: with the marker gone, --force appends the whole block again, which is the current behavior.
+// Breaks when: with the marker gone, --force appends the whole block again.
 // Not covered by: test/cli-kit.test.mjs never removes a block.
-test('.gitignore: a --force reinstall respects a block the user removed, as the README says ("remove the Vibeflow block to track in git")', { todo: 'open gap: with the block removed, a --force reinstall appends the whole block again' }, async () => {
+test('.gitignore: a --force reinstall respects a block the user removed, as the README says ("remove the Vibeflow block to track in git")', async () => {
   const server = await startServer();
   const ws = makeWorkspace();
   try {
@@ -405,9 +405,9 @@ test('.gitignore: a 0.16 Copilot block with CRLF lines, at the end of a file wit
 });
 
 // Contract: a CRLF .gitignore keeps one line ending throughout after the kit line goes in.
-// Breaks when: the new line is joined with a bare LF and a stray CR is left at the end, which is the current behavior.
+// Breaks when: the new line is joined with a bare LF and a stray CR is left at the end.
 // Not covered by: test/cli-kit.test.mjs tests LF files only.
-test('.gitignore: the same CRLF file keeps one line ending throughout', { todo: 'open gap: a bare LF goes in before the new line and a stray CR is left at the end of the file' }, async () => {
+test('.gitignore: the same CRLF file keeps one line ending throughout', async () => {
   const server = await startServer();
   const ws = makeWorkspace();
   try {

@@ -162,6 +162,23 @@ ${OPENCODE_WORKFLOWS.map((name) => `.opencode/skills/${name}/`).join('\n')}
 `,
 };
 
+// What --team writes when the project has none: the knowledge base goes to git, the papers of
+// each feature stay out. The same text `analyze` writes (interface C3).
+const VIBEFLOW_GITIGNORE_PATH = '.vibeflow/.gitignore';
+const VIBEFLOW_GITIGNORE = `# Vibeflow: the knowledge base is versioned; the papers of one feature are not.
+/*
+!/.gitignore
+!/index.md
+!/conventions.md
+!/decisions.md
+!/patterns/
+!/hotfixes/
+!/loop/
+/loop/*
+!/loop/config.md
+!/install.json
+`;
+
 // What a reinstall may add to a Vibeflow block that is already in .gitignore. An edition that
 // was installed when the install began (its current `marker` file was there; the `markerLegacy`
 // does not count) never gives back a line of its first release that the file does not have: the
@@ -626,22 +643,29 @@ function upsertDelimitedBlock(existing, newBlock, legacyMarker) {
 // arguments (the suite runs it alone, test/cli-gitignore-reinstall.test.mjs): `marker` is the
 // marker line, `shared` and `since` the edition's entries of GITIGNORE_UPDATES, and `installed`
 // says whether the edition's current marker file was there when the install began. Marker line
-// absent → the whole block is appended. Marker line present → only the candidates the file does
-// not have yet (anywhere, as a whole line) are inserted right after the block. The candidates
-// are the `since` lines when the edition was installed, or when the file has one of its
-// first-release lines; otherwise the block there is another edition's, and they are all of
-// this edition's lines except the shared ones.
+// absent → the whole block is appended, after a line end when the file's last line has none,
+// with the file's line end (CRLF when its first line ends so), and every byte before it stays.
+// Marker line present → only the candidates the file does not have yet (anywhere, as a whole
+// line) are inserted right after the block, with the marker line's line end. The candidates are
+// the `since` lines when the edition was installed, or when the file has one of its
+// first-release lines; otherwise the block there is another edition's, and they are all of this
+// edition's lines except the shared ones. An edition that was installed and whose lines are all
+// gone (no marker line, or none of its own lines under it) was taken out, by the user or by
+// --team: nothing goes back, and the action says so ('taken-out').
 function upsertGitignoreBlock(existing, block, { marker, shared, since, installed }) {
   const paths = block.trim().split('\n').filter((line) => line !== marker);
   const lines = existing.split('\n');
   const bare = (line) => line.replace(/\r$/, '').trim();
   const markerIdx = lines.findIndex((line) => bare(line) === marker);
+  const own = paths.filter((path) => !shared.includes(path));
   if (markerIdx === -1) {
-    const content = (existing.trimEnd() ? existing.trimEnd() + '\n' : '') + block.trim() + '\n';
-    return { content, action: 'appended', added: paths };
+    if (installed) return { content: existing, action: 'taken-out', added: [] };
+    const eol = /^[^\n]*\r\n/.test(existing) ? '\r\n' : '\n';
+    const head = existing === '' || existing.endsWith('\n') ? existing : existing + eol;
+    return { content: head + block.trim().split('\n').join(eol) + eol, action: 'appended', added: paths };
   }
   const present = new Set(lines.map(bare));
-  const own = paths.filter((path) => !shared.includes(path));
+  if (installed && !own.some((path) => present.has(path))) return { content: existing, action: 'taken-out', added: [] };
   const firstRelease = own.filter((path) => !since.includes(path));
   const ownBlock = installed || firstRelease.some((path) => present.has(path));
   const candidates = ownBlock ? since : own;
@@ -650,8 +674,35 @@ function upsertGitignoreBlock(existing, block, { marker, shared, since, installe
   let end = markerIdx + 1;
   while (end < lines.length && bare(lines[end]) !== '') end += 1;
   const eol = lines[markerIdx].endsWith('\r') ? '\r' : '';
+  if (end === lines.length) {
+    // The block runs to the end of a file whose last line has no line end: each new line goes
+    // after one, and the file still ends without one.
+    return { content: existing + missing.map((path) => `${eol}\n${path}`).join(''), action: 'updated', added: missing };
+  }
   lines.splice(end, 0, ...missing.map((path) => path + eol));
   return { content: lines.join('\n'), action: 'updated', added: missing };
+}
+
+// What --team does to a Vibeflow block already in .gitignore: `.vibeflow/` and this edition's
+// lines (`block`, its entry of GITIGNORE_BLOCKS) leave the block, which is the marker line and
+// the lines under it up to the first blank one; another edition's lines and the user's own stay,
+// and the marker line leaves too when no line is left under it. Every other line keeps its
+// bytes, its line end included. Pure, like upsertGitignoreBlock. Gives the action 'absent' (no
+// block), 'present' (none of those lines in it) or 'dropped', and the lines removed.
+function dropGitignoreLines(existing, block, { marker }) {
+  const paths = block.trim().split('\n').filter((line) => line !== marker);
+  const chunks = existing.match(/[^\n]*\n|[^\n]+$/g) || [];
+  const bare = (chunk) => chunk.replace(/\n$/, '').replace(/\r$/, '').trim();
+  const markerIdx = chunks.findIndex((chunk) => bare(chunk) === marker);
+  if (markerIdx === -1) return { content: existing, action: 'absent', removed: [] };
+  let end = markerIdx + 1;
+  while (end < chunks.length && bare(chunks[end]) !== '') end += 1;
+  const under = chunks.slice(markerIdx + 1, end);
+  const removed = under.filter((chunk) => paths.includes(bare(chunk))).map(bare);
+  if (removed.length === 0) return { content: existing, action: 'present', removed: [] };
+  const kept = under.filter((chunk) => !paths.includes(bare(chunk)));
+  const blockChunks = kept.length > 0 ? [chunks[markerIdx], ...kept] : [];
+  return { content: [...chunks.slice(0, markerIdx), ...blockChunks, ...chunks.slice(end)].join(''), action: 'dropped', removed };
 }
 
 function detectEdition() {
@@ -715,6 +766,9 @@ function printUsage() {
   console.log('');
   console.log(`  ${pc.bold('Options:')}`);
   console.log(`    ${pc.cyan('--force')}     Overwrite existing files, and finish an install that stopped part way`);
+  console.log(`    ${pc.cyan('--team')}      For a team that uses Vibeflow: the knowledge base and the edition go to git`);
+  console.log(`                ${pc.dim(`(no .gitignore block; ${VIBEFLOW_GITIGNORE_PATH} keeps each feature's papers out of git)`)}`);
+  console.log(`                ${pc.dim('Without it, the install is for you alone: a .gitignore block keeps Vibeflow out of git.')}`);
   console.log('');
   console.log(`  ${pc.bold('Source:')}`);
   console.log(`    Every file comes from the latest release of ${REPO}, the tag that`);
@@ -733,6 +787,7 @@ function printUsage() {
   console.log(`    ${pc.dim('$')} npx setup-vibeflow@latest --codex`);
   console.log(`    ${pc.dim('$')} npx setup-vibeflow@latest --claude`);
   console.log(`    ${pc.dim('$')} npx setup-vibeflow@latest --cursor --force`);
+  console.log(`    ${pc.dim('$')} npx setup-vibeflow@latest --cursor --team`);
   console.log('');
 }
 
@@ -740,6 +795,7 @@ function printUsage() {
 
 async function main() {
   const force = process.argv.includes('--force');
+  const team = process.argv.includes('--team');
   const help = process.argv.includes('--help') || process.argv.includes('-h');
   const cwd = process.cwd();
 
@@ -824,7 +880,7 @@ async function main() {
       process.exit(0);
     }
     if (found.state === 'partial') {
-      log(pc.red('x'), `${found.missing} of ${found.total} files of the ${edition.name} edition are missing and there is no record of the install, so an earlier install stopped part way. Run the installer again with --force to finish it.`);
+      log(pc.red('x'), `${found.missing} of ${found.total} files of the ${edition.name} edition are missing and there is no record of the install: an older version of Vibeflow, which installed fewer files, or an install that stopped part way. Run npx setup-vibeflow@latest --${editionKey} --force to bring it up to date.`);
       console.log('');
       process.exit(1);
     }
@@ -875,7 +931,7 @@ async function main() {
   // itself first, since every other path is measured against where it lands. Each refusal has a
   // kind (a link, a hard link, a check that could not run), and the closing lines give the remedy
   // for each kind that is there, since what undoes a link does nothing for a hard link.
-  const writes = [...files.map((file) => file.dest), 'AGENTS.md', '.gitignore', REGISTRY, pending];
+  const writes = [...files.map((file) => file.dest), 'AGENTS.md', '.gitignore', VIBEFLOW_GITIGNORE_PATH, REGISTRY, pending];
   if (edition.handleCopilotInstructions) writes.push('.github/copilot-instructions.md');
   const refused = [];
   const unresolved = (err, dest) => {
@@ -992,9 +1048,27 @@ async function main() {
     }
   }
 
-  // Append Vibeflow paths to .gitignore (default: do not track; user can remove to track)
+  // .gitignore. Alone (the default), Vibeflow's paths go into a block, so they stay out of git;
+  // an installed edition whose lines were taken out gets none back. With --team, no block: a
+  // block already there loses .vibeflow/ and this edition's lines, and .vibeflow/.gitignore
+  // keeps each feature's papers out while the knowledge base goes to git.
   const block = GITIGNORE_BLOCKS[editionKey];
-  if (block) {
+  let gitignoreChanged = false;
+  let takenOut = false;
+  if (team) {
+    const result = dropGitignoreLines(userText['.gitignore'] || '', block, { marker: GITIGNORE_MARKER });
+    if (result.action === 'dropped') {
+      gitignoreChanged = true;
+      edits.push({ dest: '.gitignore', content: result.content, icon: pc.green('+'), note: `.gitignore ${pc.dim(`(--team: ${result.removed.join(', ')} left the Vibeflow block)`)}` });
+    } else {
+      log(pc.dim('-'), `${pc.dim('.gitignore')} ${pc.dim(`(--team: no ${edition.name} line in a Vibeflow block, nothing to take out)`)}`);
+    }
+    if (existsSync(join(cwd, VIBEFLOW_GITIGNORE_PATH))) {
+      log(pc.dim('-'), `${pc.dim(VIBEFLOW_GITIGNORE_PATH)} ${pc.dim('(exists, kept)')}`);
+    } else {
+      edits.push({ dest: VIBEFLOW_GITIGNORE_PATH, content: VIBEFLOW_GITIGNORE, icon: pc.green('+'), note: `${VIBEFLOW_GITIGNORE_PATH} ${pc.dim("(the knowledge base goes to git; each feature's papers stay out)")}` });
+    }
+  } else {
     const result = upsertGitignoreBlock(userText['.gitignore'] || '', block, {
       marker: GITIGNORE_MARKER,
       shared: GITIGNORE_UPDATES.shared,
@@ -1003,6 +1077,9 @@ async function main() {
     });
     if (result.action === 'present') {
       log(pc.dim('-'), `${pc.dim('.gitignore')} ${pc.dim('(Vibeflow block already present)')}`);
+    } else if (result.action === 'taken-out') {
+      takenOut = true;
+      log(pc.dim('-'), `${pc.dim('.gitignore')} ${pc.dim(`(the ${edition.name} lines were taken out of the Vibeflow block, so they stay out)`)}`);
     } else {
       const note = result.action === 'appended'
         ? `.gitignore ${pc.dim('(Vibeflow paths added — remove that block to track in git)')}`
@@ -1059,6 +1136,17 @@ async function main() {
     log(pc.yellow('!'), pc.bold(`All files already exist. Vibeflow ${version} from ${source.source} recorded.`));
   }
   console.log('');
+  if (team) {
+    const paths = block.trim().split('\n').filter((line) => line !== GITIGNORE_MARKER && !GITIGNORE_UPDATES.shared.includes(line));
+    const commit = ['AGENTS.md', '.vibeflow', ...paths];
+    if (edits.some(({ dest }) => dest === '.github/copilot-instructions.md')) commit.push('.github/copilot-instructions.md');
+    if (gitignoreChanged) commit.push('.gitignore');
+    log(pc.cyan('→'), `Mode: team. The knowledge base and the ${edition.name} edition go to git, and ${VIBEFLOW_GITIGNORE_PATH} keeps each feature's papers out. Commit them:`);
+    log(' ', `git add ${commit.join(' ')}`);
+  } else {
+    const kept = takenOut ? `The ${edition.name} lines stay out of .gitignore, as they were left` : 'The .gitignore block keeps Vibeflow out of git';
+    log(pc.cyan('→'), `Mode: alone. ${kept}. For a team that uses Vibeflow, run the installer again with --team --force.`);
+  }
   log(pc.cyan('→'), edition.doneMessage);
   console.log('');
 }
