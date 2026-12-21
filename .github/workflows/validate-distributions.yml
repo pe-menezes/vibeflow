@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Called by sync-claude-code.yml, so the mirror is published only after this
+  # verification passed on the same commit.
+  workflow_call:
 
 permissions:
   contents: read
