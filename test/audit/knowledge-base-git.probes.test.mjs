@@ -484,26 +484,33 @@ test('teach --from and analyze --satellite carry the outside-repository rule wit
   }
 });
 
-// --- reaudit 1: links out of the other repository, run as the text writes them ----------
+// --- reaudits 1 and 2: files out of the other repository, run as the text writes them ----------
 
-// The step that reads the other repository, and the word the command uses for its root.
-const LINK_STEPS = {
-  teach: { heading: /^### Step 3: Detect knowledge sources/, root: '"$REPO_PATH"' },
-  analyze: { heading: /^### Step 2: Analyze the clone/, root: '<temp_dir>/satellite' },
-};
-function linkParagraph(raw, skill) {
-  const found = blocks(raw, LINK_STEPS[skill].heading).filter((block) => /`\(cd [^`]*-type l\b/.test(block));
-  assert.equal(found.length, 1, `${skill}: one paragraph with the link command`);
-  return found[0];
+// The step that reads the other repository. In `teach`, every count command ends with an `-exec` that
+// keeps a file only when its real path is inside `$REPO_PATH` and prints any other on stderr as
+// `outside: <path>`. In `--satellite`, a command lists the links that lead out of the clone, and nothing
+// at or under one is read. The probes take every command from the text and run it as written.
+const TEACH_STEP = /^### Step 3: Detect knowledge sources/;
+const SATELLITE_STEP = /^### Step 2: Analyze the clone/;
+const SATELLITE_ROOT = '<temp_dir>/satellite';
+// The three count commands of the step, by the folder each walks, plus the `**` one pointed at `docs`.
+function teachCounts(raw) {
+  const found = [...blocks(raw, TEACH_STEP).join(' ').matchAll(/`(find "\$REPO_PATH\/([^"]+)"[^`]*)`/g)].map((m) => ({ command: m[1], dir: m[2] }));
+  assert.deepEqual(found.map(({ dir }) => dir).sort(), ['.claude/rules', '.claude/skills', '.cursor/rules'], `the three count commands of the step: ${found.map(({ command }) => command).join(' | ')}`);
+  const counts = Object.fromEntries(found.map(({ command, dir }) => [dir, command]));
+  counts.docs = counts['.claude/rules'].split('"$REPO_PATH/.claude/rules"').join('"$REPO_PATH/docs"');
+  return counts;
 }
-function linkCommandOf(raw, skill) {
-  const found = linkParagraph(raw, skill).match(/`(\(cd [^`]*-type l[^`]*)`/);
-  assert.ok(found, `${skill}: the link command is written in the step`);
+function satelliteCommand(raw) {
+  const found = blocks(raw, SATELLITE_STEP).join(' ').match(/`(\(cd <temp_dir>\/satellite [^`]*-type l[^`]*)`/);
+  assert.ok(found, 'the --satellite step writes the command for the links that lead out');
   return found[1];
 }
 
 // A shallow clone (by `file://`, as `teach` and `--satellite` clone) of a source whose links point
-// everywhere a link can point. `extra` adds links for the cases kept apart.
+// everywhere a link can point. `extra` adds links for the cases kept apart. Besides the files the links
+// reach, the person's machine holds folders shaped as `.claude` and `.cursor` (`dotclaude`, `dotcursor`),
+// and the source holds the same shapes inside it (`claude-real`, `cursor-real`).
 const ALWAYS = {
   inside: { 'docs/inside.md': 'a.md', 'docs/insidedir': 'real', 'docs/chain-in.md': 'inside.md' },
   outside: {
@@ -526,13 +533,23 @@ function withLinks(base, extra, run) {
   try {
     const home = join(root, 'home');
     const source = join(root, 'source');
-    for (const dir of [join(home, 'dir'), join(home, 'dotclaude', 'rules'), join(root, 'clone-evil'), join(source, 'docs', 'real')]) mkdirSync(dir, { recursive: true });
-    writeFileSync(join(home, 'secret.md'), 'a file of the person\n');
-    writeFileSync(join(home, 'dir', 'inner.md'), 'inner\n');
-    writeFileSync(join(home, 'dotclaude', 'rules', 'private.md'), 'a private rule of the person\n');
-    writeFileSync(join(root, 'clone-evil', 'secret.md'), 'next door\n');
-    writeFileSync(join(source, 'docs', 'a.md'), '# a\n');
-    writeFileSync(join(source, 'docs', 'real', 'r.md'), '# r\n');
+    const files = {
+      [join(home, 'secret.md')]: 'a file of the person\n',
+      [join(home, 'dir', 'inner.md')]: 'inner\n',
+      [join(home, 'dotclaude', 'rules', 'private.md')]: 'a private rule of the person\n',
+      [join(home, 'dotclaude', 'skills', 's', 'SKILL.md')]: 'a private skill of the person\n',
+      [join(home, 'dotcursor', 'rules', 'p.mdc')]: 'a private cursor rule of the person\n',
+      [join(root, 'clone-evil', 'secret.md')]: 'next door\n',
+      [join(source, 'docs', 'a.md')]: '# a\n',
+      [join(source, 'docs', 'real', 'r.md')]: '# r\n',
+      [join(source, 'claude-real', 'rules', 'in.md')]: '# a rule of the repository\n',
+      [join(source, 'claude-real', 'skills', 'k', 'SKILL.md')]: '# a skill of the repository\n',
+      [join(source, 'cursor-real', 'rules', 'in.mdc')]: '# a cursor rule of the repository\n',
+    };
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, text);
+    }
     const links = { ...ALWAYS.inside, ...ALWAYS.outside, ...extra };
     for (const [path, target] of Object.entries(links)) {
       mkdirSync(dirname(join(source, path)), { recursive: true });
@@ -551,114 +568,259 @@ function withLinks(base, extra, run) {
     rmSync(root, { recursive: true, force: true });
   }
 }
-function runLinkCommand(command, skill, clone, path = process.env.PATH) {
-  const root = LINK_STEPS[skill].root;
-  const filled = root === '"$REPO_PATH"' ? command : command.split(root).join(`"${clone}"`);
-  const result = spawnSync('sh', ['-c', filled], { env: { PATH: path, REPO_PATH: clone }, encoding: 'utf8' });
-  assert.equal(result.status, 0, `${filled}: ${result.stderr}`);
+
+// The shells the commands run in: `sh` (bash in POSIX mode on macOS, dash on most Linux) and, where it is
+// installed, `dash` for the outer command and for the inner `sh -c`.
+const DASH = ['/bin/dash', '/usr/bin/dash'].find((path) => existsSync(path));
+function shells(root) {
+  const out = [{ name: 'sh', bin: 'sh', PATH: process.env.PATH }];
+  if (DASH) {
+    const bin = join(root, 'dash-bin');
+    if (!existsSync(bin)) {
+      mkdirSync(bin);
+      symlinkSync(DASH, join(bin, 'sh'));
+    }
+    out.push({ name: 'dash', bin: DASH, PATH: `${bin}:${process.env.PATH}` });
+  }
+  return out;
+}
+// `find` and `sh`, and no `realpath`.
+function bare(root) {
+  const bin = join(root, 'bin');
+  if (!existsSync(bin)) {
+    mkdirSync(bin);
+    symlinkSync(spawnSync('sh', ['-c', 'command -v find'], { encoding: 'utf8' }).stdout.trim(), join(bin, 'find'));
+    symlinkSync('/bin/sh', join(bin, 'sh'));
+  }
+  assert.notEqual(spawnSync('sh', ['-c', 'command -v realpath'], { env: { PATH: bin }, encoding: 'utf8' }).status, 0, 'no realpath on this PATH');
+  return { name: 'sh with no realpath', bin: 'sh', PATH: bin };
+}
+function runCount(shell, command, repo) {
+  const result = spawnSync(shell.bin, ['-c', command], { env: { PATH: shell.PATH, REPO_PATH: repo }, encoding: 'utf8' });
+  assert.equal(result.status, 0, `${shell.name}: ${command}: ${result.stderr}`);
+  return result;
+}
+const quoted = (path) => `'${path.split('\'').join('\'\\\'\'')}'`;
+function runSatellite(shell, command, clone) {
+  const filled = command.split(SATELLITE_ROOT).join(quoted(clone));
+  const result = spawnSync(shell.bin, ['-c', filled], { env: { PATH: shell.PATH }, encoding: 'utf8' });
+  assert.equal(result.status, 0, `${shell.name}: ${filled}: ${result.stderr}`);
   return result.stdout;
 }
-// Each listed path is one `./<path>\n` record; the output holds exactly the expected records.
-function assertListsExactly(stdout, expected, label) {
-  for (const path of expected) assert.ok(stdout.includes(`./${path}\n`), `${label}: lists ${JSON.stringify(path)}, got ${JSON.stringify(stdout)}`);
-  const size = expected.reduce((sum, path) => sum + `./${path}\n`.length, 0);
-  assert.equal(stdout.length, size, `${label}: lists nothing else, got ${JSON.stringify(stdout)}`);
+// Each path is one `<prefix><path>\n` record; with `only`, the text holds exactly these records.
+function assertRecords(text, prefix, paths, label, only = true) {
+  for (const path of paths) assert.ok(text.includes(`${prefix}${path}\n`), `${label}: prints ${JSON.stringify(prefix + path)}, got ${JSON.stringify(text)}`);
+  if (only) assert.equal(text.length, paths.reduce((sum, path) => sum + `${prefix}${path}\n`.length, 0), `${label}: prints nothing else, got ${JSON.stringify(text)}`);
 }
 const TMP = existsSync('/tmp') ? '/tmp' : tmpdir();
+// What a `docs/**/*.md` count of the clone holds: the files and the links whose real path is inside, and
+// every other name that ends in `.md`, outside (a link to a folder of the person included).
+const DOCS_KEPT = ['docs/a.md', 'docs/real/r.md', 'docs/inside.md', 'docs/chain-in.md'];
+const DOCS_OUT = Object.keys(ALWAYS.outside).filter((path) => path.endsWith('.md'));
 
-// Contract: B5 of the audit, raised to risk code by the PG: in `teach --from` and `analyze --satellite`,
-// a link that resolves outside the other repository is not read, and the command the text writes lists
-// it by its path. Run as written, in `sh`, over a clone under `/tmp` (a link on macOS): a link to a file
-// and to a folder of the person's machine, one that climbs with `..`, a link to a link that leads out,
-// a broken one, names with a space, quotes and a line break, a link to the parent folder and one to a
-// sibling folder whose name starts with the clone's, are all listed; a link to a file, a folder or a link
-// inside the clone is not.
-// Breaks when: the prefix test loses its slash (`"$(pwd -P)"*`, so `clone-evil/` passes as inside), the
-// command compares the logical path (`pwd` without `-P`, so every link under `/tmp` looks outside and the
-// inside ones are listed), or the broken-link guard goes (GNU `realpath` resolves a missing last part).
-// Not covered by: test/knowledge-base-git.test.mjs runs a clone with four links (inside, absolute file,
-// `..`, broken) under the system temp folder: no folder link, no link to a link, no odd name, no sibling.
-test('reaudit: the link command of teach and --satellite, run in sh as written on a real clone under /tmp, lists every link that resolves outside and none inside, in the three editions', () => {
-  for (const skill of Object.keys(LINK_STEPS)) {
-    forEachEdition(skill, (raw, edition) => {
-      const command = linkCommandOf(raw, skill);
-      withLinks(TMP, {}, ({ clone }) => {
-        if (process.platform === 'darwin') assert.notEqual(realpathSync(clone), clone, 'on macOS the clone sits under a link (/tmp)');
-        assertListsExactly(runLinkCommand(command, skill, clone), Object.keys(ALWAYS.outside), `${skill} ${edition}`);
-      });
-    });
-  }
-});
-
-// Contract: B5, "pecar por excesso, nunca deixar passar": on a machine with no `realpath`, the command
-// lists every link, the inside ones too, and still exits 0.
-// Breaks when: the test reads an empty `realpath` as inside (a `case` with a `*` arm that exits, or a
-// test on the exit code that skips the echo), so every outside link passes unlisted.
-// Not covered by: test/knowledge-base-git.test.mjs always runs with the PATH of the machine.
-test('reaudit: with no realpath on the PATH, the link command lists every link, inside ones too, in the three editions', () => {
-  for (const skill of Object.keys(LINK_STEPS)) {
-    forEachEdition(skill, (raw, edition) => {
-      const command = linkCommandOf(raw, skill);
-      withLinks(TMP, {}, ({ root, clone }) => {
-        const bin = join(root, 'bin');
-        mkdirSync(bin);
-        const find = spawnSync('sh', ['-c', 'command -v find'], { encoding: 'utf8' }).stdout.trim();
-        symlinkSync(find, join(bin, 'find'));
-        symlinkSync('/bin/sh', join(bin, 'sh'));
-        assert.notEqual(spawnSync('sh', ['-c', 'command -v realpath'], { env: { PATH: bin }, encoding: 'utf8' }).status, 0, 'no realpath on this PATH');
-        assertListsExactly(runLinkCommand(command, skill, clone, bin), [...Object.keys(ALWAYS.inside), ...Object.keys(ALWAYS.outside)], `${skill} ${edition}`);
-      });
-    });
-  }
-});
-
-// Contract: B5, the link "aparece no relatório com o caminho do link" and leaves its glob's count, which
-// the count lists by the same path (`find ... -print` prints a name as it is).
-// Breaks when (today): the command prints with `echo`, and the `echo` of `sh` (bash in POSIX mode on
-// macOS, dash on Linux) turns `\t`, `\n` and the other backslash sequences of a name into other bytes.
-// A link named `docs/back\tslash.md` (a backslash and a `t`) to a file of the person is listed as
-// `docs/back<TAB>slash.md`, a path that is not in the count, so the link stays an item, is read, and its
-// content lands in `patterns/external-*/`. `printf '%s\n' "$1"` prints the name as it is.
-// Not covered by: test/knowledge-base-git.test.mjs has no name with a backslash.
-test('reaudit: a link whose name holds a backslash is listed by its own path, in the three editions', () => {
-  for (const skill of Object.keys(LINK_STEPS)) {
-    forEachEdition(skill, (raw, edition) => {
-      const command = linkCommandOf(raw, skill);
-      withLinks(TMP, { 'docs/back\\tslash.md': ({ home }) => join(home, 'secret.md') }, ({ clone }) => {
-        assertListsExactly(runLinkCommand(command, skill, clone), [...Object.keys(ALWAYS.outside), 'docs/back\\tslash.md'], `${skill} ${edition}`);
-      });
-    });
-  }
-});
-
-// Contract: B5, "link que cai fora de `$REPO_PATH` não é lido e não vira item": after the count of each
-// glob, less what the text takes out, no item resolves outside the repository.
-// Breaks when (today): a folder link sits above a glob's root, as `.claude -> <a folder of the person>`.
-// The count command of the text (`find "$REPO_PATH/.claude/rules" ...`) walks through it, because the
-// system follows a link in the middle of a path, and takes in `.claude/rules/private.md`, a file of the
-// person. The link command lists `./.claude`, and "each leaves its glob's count" takes out only a path
-// that is in the count, which `.claude` is not, so the file stays an item, is read and lands in
-// `patterns/external-*/`. The same goes for `.cursor` and `.cursor/rules/*.mdc`. A link at a glob's root
-// or below it is safe: `find` does not follow it.
-// Not covered by: test/knowledge-base-git.test.mjs puts its links below the roots `docs/` and
-// `.claude/rules/`, never above one.
-test('reaudit: no item of the teach count resolves outside the repository when a folder link sits above a glob root, in the three editions', () => {
+// Contract: B5, R1 and R2 of the earlier rounds, as the fix rewrote them: in `teach --from`, a file is an
+// item only when its real path is inside the other repository, and every other one is printed
+// `outside: <path>` by its own name for the report; in `--satellite`, the command lists every link that
+// leads out of the clone by its path, and none that stays inside. Run as written, in `sh` and in `dash`,
+// over a clone under `/tmp` (a link on macOS): a link to a file and to a folder of the person, one that
+// climbs with `..`, a link to a link that leads out, a broken one, names with a space, quotes and a line
+// break, a link to the parent folder and one into a sibling folder whose name starts with the clone's are
+// out; a link to a file, a folder or a link inside is in, once, by its own name.
+// Breaks when: the prefix test loses its slash (`"$(realpath "$0")"*` or `"$(pwd -P)"*`, so `clone-evil/`
+// passes as inside), the root is compared by its logical path (`"$0"/*` or `pwd` without `-P`, so under
+// `/tmp` the inside files are left out), the `-print` comes before the `-exec` (every file is kept), the
+// `outside:` line goes to stdout, or the broken-link guard goes where `realpath` resolves a missing part.
+// Not covered by: test/knowledge-base-git.test.mjs builds its clone under the system temp folder with
+// one link of each of five kinds: no link to a folder or to a link, no sibling folder, no link to `..`,
+// no space, quote or line break in a name.
+test('reaudit: each teach count and the --satellite link command, run in sh and dash as written on a real clone under /tmp, keep a file only when its real path is inside and name every other by its own path, in the three editions', () => {
   forEachEdition('teach', (raw, edition) => {
-    const command = linkCommandOf(raw, 'teach');
-    const paragraph = linkParagraph(raw, 'teach');
-    const below = /\b(?:under|below|beneath|through)\b[^.]*\blinks?\b|\blinks?\b[^.]*\b(?:under|below|beneath|through)\b/i.test(paragraph);
-    const deep = blocks(raw, LINK_STEPS.teach.heading).join(' ').match(/`(find "\$REPO_PATH\/\.claude\/rules"[^`]*)`/);
-    assert.ok(deep, `${edition}: the count command for a ** glob`);
-    withLinks(TMP, { '.claude': ({ home }) => join(home, 'dotclaude') }, ({ clone }) => {
-      const listed = runLinkCommand(command, 'teach', clone).split('\n').filter(Boolean).map((path) => path.replace(/^\.\//, ''));
-      const run = spawnSync('sh', ['-c', deep[1]], { env: { PATH: process.env.PATH, REPO_PATH: clone }, encoding: 'utf8' });
-      assert.equal(run.status, 0, run.stderr);
-      const counted = run.stdout.split('\n').filter(Boolean).map((path) => path.slice(clone.length + 1));
-      const items = counted.filter((path) => !listed.includes(path) && !(below && listed.some((link) => path.startsWith(`${link}/`))));
-      const inside = realpathSync(clone);
-      for (const item of items) {
-        const real = realpathSync(join(clone, item));
-        assert.ok(real.startsWith(`${inside}/`), `${edition}: ${item} is an item and resolves to ${real}, outside the clone`);
+    const { docs } = teachCounts(raw);
+    withLinks(TMP, {}, ({ root, clone }) => {
+      if (process.platform === 'darwin') assert.notEqual(realpathSync(clone), clone, 'on macOS the clone sits under a link (/tmp)');
+      for (const shell of shells(root)) {
+        const { stdout, stderr } = runCount(shell, docs, clone);
+        assertRecords(stdout, `${clone}/`, DOCS_KEPT, `teach ${edition} ${shell.name}, the items`);
+        assertRecords(stderr, `outside: ${clone}/`, DOCS_OUT, `teach ${edition} ${shell.name}, the files outside`);
+      }
+    });
+  });
+  forEachEdition('analyze', (raw, edition) => {
+    const command = satelliteCommand(raw);
+    withLinks(TMP, {}, ({ root, clone }) => {
+      for (const shell of shells(root)) assertRecords(runSatellite(shell, command, clone), './', Object.keys(ALWAYS.outside), `--satellite ${edition} ${shell.name}`);
+    });
+  });
+});
+
+// Contract: B5, "pecar por excesso, nunca deixar passar": on a machine with no `realpath`, the teach count
+// keeps nothing and prints every file `outside:`, the inside ones too, and the `--satellite` command lists
+// every link; both exit 0.
+// Breaks when: an empty `realpath` reads as inside (a `case` arm that matches the empty word, an `||` that
+// keeps the file when `realpath` fails, a test on the exit code that skips the print), so every file
+// outside is kept or passes unlisted.
+// Not covered by: test/knowledge-base-git.test.mjs checks only that the teach count keeps nothing with no
+// `realpath`, not that each file is named for the report, and never runs the `--satellite` command
+// without `realpath`.
+test('reaudit: with no realpath on the PATH, the teach count keeps nothing and names every file outside, and the --satellite command lists every link, in the three editions', () => {
+  forEachEdition('teach', (raw, edition) => {
+    const { docs } = teachCounts(raw);
+    withLinks(TMP, {}, ({ root, clone }) => {
+      const { stdout, stderr } = runCount(bare(root), docs, clone);
+      assert.equal(stdout, '', `teach ${edition}: nothing is kept`);
+      assertRecords(stderr, `outside: ${clone}/`, [...DOCS_KEPT, ...DOCS_OUT], `teach ${edition}: every file is named`, false);
+    });
+  });
+  forEachEdition('analyze', (raw, edition) => {
+    const command = satelliteCommand(raw);
+    withLinks(TMP, {}, ({ root, clone }) => {
+      assertRecords(runSatellite(bare(root), command, clone), './', [...Object.keys(ALWAYS.inside), ...Object.keys(ALWAYS.outside)], `--satellite ${edition}`);
+    });
+  });
+});
+
+// Contract: R1 of reaudit 1: a file is named by its own path, byte for byte, in the teach count, in its
+// `outside:` line and in the `--satellite` list. The names hold what a shell can rewrite: a backslash
+// before `t`, before `n` and before `c` (the `echo` of `sh` turns the first two into a tab and a line
+// break and stops at the third), a `%` sequence a format string would read, and a leading `-`. One link
+// with a backslash stays inside and is an item by its own name.
+// Breaks when: a print goes back to `echo` (bash in POSIX mode on macOS and dash on Linux read the
+// backslash), or the name becomes the format of `printf` (`printf "outside: $1\n"`), so the path in the
+// report or in the count is not the path in the repository.
+// Not covered by: test/knowledge-base-git.test.mjs has one name with a backslash and a `t`, and no `%`,
+// `\c`, `\n` or leading `-`.
+const ODD_OUT = ['docs/back\\tslash.md', 'docs/back\\nslash.md', 'docs/stop\\cnow.md', 'docs/pct%s%n.md', 'docs/-dash.md'];
+const ODD_IN = ['docs/in\\tside.md'];
+test('reaudit: a name a shell could rewrite is printed by its own path in the teach count, its outside line and the --satellite list, in sh and dash, in the three editions', () => {
+  const extra = Object.fromEntries([...ODD_OUT.map((path) => [path, ({ home }) => join(home, 'secret.md')]), ...ODD_IN.map((path) => [path, 'a.md'])]);
+  forEachEdition('teach', (raw, edition) => {
+    const { docs } = teachCounts(raw);
+    withLinks(TMP, extra, ({ root, clone }) => {
+      for (const shell of shells(root)) {
+        const { stdout, stderr } = runCount(shell, docs, clone);
+        assertRecords(stdout, `${clone}/`, [...DOCS_KEPT, ...ODD_IN], `teach ${edition} ${shell.name}, the items`);
+        assertRecords(stderr, `outside: ${clone}/`, [...DOCS_OUT, ...ODD_OUT], `teach ${edition} ${shell.name}, the files outside`);
+      }
+    });
+  });
+  forEachEdition('analyze', (raw, edition) => {
+    const command = satelliteCommand(raw);
+    withLinks(TMP, extra, ({ root, clone }) => {
+      for (const shell of shells(root)) assertRecords(runSatellite(shell, command, clone), './', [...Object.keys(ALWAYS.outside), ...ODD_OUT], `--satellite ${edition} ${shell.name}`);
+    });
+  });
+});
+
+// Contract: R2 of reaudit 1: with a folder link above a glob's root (`.claude` or `.cursor`), no item of
+// the teach count resolves outside the repository, each file reached through a link out is printed
+// `outside:` by its own name, and a file reached through a link that stays inside is an item, once, by
+// the name under the link. `$REPO_PATH` may be the clone, the clone with a trailing slash, or a link to it
+// whose name holds a space, quotes and a `$`; a glob root that is itself a link out keeps nothing. The
+// `--satellite` command lists the folder link that leads out and not the one that stays in.
+// Breaks when: a count command loses its `-exec` (the skill and `.mdc` counts of the person come in), the
+// inside test reads `$REPO_PATH` unquoted or as a pattern (a space, a quote or a `$` in the path), or the
+// root is not resolved (`"$0"`, so a trailing slash or a link as `$REPO_PATH` leaves every item out).
+// Not covered by: test/knowledge-base-git.test.mjs sets `$REPO_PATH` only to the clone itself, has no
+// folder link above a root that stays inside, and no glob root that is a link.
+test('reaudit: with a folder link above a glob root, no item of a teach count resolves outside, each file out is named, and an inside one counts once by its own name, for every shape of $REPO_PATH, in the three editions', () => {
+  const runs = [
+    { extra: { '.claude': ({ home }) => join(home, 'dotclaude'), '.cursor': 'cursor-real' }, linksOut: ['.claude'],
+      want: { '.claude/rules': [[], ['.claude/rules/private.md']], '.claude/skills': [[], ['.claude/skills/s/SKILL.md']], '.cursor/rules': [['.cursor/rules/in.mdc'], []] } },
+    { extra: { '.claude': 'claude-real', '.cursor': ({ home }) => join(home, 'dotcursor') }, linksOut: ['.cursor'],
+      want: { '.claude/rules': [['.claude/rules/in.md'], []], '.claude/skills': [['.claude/skills/k/SKILL.md'], []], '.cursor/rules': [[], ['.cursor/rules/p.mdc']] } },
+  ];
+  forEachEdition('teach', (raw, edition) => {
+    const counts = teachCounts(raw);
+    for (const { extra, want } of runs) {
+      withLinks(TMP, extra, ({ root, clone }) => {
+        const odd = join(root, 'repo \'q\' "d" $HOME');
+        symlinkSync(clone, odd);
+        for (const repo of [clone, `${clone}/`, odd]) {
+          for (const shell of shells(root)) {
+            for (const [dir, [kept, out]] of Object.entries(want)) {
+              const label = `teach ${edition} ${shell.name} ${dir} REPO_PATH=${JSON.stringify(repo)}`;
+              const { stdout, stderr } = runCount(shell, counts[dir], repo);
+              assertRecords(stdout, `${repo}/`, kept, `${label}, the items`);
+              assertRecords(stderr, `outside: ${repo}/`, out, `${label}, the files outside`);
+            }
+          }
+        }
+      });
+    }
+    // A glob root that is a link out: the count keeps nothing.
+    withLinks(TMP, { '.claude/rules': ({ home }) => join(home, 'dotclaude', 'rules') }, ({ root, clone }) => {
+      for (const shell of shells(root)) assert.equal(runCount(shell, counts['.claude/rules'], clone).stdout, '', `teach ${edition} ${shell.name}: a root link out keeps nothing`);
+    });
+  });
+  forEachEdition('analyze', (raw, edition) => {
+    const command = satelliteCommand(raw);
+    for (const { extra, linksOut } of runs) {
+      withLinks(TMP, extra, ({ root, clone }) => {
+        const odd = join(root, 'temp \'q\' "d" $HOME');
+        symlinkSync(clone, odd);
+        for (const shell of shells(root)) assertRecords(runSatellite(shell, command, odd), './', [...Object.keys(ALWAYS.outside), ...linksOut], `--satellite ${edition} ${shell.name}`);
+      });
+    }
+  });
+});
+
+// Low (registered, not holding the verdict), R8 of reaudit 2: the teach filter prints the file outside
+// with `! printf ... >&2`, so the `-exec` fails only when that print succeeds. With stderr closed
+// (`2>&-`), the print fails, the `!` turns it into success, and every file outside is kept as an item.
+// `2>/dev/null` is safe (the print succeeds; the file stays out, unnamed). No other repository can close
+// the agent's stderr, so only the agent's own way of running the command reaches it.
+// Breaks when (today): always; it passes once the filter fails whatever the print does (`printf ...
+// >&2; exit 1`).
+test('reaudit: with stderr closed, a teach count still keeps only files whose real path is inside, in the three editions', { todo: 'low R8: `! printf` keeps every file outside when stderr is closed' }, () => {
+  forEachEdition('teach', (raw, edition) => {
+    const { docs } = teachCounts(raw);
+    withLinks(TMP, {}, ({ root, clone }) => {
+      for (const shell of shells(root)) {
+        const { stdout } = runCount(shell, `${docs} 2>&-`, clone);
+        assertRecords(stdout, `${clone}/`, DOCS_KEPT, `teach ${edition} ${shell.name}`);
+      }
+    });
+  });
+});
+
+// Low (registered, not holding the verdict), R9 of reaudit 2: a glob root that is itself a link
+// (`.claude/rules -> <a folder>`) is not followed by `find`, so the count keeps nothing and prints
+// nothing: a root link out leaves the count with no `outside:` line in the report, and a root link that
+// stays inside (`.cursor/rules -> ../cursor-real/rules`, a shared folder) drops the repository's own
+// rules from the count. Nothing of the person is read, so it holds no verdict. The inside half is older
+// than this part (the count commands of `6692f7a` start the walk the same way).
+// Breaks when (today): always; it passes once a root link is followed and its files go through the same
+// filter (`find -H`, or a step that resolves the root first).
+test('reaudit: a glob root that is a link is followed, its files outside named and its files inside counted, in the three editions', { todo: 'low R9: find does not follow a glob root that is a link' }, () => {
+  forEachEdition('teach', (raw, edition) => {
+    const counts = teachCounts(raw);
+    withLinks(TMP, { '.claude/rules': ({ home }) => join(home, 'dotclaude', 'rules'), '.cursor/rules': '../cursor-real/rules' }, ({ root, clone }) => {
+      for (const shell of shells(root)) {
+        assertRecords(runCount(shell, counts['.claude/rules'], clone).stderr, `outside: ${clone}/`, ['.claude/rules/private.md'], `teach ${edition} ${shell.name} .claude/rules`);
+        assertRecords(runCount(shell, counts['.cursor/rules'], clone).stdout, `${clone}/`, ['.cursor/rules/in.mdc'], `teach ${edition} ${shell.name} .cursor/rules`);
+      }
+    });
+  });
+});
+
+// Low (registered, not holding the verdict), R11 of reaudit 2: in `--satellite`, a folder link that stays
+// inside (`docs/guide -> ../shelf`) gives a second path to a link out under its target
+// (`shelf/x.md -> <a file of the person>`). The command lists `./shelf/x.md` and not `./docs/guide`, so
+// `docs/guide/x.md` is neither at nor under a listed path, and only the rule's own words ("a file whose
+// real path is outside the clone is not read") keep it out. Reaching it takes both links and a read by
+// that path: `rg --files`, as search tools run it by default, does not walk a folder link (measured). The
+// command is the same since `8077f8a`, before this fix.
+// Breaks when (today): always; it passes once every path the clone exposes that resolves outside is at or
+// under a listed one (a walk that follows inside folder links, as the teach filter judges each file).
+test('reaudit: a link out reached through a folder link that stays inside is at or under a path the --satellite command lists, in the three editions', { todo: 'low R11: an inside folder link aliases a link out the list names only by its other path' }, () => {
+  forEachEdition('analyze', (raw, edition) => {
+    const command = satelliteCommand(raw);
+    withLinks(TMP, { 'docs/guide': '../shelf', 'shelf/x.md': ({ home }) => join(home, 'secret.md') }, ({ root, clone }) => {
+      const path = 'docs/guide/x.md';
+      assert.ok(!realpathSync(join(clone, path)).startsWith(`${realpathSync(clone)}/`), `${edition}: ${path} resolves outside`);
+      for (const shell of shells(root)) {
+        const listed = runSatellite(shell, command, clone).split('\n').filter(Boolean).map((link) => link.replace(/^\.\//, ''));
+        assert.ok(listed.some((link) => path === link || path.startsWith(`${link}/`)), `${edition} ${shell.name}: ${path} is not at or under a listed path: ${JSON.stringify(listed)}`);
       }
     });
   });
@@ -693,16 +855,18 @@ test('reaudit: a .vibeflow/* carve-out in the global excludes file keeps analyze
   });
 });
 
-// Low (registered, not holding the verdict): a `.vibeflow/*` carve-out in a project that also tracks
-// `.vibeflow/index.md` (forced in with `git add -f`). `git check-ignore` reports a tracked path as not
-// ignored, so the condition writes the file, and its negations bring `conventions.md` and `patterns/`
-// in as untracked files the carve-out kept out.
-// Breaks when (today): always; it passes once the condition also looks at tracked base files, or the
-// text names the case.
+// Contract: R4 of reaudit 1, closed by `--no-index` in the write condition: a `.vibeflow/*` carve-out in
+// a project that also tracks `.vibeflow/index.md` (forced in with `git add -f`) keeps the rest of the base
+// out after the run, so `conventions.md` and `patterns/` do not show up as untracked files.
+// Breaks when: the condition drops `--no-index` (`git check-ignore` reports a tracked path as not
+// ignored, the condition writes the file, and its negations bring the base in), or names no check at all.
+// Not covered by: test/knowledge-base-git.test.mjs has the case in its RULE_CASES; this probe keeps the
+// status of the whole base before and after, the papers included.
 test('reaudit: a carve-out with index.md tracked keeps the rest of the base out after the run, in the three editions', () => {
   forEachEdition('analyze', (raw, edition) => {
     const c3 = gitignoreText(raw);
     const checks = [...gitignoreParagraph(raw).matchAll(/`(git check-ignore -q [^`]+)` exits (\d)/g)].map((m) => ({ command: m[1], code: Number(m[2]) }));
+    assert.ok(checks.length > 0, `${edition}: the write condition names the ignore check`);
     const s = sandbox();
     try {
       s.put('.gitignore', '.vibeflow/*\n!.vibeflow/hotfixes/\n');
@@ -715,6 +879,35 @@ test('reaudit: a carve-out with index.md tracked keeps the rest of the base out 
       const kept = checks.every(({ command, code }) => s.git(...argv(command)).status === code);
       if (!kept) s.put('.vibeflow/.gitignore', c3);
       assert.deepEqual(shown(), before, `${edition}: after the run (file ${kept ? 'not ' : ''}written)`);
+    } finally {
+      s.done();
+    }
+  });
+});
+
+// Low (registered, not holding the verdict), R10 of reaudit 2: in the same project (a `.vibeflow/*`
+// carve-out and `.vibeflow/index.md` forced in), the write condition, with `--no-index`, keeps the rule
+// and does not write the file, and the close says why ("a rule that keeps the base out, which was
+// kept"). The close's own check has no `--no-index`: `git check-ignore -q .vibeflow/index.md` exits 1 on
+// the tracked index, so the close goes on to "commit `.vibeflow/`" or to the `.git/info/exclude` line.
+// Followed, neither brings the base in (`git add .vibeflow/` skips what the carve-out ignores; the
+// exclude line untracks nothing), so the report contradicts itself and does no harm.
+// Breaks when (today): always; it passes once the close's check agrees with the condition (`--no-index`
+// there too, or the close skips its suggestion when the rule was kept).
+test('reaudit: where the write condition keeps a rule, the ignore check of the close says the base is ignored, in the three editions', { todo: 'low R10: the close checks without --no-index and suggests committing a base the rule keeps out' }, () => {
+  forEachEdition('analyze', (raw, edition) => {
+    const checks = [...gitignoreParagraph(raw).matchAll(/`(git check-ignore -q [^`]+)` exits (\d)/g)].map((m) => ({ command: m[1], code: Number(m[2]) }));
+    const close = blocks(raw, CLOSE).join(' ').match(/When `(git check-ignore -q [^`]+)` exits 0, say the knowledge base is ignored here/);
+    assert.ok(checks.length > 0 && close, `${edition}: the write condition and the close name their checks`);
+    const s = sandbox();
+    try {
+      s.put('.gitignore', '.vibeflow/*\n!.vibeflow/hotfixes/\n');
+      s.put('.vibeflow/index.md');
+      assert.equal(s.git('add', '-f', '.gitignore', '.vibeflow/index.md').status, 0);
+      assert.equal(s.git('commit', '-q', '-m', 'index forced in').status, 0);
+      for (const path of BASE) if (path !== '.vibeflow/index.md') s.put(path);
+      assert.ok(checks.every(({ command, code }) => s.git(...argv(command)).status === code), `${edition}: the condition keeps the rule`);
+      assert.equal(s.git(...argv(close[1])).status, 0, `${edition}: the close's check says the base is ignored here`);
     } finally {
       s.done();
     }
