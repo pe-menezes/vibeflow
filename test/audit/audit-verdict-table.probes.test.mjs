@@ -13,7 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -120,29 +120,65 @@ test('the re-audit keeps the stop of the gate before it runs the suite', () => {
 
 // ---------------------------------------------------------------- low and the rows
 
-// Contract: every finding has one severity, and `low` is "anything else"; the
-// table gives PARTIAL to a pattern deviation, to files over the budget and to
-// an anti-scope item done, and says `low` never lowers the verdict. An
-// unjustified deviation is not wrong behavior and not missing proof of risk
-// code, so by the severity rule it is `low`: the text has to say which of the
-// two wins, or the same clean-but-deviating code gets PASS from one model and
-// PARTIAL from another.
-// Breaks when: (this is the open finding) nothing ties the two together.
-// Not covered by: audit-verdict-contracts.test.mjs checks the rows and the
-// list of what never lowers each on its own, and rejects a table where "a
-// `low` finding gives PARTIAL"; no test reads the rows against the severities.
+// Contract: every row of the table that lowers the verdict on a finding of the
+// review (files over the budget, an anti-scope item done, an unjustified
+// deviation) has a severity that the table lets lower it, so the loop routes
+// it to a fix or to the person; and `low`, which never lowers the verdict, is
+// kept out of every row. Otherwise the same clean-but-deviating code gets PASS
+// from one model and PARTIAL from another, and a PARTIAL with only `low`
+// findings opens a fix round with nothing to fix.
+// Breaks when: the three rows lose their severity, or move to `low`, or the
+// `low` definition stops keeping the rows out ("to which a row still applies").
+// Not covered by: audit-verdict-contracts.test.mjs pins the words of the line
+// ("no row ... applies", "verdict table's ... row"); the first version of this
+// probe looked for any sentence with `low`, "row" and "applies", and accepted
+// "to which a row still applies" and the three rows moved to `low` (re-audit 1).
+// The severity line split into its three definitions, each from its backticked
+// name to the next one.
+function severityDefinitions(line) {
+  const names = ['defect', 'risk-gap', 'low'];
+  const at = names.map((n) => line.indexOf('`' + n + '` ('));
+  if (at.some((i) => i === -1)) return null;
+  const order = names.map((n, i) => ({ n, i: at[i] })).sort((a, b) => a.i - b.i);
+  return Object.fromEntries(order.map(({ n, i }, k) => [n, line.slice(i, k + 1 < order.length ? order[k + 1].i : undefined)]));
+}
+// What the table says never lowers the verdict: its backticked severities.
+function neverLowers(table) {
+  const list = /These never lower the verdict:([^.]*)/.exec(table)?.[1] ?? '';
+  return [...list.matchAll(/`([a-z-]+)`/g)].map((m) => m[1]);
+}
+const ROW_WORDS = { budget: /\bbudget\b/, 'anti-scope': /\banti-scope\b/, deviation: /\bdeviation\b/ };
+function rowsHaveALoweringSeverity(table, line) {
+  const defs = severityDefinitions(line);
+  if (!defs) return false;
+  const never = neverLowers(table);
+  if (!never.includes('low')) return false;
+  for (const word of Object.values(ROW_WORDS)) {
+    const owners = Object.entries(defs).filter(([, text]) => word.test(text)).map(([name]) => name);
+    if (owners.length !== 1 || never.includes(owners[0])) return false;
+  }
+  return /\b(no|none of the|not any|never)\b[^;.]*\brows?\b/i.test(defs.low)
+    && !Object.values(ROW_WORDS).some((word) => word.test(defs.low));
+}
+
 test('a finding marked low that also falls under a row of the table: the text says which one decides', () => {
   forEachEdition((raw, edition) => {
     const table = verdictTable(raw, edition);
     const findings = fold(between(raw, '\n## Findings\n', '\n## Output format\n', edition));
-    assert.match(table, /\bdeviation\b[^|]*\|\s*PARTIAL/, `${edition}: the deviation row`);
-    assert.match(findings, /`low` \(anything else\)/, `${edition}: low is anything else`);
-    const pieces = [table, findings].flatMap((part) => part.split(/ - |\| /)).flatMap(sentences);
-    const settles = pieces.some((s) => /`low`/.test(s)
-      && /\b(row|rows)\b/i.test(s)
-      && /\b(still|whatever|regardless|wins|decides|applies)\b/i.test(s)
-      && !/^These never lower the verdict/.test(s));
-    assert.ok(settles, `${edition}: no sentence says whether a row of the table applies to a low finding`);
+    const line = /- Severity: (.*?) - Cause:/.exec(findings)?.[1] ?? '';
+    for (const row of ['budget', 'anti-scope', 'deviation']) {
+      assert.match(table, new RegExp(`\\b${row}\\b[^|]*\\|\\s*PARTIAL`), `${edition}: the ${row} row gives PARTIAL`);
+    }
+    assert.ok(rowsHaveALoweringSeverity(table, line), `${edition}: ${line}`);
+    const scopeClause = / and a finding under the verdict table's budget, anti-scope or deviation row/;
+    assert.match(line, scopeClause, `${edition}: the mutations below change the text`);
+    assert.equal(rowsHaveALoweringSeverity(table, line.replace(/to which no row applies/, 'to which a row still applies')), false, `${edition}: rejected, low left open to a row`);
+    assert.equal(rowsHaveALoweringSeverity(table, line.replace(scopeClause, '')), false, `${edition}: rejected, the three rows with no severity`);
+    assert.equal(rowsHaveALoweringSeverity(table, line.replace(scopeClause, '').replace(/`low` \(anything else\), to which no row applies/, '`low` (anything else, a budget overrun, an anti-scope item or a deviation included), which no other row reaches')), false, `${edition}: rejected, the three rows moved to low`);
+    assert.equal(rowsHaveALoweringSeverity(table.replace(/`low`, /, ''), line), false, `${edition}: rejected, a table where low may lower the verdict`);
+    const reworded = line.replace(scopeClause, ', and an unapproved budget overrun, anti-scope item done or unjustified deviation')
+      .replace(/to which no row applies/, 'never a finding one of the rows covers');
+    assert.ok(rowsHaveALoweringSeverity(table, reworded), `${edition}: accepted, reworded: ${reworded}`);
   });
 });
 
@@ -153,7 +189,7 @@ test('a finding marked low that also falls under a row of the table: the text sa
 // package of a re-audit starts at the round commit, which holds the audited
 // work, so "the package's base" of step 4 there is the audited work itself: a
 // test the audited round broke, and the fix did not repair, fails on it too.
-// Breaks when: (this is the open finding) the re-audit runs the failing test
+// Breaks when: (F2 to F4 of the audit, closed in fix 1) the re-audit runs the failing test
 // again on the round commit and lists it as a failure that already existed;
 // after an audit that failed on the gate and never ran the tests, that is a
 // PASS over a broken test.
@@ -190,10 +226,29 @@ test('a re-audit runs a failing test again on the audit\'s base, not on the roun
       }
     });
     const item = reauditItem3(raw, edition);
-    assert.match(item, /\b(audit's|audited part's|part's|first|original) base\b|\bbase of the (audit|part)\b|\bnot the round commit\b/i,
-      `${edition}: item 3 of the re-audit says which base a failing test runs on: ${item}`);
+    assert.ok(rerunsOnTheAuditsBase(item), `${edition}: item 3 of the re-audit says a failing test runs again on the audit's base: ${item}`);
+    const named = /the audit's base \(its `Base:` line\), not the round commit/;
+    assert.match(item, named, `${edition}: the mutations below change the text`);
+    assert.equal(rerunsOnTheAuditsBase(item.replace(named, "the round commit, not the audit's base")), false, `${edition}: rejected, the two bases swapped`);
+    assert.equal(rerunsOnTheAuditsBase(item.replace(named, "the package's base")), false, `${edition}: rejected, the package's base (the round commit, in a re-audit)`);
+    assert.equal(rerunsOnTheAuditsBase(item.replace(/ A failing test runs again[^.]*\(step 4\)\./, '')), false, `${edition}: rejected, no rerun named`);
+    assert.ok(rerunsOnTheAuditsBase(item.replace(named, "the base the audit report's `Base:` line names, never on the round commit")), `${edition}: accepted, reworded`);
   });
 });
+
+// The base a failing test runs again on, in item 3 of the re-audit: what the
+// sentence names first, before a "not" or "never" that sets the other base
+// aside, has to be the audit's (not the re-audit's) and never the round commit
+// or the package's base. Pinned by what the base is, not by one wording; the
+// first version of this probe matched "not the round commit" or "audit's base"
+// anywhere and accepted the two bases swapped (re-audit 1).
+function rerunsOnTheAuditsBase(item) {
+  const sentence = sentences(item).find((s) => /\b(runs?|is run|are run) again\b|\breruns?\b/i.test(s)) ?? '';
+  const on = /\bagain on (.*)$/i.exec(sentence)?.[1] ?? '';
+  const named = on.split(/\b(?:not|never|rather than|instead of)\b/i)[0];
+  return /(?<!re-)\baudit('s| report's| report)?\b/i.test(named) && /\bbase\b|`Base:`/i.test(named)
+    && !/\bround commit\b|\bpackage('s)?\b|\bre-audit\b/i.test(named);
+}
 
 // ---------------------------------------------------------------- what "fails on the base too" means
 
@@ -201,7 +256,7 @@ test('a re-audit runs a failing test again on the audit\'s base, not on the roun
 // failure; a base that cannot run the test at all (a dependency missing in the
 // fresh worktree, a build artifact the checkout has) has not shown it, and
 // the failure stays the change's.
-// Breaks when: (this is the open finding) the step's command, run as written
+// Breaks when: (F2 to F4 of the audit, closed in fix 1) the step's command, run as written
 // without linking dependencies, makes every test that imports a package fail
 // on the base with "Cannot find package", and "one that fails on the base too"
 // excuses the change's own failure.
@@ -237,10 +292,37 @@ test('a failure is old only when the base shows the same failure, not when the b
       }
     });
     const bullet = failingBullet(raw, edition);
-    assert.match(bullet, /\bsame (failure|error|assertion|reason)\b|\bfor the same reason\b|\b(cannot|could not|does not) run\b[^.]*\bnot shown\b/i,
-      `${edition}: the bullet says the base must show the same failure: ${bullet}`);
+    assert.ok(onlyTheSameFailureIsOld(bullet), `${edition}: the bullet says only the same failure is old, and a base that cannot run shows nothing: ${bullet}`);
+    const same = / with the same failure \([^)]*\),/;
+    const cannot = /A base that cannot run the test[^.]*\./;
+    assert.match(bullet, same, `${edition}: the mutations below change the text`);
+    assert.match(bullet, cannot, `${edition}: the mutations below change the text`);
+    assert.equal(onlyTheSameFailureIsOld(bullet.replace(same, '')), false, `${edition}: rejected, any failure on the base counts as old`);
+    assert.equal(onlyTheSameFailureIsOld(bullet.replace(cannot, 'A base that cannot run the test shows the failure too.')), false, `${edition}: rejected, a base that cannot run the test shows the failure`);
+    assert.equal(onlyTheSameFailureIsOld(bullet.replace(cannot, 'A base that cannot run the test has not shown it, and the failure already existed.')), false, `${edition}: rejected, a base that cannot run makes the failure old`);
+    assert.equal(onlyTheSameFailureIsOld(bullet.replace(cannot, '')), false, `${edition}: rejected, nothing said of a base that cannot run the test`);
+    const reworded = bullet.replace(same, ', and only with the identical failure (the same test, assertion or error),')
+      .replace(cannot, 'Where the test cannot run at all on the base (a missing module or build output), the base has shown nothing: link the installed dependencies and try once more.');
+    assert.ok(onlyTheSameFailureIsOld(reworded), `${edition}: accepted, reworded: ${reworded}`);
   });
 });
+
+// The rule of the bullet, by what it does: the sentence that files a failure
+// as one that already existed asks for the same (or identical) failure; a base
+// where the test cannot run is said to have shown nothing and is never made
+// old; and what was not shown is the change's. The first version of this probe
+// took any one of the three by an alternation and accepted the bullet with
+// either half inverted (re-audit 1).
+function onlyTheSameFailureIsOld(bullet) {
+  const parts = sentences(bullet);
+  const filesOld = parts.filter((s) => /\balready existed\b/i.test(s));
+  const sameAsked = filesOld.length > 0 && filesOld.every((s) => /\b(same|identical)\b/i.test(s.split(/\balready existed\b/i)[0]));
+  const cannotRun = parts.filter((s) => /\b(cannot|can't|could not|does not|fails to) run\b/i.test(s));
+  const cannotShows = cannotRun.length > 0 && cannotRun.every((s) => /\b(not shown|shown nothing|no failure shown)\b/i.test(s)
+    && !/\balready existed\b|\bshows the failure\b|\bas old\b/i.test(s));
+  const notShownIsTheChange = /\bnot shown\b[^.;]*\b(failure of the change|the change's)\b/i.test(bullet);
+  return sameAsked && cannotShows && notShownIsTheChange;
+}
 
 // ---------------------------------------------------------------- committed work
 
@@ -248,7 +330,7 @@ test('a failure is old only when the base shows the same failure, not when the b
 // commit right before the work. The bullet finds it from `git log -- <files
 // the spec names>`; when a named file existed before the work, that log goes
 // back past the work, and its oldest commit is not the work's first.
-// Breaks when: (this is the open finding) the auditor takes the oldest commit
+// Breaks when: (F2 to F4 of the audit, closed in fix 1) the auditor takes the oldest commit
 // of that log, the base lands before the file was created, and the package
 // carries every change since then: files over the budget and old operations
 // the gate flags, none of them the work's.
@@ -277,7 +359,98 @@ test('committed work on a file older than the work: the bullet says how to tell 
       assert.ok(changed.includes('src/other.ts'), 'a base taken from the oldest commit carries files the work never touched');
     });
     const bullet = committedBullet(raw, edition);
-    assert.match(bullet, /\bbefore the work\b|\bolder than the (work|spec)\b|\bask(s)? the person\b|\bthe spec's (own )?commit\b|\bsince the spec\b/i,
-      `${edition}: the bullet says how to tell the work's first commit from older ones: ${bullet}`);
+    assert.ok(tellsTheFirstCommit(bullet), `${edition}: the bullet says how to tell the work's first commit from older ones: ${bullet}`);
+    const criterion = /the oldest commit whose message and diff do the spec's work, never one older than the work/;
+    assert.match(bullet, criterion, `${edition}: the mutations below change the text`);
+    assert.equal(tellsTheFirstCommit(bullet.replace(criterion, 'the oldest commit of that log, even one older than the work')), false, `${edition}: rejected, the oldest commit of the log`);
+    assert.equal(tellsTheFirstCommit(bullet.replace(criterion, 'the oldest commit whose message and diff do the spec\'s work')), false, `${edition}: rejected, older commits of the file not set aside`);
+    assert.equal(tellsTheFirstCommit(bullet.replace(/ or cannot tell them apart/, '')), false, `${edition}: rejected, no way out when the log does not separate them`);
+    const reworded = bullet.replace(criterion, 'the earliest commit whose message and changes belong to the spec, not an earlier commit of the same file')
+      .replace(/ or cannot tell them apart/, ', or the work\'s commits cannot be separated from older ones');
+    assert.ok(tellsTheFirstCommit(reworded), `${edition}: accepted, reworded: ${reworded}`);
+  });
+});
+
+// The rule of the bullet, by what it does: between the `git log` it names and
+// its way out, a sentence picks the work's first commit by what the commit does
+// for the spec (its message, its diff or changes) and sets aside the commits of
+// the same files from before the work; and the way out covers a log that does
+// not separate the two. The first version of this probe matched "before the
+// work" or "older than the work" anywhere and accepted the oldest commit of
+// the log "even one older than the work" (re-audit 1).
+function tellsTheFirstCommit(bullet) {
+  const log = bullet.indexOf('`git log -- <files the spec names>`');
+  const way = bullet.slice(log).search(/\bWhen the history does not show it\b/);
+  if (log === -1 || way === -1) return false;
+  const pick = bullet.slice(log, log + way);
+  const byWhatItDoes = /\b(message|diff|changes)\b[^.]*\b(spec|work)\b/i.test(pick);
+  const olderSetAside = /\b(never|not|no)\b[^.]*\b(older|earlier|before)\b[^.]*\b(work|same files?|spec)\b/i.test(pick);
+  const wayOut = /^[^.]*\b(cannot|can't|does not|fails to) (tell|separate|distinguish)\b|^[^.]*\bcannot be (told apart|separated|distinguished)\b/i.test(bullet.slice(log + way));
+  return byWhatItDoes && olderSetAside && wayOut;
+}
+
+// ---------------------------------------------------------------- the hooks of the base worktree
+
+// Contract: the worktree that step 4 adds on the base runs no hook at all,
+// wherever the person keeps their hooks: `.git/hooks`, a folder the user's
+// global git config names in `core.hooksPath`, and every hook git runs while
+// it adds a worktree (`post-checkout`, and `reference-transaction`, which runs
+// on the ref update of the new worktree's HEAD). This runs after the gate, on
+// the base, so a hook would be the project's or the person's code running in
+// an audit that promised to run only the tests.
+// Breaks when: the option is dropped, or the step trades it for a form that
+// skips only `post-checkout`, such as `git worktree add --no-checkout --detach
+// <folder> <base>` followed by a `reset --hard` in the folder: measured with
+// git 2.50.1, that add still runs `reference-transaction`.
+// Not covered by: audit-verdict-contracts.test.mjs ("the worktree add of step
+// 4 runs no hook of the project") installs only `post-checkout`, in
+// `.git/hooks` and in the project's own `core.hooksPath`, never in the user's
+// global config and never a hook of another name.
+const WORKTREE_ADD = /`(git (?:-c \S+ )*worktree add [^`]*)`/;
+const HOOKS = ['post-checkout', 'reference-transaction'];
+function hooksThatRun(argv, where, after = null) {
+  return withSandbox((box) => {
+    const ran = join(box.root, 'ran');
+    mkdirSync(ran);
+    const dir = where === 'global config' ? join(box.home, 'hooks') : join(box.repo, '.git/hooks');
+    mkdirSync(dir, { recursive: true });
+    for (const hook of HOOKS) {
+      writeFileSync(join(dir, hook), `#!/bin/sh\ntouch '${join(ran, hook)}'\n`);
+      chmodSync(join(dir, hook), 0o755);
+    }
+    if (where === 'global config') writeFileSync(join(box.home, '.gitconfig'), `[core]\n\thooksPath = ${dir}\n`);
+    const folder = join(realpathSync(mkdtempSync(join(tmpdir(), 'vibeflow-hooks-'))), 'base');
+    try {
+      const args = argv.map((token) => ({ '<folder>': folder, '<base>': box.base })[token] ?? token);
+      const added = spawnSync('git', args, { cwd: box.repo, env: box.env(), encoding: 'utf8' });
+      assert.equal(added.status, 0, added.stderr);
+      if (after) assert.equal(spawnSync('git', after, { cwd: folder, env: box.env(), encoding: 'utf8' }).status, 0, 'the step after the add');
+      assert.ok(existsSync(join(folder, 'src/rules.ts')), 'the base is checked out');
+      spawnSync('git', ['worktree', 'remove', '--force', folder], { cwd: box.repo, env: box.env(), encoding: 'utf8' });
+      return readdirSync(ran).sort();
+    } finally {
+      rmSync(dirname(folder), { recursive: true, force: true });
+    }
+  });
+}
+
+// The add that skips the checkout, then the checkout by `reset --hard`: no
+// `post-checkout`, so a test that installs only that hook sees nothing run.
+const hooksThatRunNoCheckout = (where) => hooksThatRun(['worktree', 'add', '--no-checkout', '--detach', '<folder>', '<base>'], where, ['reset', '-q', '--hard']);
+
+test('the base worktree of step 4 runs no hook, from the global config or of any name', () => {
+  for (const where of ['.git/hooks', 'global config']) {
+    assert.deepEqual(hooksThatRun(['worktree', 'add', '--detach', '<folder>', '<base>'], where), HOOKS.slice().sort(),
+      `control: a plain worktree add runs both hooks from ${where}`);
+  }
+  const noCheckout = hooksThatRunNoCheckout('.git/hooks');
+  assert.deepEqual(noCheckout, ['reference-transaction'], 'control: rejected, an add that skips only post-checkout still runs a hook');
+  forEachEdition((raw, edition) => {
+    const template = WORKTREE_ADD.exec(failingBullet(raw, edition))?.[1];
+    assert.ok(template, `${edition}: a worktree add command in step 4`);
+    const argv = template.split(' ').slice(1);
+    for (const where of ['.git/hooks', 'global config']) {
+      assert.deepEqual(hooksThatRun(argv, where), [], `${edition}: ${template} runs hooks from ${where}`);
+    }
   });
 });
