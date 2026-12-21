@@ -244,15 +244,22 @@ test('re-audit: an empty fix diff falls under the same empty-package rule', () =
   }
 });
 
-// Contract: in the verdict rules, `risk-gap` appears only in the sentence that keeps the verdict below PASS, and only `low` "does not block".
-// Breaks when: a sentence is added to the verdict rules that demotes `risk-gap` to a follow-up.
-// Not covered by: the contract test checks that the sentences are present, not that they are the only ones.
-test('verdict: in the verdict rules, risk-gap appears only in the sentence that keeps the verdict below PASS', () => {
+// Contract: in the verdict table and the verdict rules, `risk-gap` appears only in the table row that keeps the verdict below PASS, and nothing but the table's list of what never lowers the verdict says a finding does not block.
+// Breaks when: a sentence is added to the verdict table or the verdict rules that demotes `risk-gap` to a follow-up.
+// Not covered by: the contract test checks that the row is present, not that it is the only place.
+test('verdict: in the verdict table and rules, risk-gap appears only in the row that keeps the verdict below PASS', () => {
   for (const [name, path] of Object.entries(EDITIONS)) {
-    const rules = section(edition(path), '## Verdict rules', '## Re-audit mode');
-    const sentences = rules.split(/(?<=\.)\s/).filter((sentence) => sentence.includes('`risk-gap`'));
-    assert.deepEqual(sentences.map((sentence) => /keeps the verdict below PASS/.test(sentence)), [true], `${name}: ${sentences.join(' | ')}`);
-    assert.doesNotMatch(rules.replace(/A `low` finding goes to `### Follow-ups` and does not block\./, ''), /does not block/, `${name}: only low is non-blocking`);
+    const text = edition(path);
+    const table = text.slice(text.indexOf('## Verdict table'), text.indexOf('## Independence and the loop kit'));
+    const rules = section(text, '## Verdict rules', '## Re-audit mode');
+    const rows = table.split('\n').filter((line) => line.startsWith('|'));
+    const prose = table.slice(table.lastIndexOf('|') + 1).replace(/\s+/g, ' ').split(/(?<=\.)\s/);
+    const naming = [...rows, ...prose, ...rules.split(/(?<=\.)\s/)].filter((piece) => piece.includes('`risk-gap`'));
+    assert.deepEqual(naming, ['| an open `defect` or `risk-gap` | PARTIAL |'], `${name}: ${naming.join(' | ')}`);
+    const notLowering = prose.filter((sentence) => /never lower|does not block/.test(sentence));
+    assert.equal(notLowering.length, 1, `${name}: one list of what never lowers the verdict`);
+    assert.doesNotMatch(notLowering[0], /risk-gap|defect/, `${name}: the list leaves risk-gap and defect out: ${notLowering[0]}`);
+    assert.doesNotMatch(rules, /does not block|never lower/, `${name}: the verdict rules demote nothing`);
   }
 });
 
@@ -268,9 +275,9 @@ test('critical gate: an unresolved CRITICAL or HIGH finding fails the audit and 
     assert.match(effect('WARNING'), /^caps the verdict at \*\*PARTIAL\*\*/, `${name}: WARNING caps the verdict at PARTIAL`);
     assert.ok(effect('INFO') !== '' && !/FAIL|PARTIAL/.test(effect('INFO')), `${name}: INFO is a note, not a verdict`);
     assert.match(mapping, /CRITICAL\/HIGH require a non-empty justification/, `${name}: a CRITICAL or HIGH override needs a reason`);
-    const rules = section(text, '## Verdict rules', '## Re-audit mode');
-    assert.match(rules, /Any unresolved CRITICAL or HIGH Critical Gate finding → FAIL, exactly like a failing test; an unresolved WARNING caps the verdict at PARTIAL\./,
-      `${name}: the verdict rule fails CRITICAL and HIGH and caps WARNING`);
+    const rows = text.slice(text.indexOf('## Verdict table'), text.indexOf('## Independence and the loop kit')).split('\n');
+    assert.ok(rows.includes('| an unresolved CRITICAL or HIGH gate finding | FAIL |'), `${name}: the verdict table fails CRITICAL and HIGH`);
+    assert.ok(rows.includes('| an unresolved WARNING gate finding | PARTIAL |'), `${name}: the verdict table caps WARNING at PARTIAL`);
   }
 });
 
@@ -463,7 +470,7 @@ test('empty package: the standalone exit names the three cases it excludes, so a
     const start = step1.indexOf('- A standalone audit');
     assert.ok(start !== -1, `${name}: the standalone bullet`);
     const bullet = step1.slice(start, step1.indexOf('- An empty package'));
-    assert.match(bullet, /^- A standalone audit \(no loop part, no `--package`, no `--base`\) whose default diff is empty because the work is already committed on the default branch runs over the code as before/,
+    assert.match(bullet, /^- A standalone audit \(no loop part, no `--package`, no `--base`\) whose default diff is empty because the work is already committed on the default branch first takes as base the parent of the work's first commit[^]*runs over the code as before/,
       `${name}: the exit is for a standalone audit only`);
     const reaudit = section(edition(path), '## Re-audit mode', '## Consolidation mode');
     assert.doesNotMatch(reaudit, /runs over the code|Review package: none \(no uncommitted/, `${name}: the re-audit has no such exit`);
@@ -517,7 +524,7 @@ test('artifacts: a new spec left untracked is not a change, so work committed on
     const step1 = section(text, '1. **Review package**', '2. **Spec**');
     assert.match(step1, /A change only under `\.vibeflow\/` is an EMPTY PACKAGE, so work committed on the default branch plus a new spec left untracked takes the committed-work case below\./,
       `${name}: a lone spec over committed work takes the committed-work case`);
-    assert.ok(step1.indexOf('takes the committed-work case below') < step1.indexOf('already committed on the default branch runs over the code as before'),
+    assert.ok(step1.indexOf('takes the committed-work case below') < step1.indexOf('already committed on the default branch first takes as base'),
       `${name}: the committed-work case comes after the sentence that points at it`);
     const command = commandOf(text, ...STEP1);
     withSandbox((box) => {
@@ -548,8 +555,8 @@ test('left out: the lists the package writes when it leaves file diffs out are t
     const step = section(text, 'a. **Read the diff from the review package**', 'b. **Match each changed line');
     const markers = [...new Set([...step.matchAll(/`(TRUNCATED|WITHHELD)`/g)].map((match) => match[1]))].sort();
     assert.deepEqual(markers, ['TRUNCATED', 'WITHHELD'], `${name}: step 4a names both lists`);
-    const gitCommand = /`(git diff <base> -- <path>)` \(`<base>` is the package's base\) for a tracked file/.exec(step)?.[1];
-    assert.ok(gitCommand, `${name}: step 4a names the git command for a tracked file`);
+    const gitCommand = /`(git diff --no-textconv --no-ext-diff <base> -- <path>)` \(`<base>` is the package's base\) for a tracked file/.exec(step)?.[1];
+    assert.ok(gitCommand, `${name}: step 3a names the git command for a tracked file`);
     assert.match(step, /the file itself for an untracked one/, `${name}: and the file itself for an untracked one`);
     const command = commandOf(text, ...STEP1);
     withSandbox((box) => {
@@ -591,8 +598,8 @@ test('left out: each file under TRUNCATED or WITHHELD, tracked or untracked, com
   for (const [name, path] of Object.entries(EDITIONS)) {
     const text = edition(path);
     const step = section(text, 'a. **Read the diff from the review package**', 'b. **Match each changed line');
-    const gitCommand = /`(git diff <base> -- <path>)`/.exec(step)?.[1];
-    assert.ok(gitCommand, `${name}: step 4a names the git command for a tracked file`);
+    const gitCommand = /`(git diff --no-textconv --no-ext-diff <base> -- <path>)`/.exec(step)?.[1];
+    assert.ok(gitCommand, `${name}: step 3a names the git command for a tracked file`);
     assert.match(step, /the file itself for an untracked one \(the package's `## New files` names those\)/, `${name}: and how to tell an untracked file`);
     const command = commandOf(text, ...STEP1);
     withSandbox((box) => {

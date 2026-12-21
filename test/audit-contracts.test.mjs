@@ -39,8 +39,9 @@ const INSTALL_HINT = {
 
 const FINDING_LINE =
   '- [<id>] <severity> · <cause> · confidence <high|medium|low> — <what> — evidence: <file:line or failing test> — probe: <path::case | report only>';
+// What it does to the verdict is said once, in the verdict table.
 const COVERED_GAP =
-  'a proof gap that the auditor\'s own probe already closes, with the probe entering the suite with its three pruning answers, is reported as `closed-by-probe` and does not hold the verdict by itself';
+  'a proof gap that the auditor\'s own probe already closes, with the probe entering the suite with its three pruning answers, is reported as `closed-by-probe`.';
 
 function read(path) {
   return readFileSync(join(ROOT, path), 'utf8');
@@ -97,9 +98,10 @@ test('--base names the base, and a standalone audit over committed work runs as 
     assert.match(content, /`--base <ref>`/, `${edition}: --base flag`);
     assert.match(content, /`Review package: none \(no uncommitted or branch change; --base <ref> audits committed work\)`/,
       `${edition}: header value of the standalone audit over committed work`);
-    assert.match(content, /already committed on the default branch[^.]*runs over the code as before/i,
-      `${edition}: the standalone audit over committed work runs over the code`);
-    assert.match(content, /Critical Gate section says (that )?no diff was scanned/i, `${edition}: the gate says no diff was scanned`);
+    assert.match(content, /already committed on the default branch first takes as base the parent of the work's first commit/i,
+      `${edition}: the standalone audit over committed work looks for its base in the history first`);
+    assert.match(content, /With no file named, it runs over the code as before\./, `${edition}: with nothing to read, it runs over the code`);
+    assert.match(content, /When step 1 ran over the code, the `No diff scanned` line stands in place of the `Scanned:` line/i, `${edition}: the gate says no diff was scanned`);
     const rule = /- An empty package[\s\S]*?proven nothing\./.exec(content)?.[0] ?? '';
     for (const expected of [/a loop part/, /a given `--package`/, /a given `--base <ref>`/, /a re-audit/]) {
       assert.match(rule, expected, `${edition}: the empty-package rule names ${expected}`);
@@ -196,12 +198,12 @@ test('the Critical Gate reads with git every file the package left out, and the 
   forEachEdition((content, edition, raw) => {
     const from = raw.indexOf(GATE_READ[0]);
     const to = raw.indexOf(GATE_READ[1], from);
-    assert.ok(from !== -1 && to !== -1, `${edition}: step 4a`);
+    assert.ok(from !== -1 && to !== -1, `${edition}: step 3a`);
     steps[edition] = raw.slice(from, to);
     const step = flat(steps[edition]);
     assert.match(step, /a `TRUNCATED` or `WITHHELD` list at its top/, `${edition}: both lists the package writes at its top`);
     assert.match(step, /read each listed file with git before matching the catalog/, `${edition}: read before matching`);
-    assert.match(step, /`git diff <base> -- <path>` \(`<base>` is the package's base\) for a tracked file/,`${edition}: a tracked file through git diff`);
+    assert.match(step, /`git diff --no-textconv --no-ext-diff <base> -- <path>` \(`<base>` is the package's base\) for a tracked file/,`${edition}: a tracked file through git diff, without textconv or an external diff`);
     assert.match(step, /the file itself for an untracked one/, `${edition}: an untracked file read as it is`);
     assert.match(step, /`Left out of the package: <n> file\(s\), read with git`/, `${edition}: the report line`);
     assert.match(step, /`Left out of the package: none`/, `${edition}: the report line with nothing left out`);
@@ -210,7 +212,7 @@ test('the Critical Gate reads with git every file the package left out, and the 
     assert.ok(gate.split('\n').some((line) => line.trim() === 'Left out of the package: <n> file(s), read with git | none'),
       `${edition}: the report template carries the line`);
   });
-  assert.deepEqual(parityGaps(steps), [], 'step 4a reads the same in the three editions');
+  assert.deepEqual(parityGaps(steps), [], 'step 3a reads the same in the three editions');
 });
 
 // A file under WITHHELD holds a line that looks like a secret, and the report
@@ -219,15 +221,19 @@ test('the Critical Gate reads with git every file the package left out, and the 
 const WITHHELD_CITE =
   'A line from a file listed under `WITHHELD` is cited, in the report and in its prompt pack, by its path, its line number and the rule it matched, never by its text: the report lives in `.vibeflow/audits/`, a folder the project may commit.';
 
-test('a withheld line is cited by path, line and rule, never by its text, in step 4a and where findings are written', () => {
+// The citing rules are said once, in step 3a, and the findings rules send the
+// writer of a finding line there.
+const CITE_POINTER = /What the package withheld or took out is cited as step 3a says\./;
+
+test('a withheld line is cited by path, line and rule, never by its text, in step 3a, and where findings are written points there', () => {
   forEachEdition((content, edition, raw) => {
     const from = raw.indexOf(GATE_READ[0]);
     const to = raw.indexOf(GATE_READ[1], from);
-    assert.ok(flat(raw.slice(from, to)).includes(WITHHELD_CITE), `${edition}: step 4a says how to cite a withheld line`);
+    assert.ok(flat(raw.slice(from, to)).includes(WITHHELD_CITE), `${edition}: step 3a says how to cite a withheld line`);
     const findings = /## Findings\n([\s\S]*?)\n## Output format/.exec(raw)?.[1] ?? '';
     assert.ok(findings, `${edition}: the findings section`);
-    assert.ok(flat(findings).includes(WITHHELD_CITE), `${edition}: the findings rules say the same, word for word`);
-    assert.equal(count(content, WITHHELD_CITE), 2, `${edition}: the sentence, word for word, in those two places only`);
+    assert.match(flat(findings), CITE_POINTER, `${edition}: the findings rules point at step 3a`);
+    assert.equal(count(content, WITHHELD_CITE), 1, `${edition}: the sentence, word for word, in step 3a only`);
   });
 });
 
@@ -238,18 +244,17 @@ test('a withheld line is cited by path, line and rule, never by its text, in ste
 const HEADER_CITE =
   'The same goes for what the package took out of its header: a commit it shows without a subject is cited by its short hash, never by its subject, and a path it took out is cited by the package section where the note in its place appears, never by its name.';
 
-test('a commit shown without its subject is cited by its short hash, and a path taken out by the package section of its note, in step 4a and where findings are written', () => {
+test('a commit shown without its subject is cited by its short hash, and a path taken out by the package section of its note, in step 3a, and where findings are written points there', () => {
   forEachEdition((content, edition, raw) => {
     const from = raw.indexOf(GATE_READ[0]);
     const to = raw.indexOf(GATE_READ[1], from);
     const step = flat(raw.slice(from, to));
     const findings = flat(/## Findings\n([\s\S]*?)\n## Output format/.exec(raw)?.[1] ?? '');
-    for (const [where, text] of [['step 4a', step], ['the findings rules', findings]]) {
-      assert.match(text, /a commit it shows without a subject is cited by its short hash, never by its subject/, `${edition}: ${where} cites a commit by its short hash`);
-      assert.match(text, /a path it took out is cited by the package section where the note in its place appears, never by its name/, `${edition}: ${where} cites a path by the section of its note`);
-      assert.ok(text.includes(`${WITHHELD_CITE} ${HEADER_CITE}`), `${edition}: ${where} follows the withheld-line rule with the header rule, word for word`);
-    }
-    assert.equal(count(content, HEADER_CITE), 2, `${edition}: the sentence, word for word, in those two places only`);
+    assert.match(step, /a commit it shows without a subject is cited by its short hash, never by its subject/, `${edition}: step 3a cites a commit by its short hash`);
+    assert.match(step, /a path it took out is cited by the package section where the note in its place appears, never by its name/, `${edition}: step 3a cites a path by the section of its note`);
+    assert.ok(step.includes(`${WITHHELD_CITE} ${HEADER_CITE}`), `${edition}: step 3a follows the withheld-line rule with the header rule, word for word`);
+    assert.match(findings, CITE_POINTER, `${edition}: the findings rules point at step 3a`);
+    assert.equal(count(content, HEADER_CITE), 1, `${edition}: the sentence, word for word, in step 3a only`);
   });
 });
 
@@ -265,10 +270,9 @@ test('a line of a file whose path the package took out is cited by the section o
     const to = raw.indexOf(GATE_READ[1], from);
     const step = flat(raw.slice(from, to));
     const findings = flat(/## Findings\n([\s\S]*?)\n## Output format/.exec(raw)?.[1] ?? '');
-    for (const [where, text] of [['step 4a', step], ['the findings rules', findings]]) {
-      assert.ok(text.includes(`${HEADER_CITE} ${PATHLESS_LINE_CITE}`), `${edition}: ${where} follows the header rule with the rule for a line of such a file, word for word`);
-    }
-    assert.equal(count(content, PATHLESS_LINE_CITE), 2, `${edition}: the sentence, word for word, in those two places only`);
+    assert.ok(step.includes(`${HEADER_CITE} ${PATHLESS_LINE_CITE}`), `${edition}: step 3a follows the header rule with the rule for a line of such a file, word for word`);
+    assert.match(findings, CITE_POINTER, `${edition}: the findings rules point at step 3a`);
+    assert.equal(count(content, PATHLESS_LINE_CITE), 1, `${edition}: the sentence, word for word, in step 3a only`);
   });
 });
 
@@ -306,7 +310,7 @@ test('the report carries the loop header, a pending verdict until the last stage
 // --------------------------------------------------------- findings, verdict
 
 test('every finding uses the finding line, and the verdict maps severity and cause', () => {
-  forEachEdition((content, edition) => {
+  forEachEdition((content, edition, raw) => {
     assert.equal(count(content, FINDING_LINE), 1, `${edition}: the finding line, word for word, once`);
     assert.match(content, /`defect` \(wrong behavior\)/, `${edition}: defect defined`);
     assert.match(content, /`risk-gap` \(code right, proof missing, in risk code\)/, `${edition}: risk-gap defined`);
@@ -314,8 +318,10 @@ test('every finding uses the finding line, and the verdict maps severity and cau
     for (const cause of ['spec', 'implementation', 'proof', 'fix']) {
       assert.match(content, new RegExp(`\`${cause}\` \\(`), `${edition}: cause ${cause} defined`);
     }
-    assert.match(content, /open `defect` or `risk-gap` keeps the verdict below PASS/, `${edition}: open defect or risk-gap blocks PASS`);
-    assert.match(content, /`low` finding goes to `### Follow-ups` and does not block/, `${edition}: low does not block`);
+    const table = /## Verdict table\n([\s\S]*?)\n## /.exec(raw)?.[1] ?? '';
+    assert.match(table, /^\| an open `defect` or `risk-gap` \| PARTIAL \|$/m, `${edition}: open defect or risk-gap blocks PASS`);
+    assert.match(flat(table), /These never lower the verdict: `low`, `closed-by-probe`,/, `${edition}: low and closed-by-probe do not block`);
+    assert.match(content, /`low` finding goes to `### Follow-ups`/, `${edition}: low goes to the follow-ups`);
     assert.match(content, /`spec`-cause finding goes to the human or to a recorded spec amendment, never straight to a fix/,
       `${edition}: spec cause routed away from the fix`);
     assert.equal(count(content, COVERED_GAP), 1, `${edition}: the covered-gap rule, word for word, once`);
@@ -632,12 +638,12 @@ test('audit --reaudit audits the fix diff only and writes its own report', () =>
     assert.match(reaudit, /`--reaudit <round-commit>`/, `${edition}: --reaudit flag`);
     assert.match(reaudit, /review-package\.mjs <project root> <round-commit>/, `${edition}: the package starts at the round commit`);
     assert.match(reaudit, /the fix diff only/i, `${edition}: fix diff only`);
-    assert.match(reaudit, /runs? the suite and the audit's probes; a failing test is FAIL/i, `${edition}: suite and probes run with the usual failure rule`);
+    assert.match(reaudit, /runs? the suite and the audit's probes\. A failing test runs again on the first audit's `Base:`, never a round commit \(step 4\)/i, `${edition}: suite and probes run with the usual failure rule, on the audit's base`);
     assert.match(reaudit, /closes or keeps each open finding with its proof/i, `${edition}: each open finding judged with proof`);
     assert.match(reaudit, /new defects in the fix diff only/i, `${edition}: new defects only in the fix diff`);
     assert.match(reaudit, /full audit only when the fix left the findings' scope, saying why/i, `${edition}: full audit only out of scope`);
     assert.match(reaudit, /`<feature>-<part>-reaudit-<n>\.md`/, `${edition}: re-audit report path`);
-    assert.match(reaudit, /the same verdict rules/, `${edition}: the re-audit uses the same verdict rules`);
+    assert.match(reaudit, /the same verdict table/, `${edition}: the re-audit uses the same verdict table`);
   });
 });
 
@@ -718,14 +724,14 @@ test('the existing audit contracts still match in every edition', () => {
 const PROTECTED = {
   'consolidate-hotfixes intro': ['With `--consolidate-hotfixes` in the input', 'jump to Consolidation mode below.'],
   'Critical Gate catalog, overrides and verdict mapping': ['b. **Match each changed line', 'treat it as an override.'],
-  'Critical Gate verdict rule': ['- Any unresolved CRITICAL or HIGH Critical Gate finding', 'written justification.'],
+  'verdict table': ['## Verdict table', 'outside this table changes it.'],
   'hotfix docs line': ['When `.vibeflow/hotfixes/` holds hotfix docs', 'no line.'],
   'consolidation mode': ['## Consolidation mode — `--consolidate-hotfixes`', 'Sections with nothing to list are omitted.'],
 };
 const SAME_IN_ALL = [
   'consolidate-hotfixes intro',
   'Critical Gate catalog, overrides and verdict mapping',
-  'Critical Gate verdict rule',
+  'verdict table',
   'consolidation mode',
 ];
 
@@ -765,7 +771,7 @@ test('protected blocks: the parity check catches a one-byte change in one editio
     assert.equal(gaps.length, 1, `sample: one changed byte in "${name}" is one gap`);
     assert.match(gaps[0], new RegExp(`^copilot differs from shared at offset ${at}:`), `sample: the gap names the edition and the byte`);
   }
-  const [start, end] = PROTECTED['Critical Gate verdict rule'];
+  const [start, end] = PROTECTED['verdict table'];
   assert.equal(protectedBlock('no markers here', [start, end]).problem, 'does not start', 'sample: a missing block');
   assert.equal(protectedBlock(`${start} ${start} ${end}`, [start, end]).problem, 'starts more than once', 'sample: a doubled block');
   assert.equal(protectedBlock(`${start} and no end`, [start, end]).problem, 'does not end', 'sample: an unterminated block');
