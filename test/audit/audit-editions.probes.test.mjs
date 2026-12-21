@@ -470,7 +470,7 @@ test('empty package: the standalone exit names the three cases it excludes, so a
     const start = step1.indexOf('- A standalone audit');
     assert.ok(start !== -1, `${name}: the standalone bullet`);
     const bullet = step1.slice(start, step1.indexOf('- An empty package'));
-    assert.match(bullet, /^- A standalone audit \(no loop part, no `--package`, no `--base`\) whose default diff is empty because the work is already committed on the default branch runs over the code as before/,
+    assert.match(bullet, /^- A standalone audit \(no loop part, no `--package`, no `--base`\) whose default diff is empty because the work is already committed on the default branch first takes as base the parent of the work's first commit[^]*runs over the code as before/,
       `${name}: the exit is for a standalone audit only`);
     const reaudit = section(edition(path), '## Re-audit mode', '## Consolidation mode');
     assert.doesNotMatch(reaudit, /runs over the code|Review package: none \(no uncommitted/, `${name}: the re-audit has no such exit`);
@@ -524,7 +524,7 @@ test('artifacts: a new spec left untracked is not a change, so work committed on
     const step1 = section(text, '1. **Review package**', '2. **Spec**');
     assert.match(step1, /A change only under `\.vibeflow\/` is an EMPTY PACKAGE, so work committed on the default branch plus a new spec left untracked takes the committed-work case below\./,
       `${name}: a lone spec over committed work takes the committed-work case`);
-    assert.ok(step1.indexOf('takes the committed-work case below') < step1.indexOf('already committed on the default branch runs over the code as before'),
+    assert.ok(step1.indexOf('takes the committed-work case below') < step1.indexOf('already committed on the default branch first takes as base'),
       `${name}: the committed-work case comes after the sentence that points at it`);
     const command = commandOf(text, ...STEP1);
     withSandbox((box) => {

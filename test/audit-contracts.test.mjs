@@ -98,9 +98,10 @@ test('--base names the base, and a standalone audit over committed work runs as 
     assert.match(content, /`--base <ref>`/, `${edition}: --base flag`);
     assert.match(content, /`Review package: none \(no uncommitted or branch change; --base <ref> audits committed work\)`/,
       `${edition}: header value of the standalone audit over committed work`);
-    assert.match(content, /already committed on the default branch[^.]*runs over the code as before/i,
-      `${edition}: the standalone audit over committed work runs over the code`);
-    assert.match(content, /Critical Gate section says (that )?no diff was scanned/i, `${edition}: the gate says no diff was scanned`);
+    assert.match(content, /already committed on the default branch first takes as base the parent of the work's first commit/i,
+      `${edition}: the standalone audit over committed work looks for its base in the history first`);
+    assert.match(content, /With no file named, it runs over the code as before\./, `${edition}: with nothing to read, it runs over the code`);
+    assert.match(content, /When step 1 ran over the code, the `No diff scanned` line stands in place of the `Scanned:` line/i, `${edition}: the gate says no diff was scanned`);
     const rule = /- An empty package[\s\S]*?proven nothing\./.exec(content)?.[0] ?? '';
     for (const expected of [/a loop part/, /a given `--package`/, /a given `--base <ref>`/, /a re-audit/]) {
       assert.match(rule, expected, `${edition}: the empty-package rule names ${expected}`);
