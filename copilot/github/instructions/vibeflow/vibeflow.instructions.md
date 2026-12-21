@@ -39,9 +39,10 @@ prompt regardless of size.
 
 Read `.vibeflow/index.md` for project context, `.vibeflow/conventions.md` for
 coding standards, and the pattern docs the task touches — then build the output
-on their real patterns. In installed projects `.vibeflow/` is gitignored, and
-IDE search, grep, and glob respect `.gitignore`: they miss the directory and
-report it as absent. Open these files directly by path.
+on their real patterns. In installed projects `.vibeflow/` may be ignored by
+git, in whole or in part, and IDE search, grep, and glob respect `.gitignore`:
+they can miss these files and report them as absent. Open these files directly
+by path.
 
 ## Guardrails
 
