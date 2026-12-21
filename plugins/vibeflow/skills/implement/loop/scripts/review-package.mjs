@@ -283,7 +283,7 @@ function splitDiff(diff) {
 // Each changed tracked file as `git diff --numstat -z` gives it: every path whole, never cut
 // short, and a rename as its two paths, never the `dir/{old => new}` form of --stat.
 function changedFiles(dir, base) {
-  const fields = git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--numstat', '-z', base, ...ARTIFACT_PATHSPEC]).split('\0');
+  const fields = git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--submodule=short', '--numstat', '-z', base, ...ARTIFACT_PATHSPEC]).split('\0');
   const files = [];
   for (let i = 0; i < fields.length; i += 1) {
     const counts = /^(-|\d+)\t(-|\d+)\t([\s\S]*)$/.exec(fields[i]);
@@ -359,7 +359,9 @@ function build({ dir: dirArg, base, out, maxBytes }) {
   const commits = git(dir, ['log', '--no-ext-diff', '--no-textconv', '--format=%h %s', `${base}..HEAD`, ...ARTIFACT_PATHSPEC]);
   // Explicit prefixes: splitDiff reads `a/<path>`, and diff.noprefix or diff.mnemonicPrefix in
   // the user's config would otherwise change them and leave the cap naming files as "?".
-  const diff = git(dir, ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', '-U10', base, ...ARTIFACT_PATHSPEC]);
+  // --submodule=short: under diff.submodule=diff git runs a submodule's own diff without
+  // --no-textconv, so its driver would decrypt; the short form is the commit line numstat counts.
+  const diff = git(dir, ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/', '-U10', base, ...ARTIFACT_PATHSPEC]);
 
   // Empty means nothing changed outside .vibeflow/: a new spec alone is not work to audit.
   const changedOutside = git(dir, ['log', '--no-ext-diff', '--no-textconv', '--oneline', `${base}..HEAD`, ...OUTSIDE_VIBEFLOW]).trim()
@@ -395,7 +397,7 @@ function build({ dir: dirArg, base, out, maxBytes }) {
     ...untracked.map((path) => {
       // Never read: its diff would be the clear text on disk.
       if (inClear.has(path)) return { path, text: '', heading: `## New file: ${path}`, inClear: inClear.get(path), bytes: diskBytes(resolve(dir, path)) };
-      const text = git(dir, ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', '--no-index', '--', '/dev/null', path], { okStatuses: [0, 1] });
+      const text = git(dir, ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/', '--no-index', '--', '/dev/null', path], { okStatuses: [0, 1] });
       return { path, text: text || '(empty file)\n', heading: `## New file: ${path}` };
     }),
   ];

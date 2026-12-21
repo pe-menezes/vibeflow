@@ -283,7 +283,7 @@ test('a 30 MB new file under a filter is withheld with its size on disk, unread'
 // Breaks when: the content diff leaves --submodule to the user's config: git runs the submodule's
 // own diff without the parent's --no-textconv, and its textconv decrypts.
 // Not covered by: no executor case has a submodule.
-test('an encrypted file inside a submodule stays encrypted under diff.submodule=diff', { todo: 'open gap: git does not pass --no-textconv to the diff it runs inside a submodule, and the content diff does not set --submodule' }, () => {
+test('an encrypted file inside a submodule stays encrypted under diff.submodule=diff', () => {
   withSandbox((box) => {
     addPrograms(box);
     const upstream = join(box.root, 'upstream');
