@@ -233,6 +233,10 @@ test('orchestrator.md: every round is committed once it passes, by explicit path
   // The branch is checked inside the commit step itself.
   assert.match(commits, /Confirm the current branch is the feature branch recorded in the ledger, never the default branch; on any other branch, stop and ask/, 'the branch is confirmed before every commit');
   assert.match(commits, /Read the full `git status`/, 'the full status before the commit');
+  // With `.vibeflow/.gitignore`, the folder is half in git: only the artifact files git does not
+  // ignore are committed, because `git add -- <ignored path>` exits 1.
+  assert.match(commits, /the loop's artifact files the status lists \(git leaves out the ones it ignores/, 'the artifact files committed are the ones git does not ignore');
+  assert.doesNotMatch(commits, /artifact files when `\.vibeflow\/` is tracked/, 'not every artifact file of a tracked .vibeflow/');
   // Add then commit, both by explicit path.
   assert.ok(commits.includes('`git add -- <paths>`, then `git commit -- <paths>`'), 'git add -- <paths> before git commit -- <paths>');
   assert.match(commits, /a new file is unknown to git until it is added/, 'why the add is needed');
