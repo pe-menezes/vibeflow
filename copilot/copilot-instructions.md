@@ -15,7 +15,7 @@
 
 This repo uses Vibeflow. See `.github/instructions/vibeflow/vibeflow.instructions.md` for the full methodology, guardrails, and available prompts.
 
-Before any non-trivial task, follow: `discover → analyze → gen-spec → prompt-pack → implement → audit`.
+Before any non-trivial task, follow: `analyze → discover → gen-spec → prompt-pack → implement → audit`.
 
 Before any task, read `.vibeflow/index.md` and `.vibeflow/conventions.md` (if they exist).
 <!-- vibeflow:end -->

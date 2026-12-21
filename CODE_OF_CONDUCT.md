@@ -33,7 +33,7 @@ Examples of unacceptable behavior:
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the project maintainer at **pedro@vibeflow.dev** (or via GitHub
+reported to the project maintainer at **pedromenezesrs@gmail.com** (or via GitHub
 Discussions). All complaints will be reviewed and investigated promptly and
 fairly.
 
