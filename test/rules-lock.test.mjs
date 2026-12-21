@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -378,6 +378,293 @@ test('--help describes the spec lock, the Decision: by hash, and the exit codes'
   });
 });
 
+// --- one lock per spec: the parts of a split feature share one ledger ---
+
+// Two parts, each with its own spec, written and recorded in one scratch ledger.
+function twoParts(dir) {
+  const one = join(dir, 'feature-part-1.md');
+  const two = join(dir, 'feature-part-2.md');
+  const ledger = join(dir, '.vibeflow/loop/feature.md');
+  mkdirSync(dirname(ledger), { recursive: true });
+  writeFileSync(one, `${SPEC}Part 1.\n`);
+  writeFileSync(two, `${SPEC}Part 2.\n`);
+  return { one, two, ledger };
+}
+
+// Breaks when: the lock of one part's spec is read as the lock of another part's, so the second part of a split feature cannot record or check in the feature's ledger.
+test('two parts lock their own specs in the same ledger, and an amendment of part 2 leaves the lock of part 1 alone', () => {
+  scratch((dir) => {
+    const { one, two, ledger } = twoParts(dir);
+    const first = run(dir, 'record', one, ledger);
+    assert.equal(first.status, 0, first.out);
+    assert.equal(run(dir, 'check', one, ledger).status, 0);
+    const second = run(dir, 'record', two, ledger);
+    assert.equal(second.status, 0, `part 2 records in the ledger of part 1:\n${second.out}`);
+    const lockOne = `Spec lock: ${sha(readFileSync(one, 'utf8'))} ${one}`;
+    const lockTwo = `Spec lock: ${sha(readFileSync(two, 'utf8'))} ${two}`;
+    assert.deepEqual(lockLines(ledger), [lockOne, lockTwo]);
+    for (const spec of [one, two]) {
+      const check = run(dir, 'check', spec, ledger);
+      assert.equal(check.status, 0, `${spec}:\n${check.out}`);
+      assert.match(check.stdout, /Spec lock holds/);
+    }
+
+    const amended = `${readFileSync(two, 'utf8')}An approved amendment.\n`;
+    writeFileSync(two, amended);
+    const refused = run(dir, 'check', two, ledger);
+    assert.equal(refused.status, 1, `part 2 changed without a decision:\n${refused.out}`);
+    assert.equal(run(dir, 'check', one, ledger).status, 0, 'part 1 still holds');
+    appendFileSync(ledger, `Decision: amend part 2 — sha256 ${sha(amended)}\n`);
+    assert.equal(run(dir, 'check', two, ledger).status, 0);
+    const again = run(dir, 'record', two, ledger);
+    assert.equal(again.status, 0, again.out);
+    assert.deepEqual(lockLines(ledger), [lockOne, lockTwo, `Spec lock: ${sha(amended)} ${two}`]);
+    assert.equal(run(dir, 'check', one, ledger).status, 0, 'the lock of part 1 is untouched');
+    assert.equal(run(dir, 'check', two, ledger).status, 0);
+  });
+});
+
+// Breaks when: a new path records while another locked spec changed or is gone without a decision, so a spec renamed, copied over or written under another path changes the agreement in silence.
+test('record of a path with no lock refuses while another locked spec changed or is gone, naming it, its ledger line and both ways out', () => {
+  for (const how of ['changed', 'gone']) {
+    scratch((dir) => {
+      const { one, two, ledger } = twoParts(dir);
+      assert.equal(run(dir, 'record', one, ledger).status, 0);
+      const locked = readFileSync(one, 'utf8');
+      appendFileSync(ledger, 'A note between the locks.\n');
+      if (how === 'changed') writeFileSync(one, `${locked}Changed in silence.\n`);
+      else renameSync(one, join(dir, 'renamed.md'));
+      const before = readFileSync(ledger, 'utf8');
+      const result = run(dir, 'record', two, ledger);
+      assert.equal(result.status, 1, `${how}:\n${result.out}`);
+      assert.equal(readFileSync(ledger, 'utf8'), before, `${how}: the ledger is not written`);
+      const text = result.stdout.replace(/\s+/g, ' ');
+      assert.ok(text.includes(one), `${how}: names the spec that no longer holds`);
+      assert.ok(text.includes('ledger line 1'), `${how}: names its lock's ledger line`);
+      assert.ok(text.includes(sha(locked)), `${how}: names the locked hash`);
+      assert.match(text, how === 'changed' ? /undo the change/i : /restore it/i, `${how}: way out 1`);
+      assert.match(text, /`?Decision:`? line to the ledger/i, `${how}: way out 2`);
+      if (how === 'changed') assert.ok(text.includes(sha(`${locked}Changed in silence.\n`)), 'names the current hash the decision cites');
+      assert.ok(text.includes(`record ${two} ${ledger}`), `${how}: the record to run after it`);
+
+      // The decision: the current hash of a changed spec, the locked hash of a spec that is gone.
+      const cited = how === 'changed' ? sha(readFileSync(one, 'utf8')) : sha(locked);
+      appendFileSync(ledger, `Decision: ${how} with the person's OK — sha256 ${cited}\n`);
+      const accepted = run(dir, 'record', two, ledger);
+      assert.equal(accepted.status, 0, `${how}, decided:\n${accepted.out}`);
+    });
+  }
+});
+
+// Breaks when: a Decision: from before the other spec's last lock, or one citing another hash, lets a new path record.
+test('a Decision: before the other spec\'s last lock, or with another hash, does not let a new path record', () => {
+  scratch((dir) => {
+    const { one, two, ledger } = twoParts(dir);
+    const changed = `${readFileSync(one, 'utf8')}Changed.\n`;
+    appendFileSync(ledger, `Decision: early — sha256 ${sha(changed)}\n`);
+    assert.equal(run(dir, 'record', one, ledger).status, 0);
+    writeFileSync(one, changed);
+    appendFileSync(ledger, `Decision: wrong hash — sha256 ${sha('something else')}\n`);
+    appendFileSync(ledger, `  Decision: indented — sha256 ${sha(changed)}\n`);
+    const result = run(dir, 'record', two, ledger);
+    assert.equal(result.status, 1, result.out);
+  });
+});
+
+// Breaks when: check of a path with no lock, in a ledger with other locks, passes, exits 64, or leaves out the locked paths or the record to run.
+test('check of a path with no lock, in a ledger with other locks, exits 1, lists the locked paths and gives the record to run', () => {
+  scratch((dir) => {
+    const { one, two, ledger } = twoParts(dir);
+    const three = join(dir, 'feature-part-3.md');
+    writeFileSync(three, SPEC);
+    assert.equal(run(dir, 'record', one, ledger).status, 0);
+    assert.equal(run(dir, 'record', two, ledger).status, 0);
+    const before = readFileSync(ledger, 'utf8');
+    const result = run(dir, 'check', three, ledger);
+    assert.equal(result.status, 1, result.out);
+    assert.equal(readFileSync(ledger, 'utf8'), before, 'check never writes');
+    const text = result.stdout.replace(/\s+/g, ' ');
+    assert.ok(text.includes(`${one} (ledger line 1)`), `lists part 1 with its line:\n${result.out}`);
+    assert.ok(text.includes(`${two} (ledger line 2)`), `lists part 2 with its line:\n${result.out}`);
+    assert.match(result.stdout, new RegExp(`^Record it at the part's dispatch: node .+ record ${three} ${ledger}$`, 'm'), result.out);
+  });
+});
+
+// Breaks when: a ledger with one spec gets other outputs or codes than before for that spec.
+test('with one spec in the ledger, the outputs for that spec are as before', () => {
+  scratch((dir) => {
+    const { specPath, ledger } = locked(dir);
+    const holds = run(dir, 'check', specPath, ledger);
+    assert.equal(holds.stdout, `Spec lock holds: ${specPath} is as recorded (ledger line 1).\n`);
+    const changed = `${SPEC}x`;
+    writeFileSync(specPath, changed);
+    const refused = run(dir, 'check', specPath, ledger);
+    assert.equal(refused.status, 1);
+    assert.equal(refused.stdout.split('\n')[0], `The spec ${specPath} changed after the lock (ledger line 1): recorded sha256 ${sha(SPEC)}, now ${sha(changed)}.`);
+    rmSync(specPath);
+    const gone = run(dir, 'check', specPath, ledger);
+    assert.equal(gone.status, 1);
+    assert.equal(gone.stdout, `The spec ${specPath} locked at ledger line 1 (sha256 ${sha(SPEC)}) is gone: restore it, or take its removal to the person.\n`);
+  });
+});
+
+// --- generated sequences against a model of one lock per spec ---
+
+// The model, written from the contract and not from the script: each path is held to its own last
+// `Spec lock:` line; a path with no lock records only while every other locked spec still holds.
+const DECIDED = (lines, hash, after) => lines.some((line, i) => i > after && line.startsWith('Decision:') && line.toLowerCase().includes(hash));
+
+function modelStep(state, command, path) {
+  if (state.ledger === null && command === 'check') return { status: 64 };
+  const lines = state.ledger ?? [];
+  const locks = [];
+  lines.forEach((line, at) => {
+    const lock = /^Spec lock: ([0-9a-f]{64}) (.+)$/.exec(line);
+    if (lock) locks.push({ at, hash: lock[1], path: lock[2] });
+  });
+  const current = (p) => (state.files.has(p) ? sha(state.files.get(p)) : null);
+  const append = () => ({ status: 0, ledger: [...lines, `Spec lock: ${current(path)} ${path}`] });
+  const own = locks.filter((lock) => lock.path === path).at(-1);
+  if (own) {
+    const now = current(path);
+    if (now === null) return { status: 1 };
+    if (now === own.hash || DECIDED(lines, now, own.at)) return command === 'record' ? append() : { status: 0 };
+    return { status: 1 };
+  }
+  if (command === 'check') return { status: 1 };
+  if (!state.files.has(path)) return { status: 64 };
+  const last = new Map();
+  for (const lock of locks) last.set(lock.path, lock);
+  const holds = [...last.values()].every((lock) => {
+    const now = current(lock.path);
+    return now === null ? DECIDED(lines, lock.hash, lock.at) : now === lock.hash || DECIDED(lines, now, lock.at);
+  });
+  return holds ? append() : { status: 1 };
+}
+
+// A fixed-seed generator (mulberry32), so every run draws the same sequences.
+function random(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const STEPS = ['record', 'check', 'edit', 'decide', 'delete', 'restore', 'rename'];
+const SEQUENCES = 60;
+const LENGTH = 10;
+
+function sequences(seed) {
+  const next = random(seed);
+  const pick = (list) => list[Math.floor(next() * list.length)];
+  return Array.from({ length: SEQUENCES }, () => Array.from({ length: LENGTH }, (_, i) => ({
+    // The first steps lean on record, so most sequences hold locks for the later steps to test.
+    step: i < 3 && next() < 0.6 ? 'record' : pick(STEPS),
+    spec: pick([0, 1, 2]),
+    other: pick([0, 1, 2]),
+  })));
+}
+
+// Runs every sequence against the script at `scriptPath` and against the model; returns the first
+// disagreement, or null, and counts what the sequences exercised.
+function compare(scriptPath, seed) {
+  const seen = { recordedSecondPath: 0, refusedNewPath: 0, acceptedByDecision: 0, steps: 0 };
+  for (const [n, sequence] of sequences(seed).entries()) {
+    const found = scratch((dir) => {
+      const paths = [0, 1, 2].map((i) => join(dir, `feature-part-${i + 1}.md`));
+      const ledger = join(dir, 'feature.md');
+      const state = { ledger: null, files: new Map() };
+      const original = (i) => `# Spec: part ${i + 1}\n\n1. Check ${i + 1}.\n`;
+      paths.forEach((p, i) => {
+        writeFileSync(p, original(i));
+        state.files.set(p, original(i));
+      });
+      const deleted = new Map();
+      const log = [];
+      for (const { step, spec, other } of sequence) {
+        const p = paths[spec];
+        log.push(`${step} ${spec + 1}${step === 'rename' ? ` onto ${other + 1}` : ''}`);
+        seen.steps += 1;
+        if (step === 'record' || step === 'check') {
+          const expected = modelStep(state, step, p);
+          const actual = spawnSync(process.execPath, [scriptPath, step, p, ledger], { env: hermeticEnv(dir), encoding: 'utf8', timeout: 20_000 });
+          const ledgerNow = existsSync(ledger) ? readFileSync(ledger, 'utf8').split('\n').slice(0, -1) : null;
+          const ledgerExpected = expected.ledger ?? state.ledger;
+          if (actual.status !== expected.status || JSON.stringify(ledgerNow) !== JSON.stringify(ledgerExpected)) {
+            return `sequence ${n}: ${log.join(', ')}: the script exited ${actual.status}, the model ${expected.status}\n${actual.stdout}${actual.stderr}`;
+          }
+          if (step === 'record' && expected.status === 0) {
+            const lockedPaths = new Set((state.ledger ?? []).filter((line) => line.startsWith('Spec lock:')).map((line) => line.split(' ').slice(3).join(' ')));
+            if (lockedPaths.size > 0 && !lockedPaths.has(p)) seen.recordedSecondPath += 1;
+            if ((state.ledger ?? []).some((line) => line.startsWith('Decision:'))) seen.acceptedByDecision += 1;
+          }
+          if (step === 'record' && expected.status === 1 && !(state.ledger ?? []).some((line) => line.endsWith(` ${p}`) && line.startsWith('Spec lock:'))) seen.refusedNewPath += 1;
+          if (expected.ledger) state.ledger = expected.ledger;
+        } else if (step === 'edit' && state.files.has(p)) {
+          const text = `${state.files.get(p)}Edit ${seen.steps}.\n`;
+          writeFileSync(p, text);
+          state.files.set(p, text);
+        } else if (step === 'decide') {
+          const lock = (state.ledger ?? []).filter((line) => line.startsWith('Spec lock:') && line.endsWith(` ${p}`)).at(-1);
+          const hash = state.files.has(p) ? sha(state.files.get(p)) : lock?.split(' ')[2];
+          if (hash) {
+            const line = `Decision: accept ${spec + 1} with the person's OK — sha256 ${hash}`;
+            appendFileSync(ledger, `${line}\n`);
+            state.ledger = [...(state.ledger ?? []), line];
+          }
+        } else if (step === 'delete' && state.files.has(p)) {
+          deleted.set(p, state.files.get(p));
+          rmSync(p);
+          state.files.delete(p);
+        } else if (step === 'restore' && !state.files.has(p)) {
+          const text = deleted.get(p) ?? original(spec);
+          writeFileSync(p, text);
+          state.files.set(p, text);
+        } else if (step === 'rename' && state.files.has(p) && spec !== other) {
+          const q = paths[other];
+          renameSync(p, q);
+          state.files.set(q, state.files.get(p));
+          state.files.delete(p);
+          deleted.set(p, state.files.get(q));
+        }
+      }
+      return null;
+    });
+    if (found) return { found, seen };
+  }
+  return { found: null, seen };
+}
+
+const SEED = 0x5eed1;
+const SCRIPT_PATH = join(SCRIPTS_DIR, SCRIPT);
+
+// Breaks when: the script parts from the model on any generated sequence of record, check, edit, decide, delete, restore and rename over three specs in one ledger.
+test('generated sequences over three specs in one ledger: the script agrees with the model of one lock per spec', () => {
+  const { found, seen } = compare(SCRIPT_PATH, SEED);
+  assert.equal(found, null, found ?? '');
+  assert.equal(seen.steps, SEQUENCES * LENGTH);
+  assert.ok(seen.recordedSecondPath >= 10, `the sequences record a second path in a ledger with locks: ${JSON.stringify(seen)}`);
+  assert.ok(seen.refusedNewPath >= 5, `the sequences refuse a new path: ${JSON.stringify(seen)}`);
+  assert.ok(seen.acceptedByDecision >= 5, `the sequences record after a Decision: ${JSON.stringify(seen)}`);
+});
+
+// Breaks when: the comparison stops catching the old rule, the last lock of any path.
+test('sabotage: the script with the old rule, the last lock of any path, parts from the model', () => {
+  scratch((dir) => {
+    const source = readFileSync(SCRIPT_PATH, 'utf8');
+    const ownLock = /^\s*const own = locks\.filter\(\(lock\) => lock\.path === specPath\)\.at\(-1\);$/m;
+    assert.match(source, ownLock, 'the script reads the last lock of the spec\'s own path in one line');
+    const sabotaged = join(dir, 'rules-lock-old-rule.mjs');
+    writeFileSync(sabotaged, source.replace(ownLock, '  const own = locks.at(-1);'));
+    const { found } = compare(sabotaged, SEED);
+    assert.ok(found, 'the old rule must part from the model on some sequence');
+  });
+});
+
 // --- where the loop reads the lock ---
 
 const LOOP = join(dirname(fileURLToPath(import.meta.url)), '../plugins/vibeflow/skills/implement/loop');
@@ -420,6 +707,24 @@ test('the README describes the spec lock and the Decision: by hash, in the rules
   assert.match(detail, /whole spec/, 'the whole spec is frozen');
   assert.match(detail, /new hash/, 'the decision cites the new hash');
   assert.doesNotMatch(detail, /Rules lock|ignored:|code fence/, 'no rule reader left');
+});
+
+// Breaks when: the help, the README or the orchestrator stops saying that each part of a split feature locks its own spec in the same ledger.
+test('the help, the README and the orchestrator say each part locks its own spec in the same ledger', () => {
+  const PER_SPEC = /each part locks its own spec in the same ledger/i;
+  scratch((dir) => assert.match(flat(run(dir, '--help').stdout), PER_SPEC, '--help'));
+  const readme = flat(readFileSync(join(LOOP, 'README.md'), 'utf8'));
+  const row = readme.split('|').map((cell) => cell.trim());
+  const at = row.findIndex((cell) => cell.startsWith('`rules-lock.mjs record'));
+  assert.match(`${row[at + 1]} ${row[at + 2]}`, PER_SPEC, 'the README row');
+  const detail = /`rules-lock\.mjs` in detail:.*?(?= `[a-z-]+\.mjs` in detail:)/.exec(readme)?.[0] ?? '';
+  assert.match(detail, PER_SPEC, 'the README detail');
+  assert.match(detail, /last `Spec lock:` line for that path/, 'the README detail reads the lock of the path');
+  const orchestrator = readFileSync(join(LOOP, 'orchestrator.md'), 'utf8');
+  const dispatch = /^6\. Record the part's base.*$/m.exec(orchestrator)?.[0] ?? '';
+  assert.match(dispatch, PER_SPEC, 'the dispatch step');
+  const fix = /1\. Route each finding\..*?(?= 2\. Write the fix briefing)/.exec(flat(orchestrator))?.[0] ?? '';
+  assert.match(fix, /the lock of that part's spec/, 'the amendment records again the lock of its own part');
 });
 
 // Breaks when: the PR body loses its Rules table, its source or its empty state.
