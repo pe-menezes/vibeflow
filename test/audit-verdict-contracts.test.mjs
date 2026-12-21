@@ -1,0 +1,588 @@
+// The audit's stages and verdict, in each of the three audit editions.
+//
+// The verdict comes from one closed table, in its own section near the top of
+// the file: after a conversation is compacted the host hands back only the
+// first part of each skill, so the section ends before byte 12,000. Its rows
+// are the ten of the shared contract (nothing to audit, an unresolved CRITICAL
+// or HIGH gate finding and a test that fails now and was not shown failing on
+// the base fail; an unmet or unverifiable DoD check fails; an unresolved
+// WARNING, files over the budget or an anti-scope item done without a
+// recorded approval, an unjustified deviation and an open `defect` or
+// `risk-gap` give PARTIAL; none of them gives PASS), its closing sentence says
+// that the most severe row that applies is the verdict and that nothing
+// outside the table changes it, and the old "Verdict rules" section repeats
+// none of its rows.
+//
+// The Critical Gate scans before the tests run, and with an unresolved
+// CRITICAL or HIGH finding nothing that runs the change runs after it; the
+// re-audit scans before its tests too. A failing test is run again on the base
+// in a detached worktree outside the project, and the git commands the step
+// names are run here to show they leave the checkout alone. The review counts
+// the files against the budget and walks the anti-scope, and names the test
+// behind each guard of risk code by reading, in every audit. The git command
+// that reads a file the package left out ignores textconv and external diff
+// drivers, run here against both. The report carries `### Tests`, `### Scope`
+// and a line under the verdict naming the rows that applied.
+//
+// Each check holds by meaning: it proves its force on the edition's own text
+// by rejecting the inverted or narrowed rule and by accepting a faithful
+// rewrite, in the mould of critical-gate-language-agnostic.test.mjs.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { withSandbox } from './loop-helpers.mjs';
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+
+const EDITIONS = {
+  shared: 'plugins/vibeflow/skills/audit/SKILL.md',
+  cursor: 'cursor/skills/vibeflow-audit/SKILL.md',
+  copilot: 'copilot/github/prompts/vibeflow-audit.prompt.md',
+};
+
+// The word count of each edition in v1.23.1 (`wc -w`), the ceiling this
+// change works under: what comes in leaves repetition that was already there.
+const WORD_CEILING = { shared: 8550, cursor: 8233, copilot: 8216 };
+
+const BYTE_LIMIT = 12000;
+
+const read = (path) => readFileSync(join(ROOT, path), 'utf8');
+const fold = (text) => text.replace(/\s+/g, ' ').trim();
+
+function forEachEdition(check) {
+  for (const [edition, path] of Object.entries(EDITIONS)) check(read(path), edition);
+}
+
+// A `## ` section, from its heading line to the next `## ` heading at the
+// start of a line (or the end of the file), and where it ends.
+function sectionAt(raw, heading) {
+  const start = raw.indexOf(`\n${heading}\n`);
+  if (start === -1) return null;
+  const next = raw.indexOf('\n## ', start + heading.length + 2);
+  const end = next === -1 ? raw.length : next;
+  return { text: raw.slice(start + 1, end), start: start + 1, end };
+}
+
+function mustSection(raw, heading, edition) {
+  const found = sectionAt(raw, heading);
+  assert.ok(found, `${edition}: the "${heading}" section`);
+  return found;
+}
+
+// The text between two markers, the first found from the start and the second
+// after it.
+function between(raw, from, to, edition) {
+  const a = raw.indexOf(from);
+  const b = raw.indexOf(to, a + from.length);
+  assert.ok(a !== -1 && b !== -1, `${edition}: from "${from}" to "${to}"`);
+  return raw.slice(a, b);
+}
+
+const sentences = (text) => fold(text).split(/(?<=\.)\s+(?=[A-Z`(])/).map((s) => s.trim()).filter(Boolean);
+
+// ------------------------------------------------------------ the table
+
+const VERDICTS = new Set(['FAIL', 'PARTIAL', 'PASS']);
+const UNRESOLVED = /\b(unresolved|without (an? )?(valid )?override|with no (valid )?override)\b/i;
+const NO_APPROVAL = /\b(no|without (an?)?) ?recorded approval\b/i;
+
+// What a row is about, by meaning. A row that reads as two of these, or as
+// none, is not a row of the contract.
+const ROW_KINDS = {
+  empty: (f) => /\bnothing to audit\b/i.test(f),
+  gateBlock: (f) => /\bCRITICAL\b/.test(f) && /\bHIGH\b/.test(f) && UNRESOLVED.test(f),
+  newFailure: (f) => /\btests?\b/i.test(f) && /\bfail/i.test(f) && /\b(not|never)\b[^|]*\bbase\b/i.test(f),
+  dod: (f) => /\bDoD\b/.test(f) && /\b(not met|unmet|fails)\b/i.test(f) && /\b(cannot|can't|could not) be verified\b|\bunverifiable\b/i.test(f),
+  gateWarning: (f) => /\bWARNING\b/.test(f) && !/\b(CRITICAL|HIGH)\b/.test(f) && UNRESOLVED.test(f),
+  budget: (f) => /\bbudget\b/i.test(f) && /\b(more|over|exceed\w*)\b/i.test(f) && NO_APPROVAL.test(f),
+  antiScope: (f) => /\banti-scope\b/i.test(f) && /\bdone\b/i.test(f) && NO_APPROVAL.test(f),
+  deviation: (f) => /\bdeviation\b/i.test(f) && /\b(pattern|convention)\b/i.test(f) && /\b(no|without( a)?) justification\b/i.test(f),
+  open: (f) => /\bopen\b/i.test(f) && /`defect`/.test(f) && /`risk-gap`/.test(f),
+  none: (f) => /\bnone of the rows\b/i.test(f),
+};
+const EXPECTED = {
+  empty: 'FAIL', gateBlock: 'FAIL', newFailure: 'FAIL', dod: 'FAIL',
+  gateWarning: 'PARTIAL', budget: 'PARTIAL', antiScope: 'PARTIAL', deviation: 'PARTIAL', open: 'PARTIAL',
+  none: 'PASS',
+};
+
+function kindOf(finding) {
+  const kinds = Object.entries(ROW_KINDS).filter(([, is]) => is(finding)).map(([kind]) => kind);
+  return kinds.length === 1 ? kinds[0] : null;
+}
+
+// The rows of the first markdown table of a block: [finding, verdict].
+function tableRows(text) {
+  const lines = text.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('|'));
+  return lines
+    .map((line) => line.slice(1, -1).split('|').map((cell) => cell.trim()))
+    .filter((cells) => !/^-+$/.test(cells[0]) && cells[1] !== 'Verdict');
+}
+
+// The table contract, by meaning: every row is one kind of the contract, each
+// kind once, each with its verdict, and the PASS row last.
+function isContractTable(rows) {
+  if (rows.length !== Object.keys(EXPECTED).length) return false;
+  const seen = new Set();
+  for (const [finding, verdict] of rows) {
+    const kind = kindOf(finding ?? '');
+    if (!kind || seen.has(kind) || !VERDICTS.has(verdict) || EXPECTED[kind] !== verdict) return false;
+    seen.add(kind);
+  }
+  return kindOf(rows.at(-1)[0]) === 'none';
+}
+
+const rowOf = (rows, kind) => rows.findIndex(([finding]) => kindOf(finding) === kind);
+const setCell = (rows, kind, cell, value) => rows.map((row, i) => (i === rowOf(rows, kind) ? (cell === 0 ? [value, row[1]] : [row[0], value]) : row));
+
+const TABLE_MUTATIONS = {
+  'files over the budget pass': (rows) => setCell(rows, 'budget', 1, 'PASS'),
+  'a WARNING fails': (rows) => setCell(rows, 'gateWarning', 1, 'FAIL'),
+  'any failing test fails, the base aside': (rows) => setCell(rows, 'newFailure', 0, 'a test that fails'),
+  'the anti-scope row is gone': (rows) => rows.filter((_, i) => i !== rowOf(rows, 'antiScope')),
+  'a low finding gives PARTIAL': (rows) => [...rows.slice(0, -1), ['a `low` finding', 'PARTIAL'], rows.at(-1)],
+  'the PASS row comes first': (rows) => [rows.at(-1), ...rows.slice(0, -1)],
+  'the budget row needs no approval': (rows) => setCell(rows, 'budget', 0, "more changed files than the spec's budget"),
+  'an unverifiable DoD check gives PARTIAL': (rows) => setCell(rows, 'dod', 1, 'PARTIAL'),
+};
+const TABLE_REWRITES = {
+  'two FAIL rows swap': (rows) => [rows[1], rows[0], ...rows.slice(2)],
+  'rows reworded': (rows) => setCell(
+    setCell(rows, 'budget', 0, 'the change touches more files than the budget the spec sets, without a recorded approval'),
+    'gateBlock', 0, 'a Critical Gate finding of CRITICAL or HIGH severity without a valid override'),
+};
+
+test('the verdict table holds the ten rows of the contract, and rejects an inverted or missing row', () => {
+  forEachEdition((raw, edition) => {
+    const rows = tableRows(mustSection(raw, '## Verdict table', edition).text);
+    assert.ok(isContractTable(rows), `${edition}: the table is the contract's: ${JSON.stringify(rows)}`);
+    for (const [name, mutate] of Object.entries(TABLE_MUTATIONS)) {
+      assert.equal(isContractTable(mutate(rows)), false, `${edition}: rejected, ${name}`);
+    }
+    for (const [name, rewrite] of Object.entries(TABLE_REWRITES)) {
+      assert.ok(isContractTable(rewrite(rows)), `${edition}: accepted, ${name}`);
+    }
+  });
+});
+
+// The closing sentence: the most severe row that applies is the verdict, and
+// nothing outside the table changes it. It is the section's last sentence.
+function closesTheTable(sectionText) {
+  const last = sentences(sectionText.slice(sectionText.lastIndexOf('|') + 1)).at(-1) ?? '';
+  return /\bmost severe\b/i.test(last) && /\brows?\b/i.test(last) && /\bappl(y|ies)\b/i.test(last)
+    && /\bnothing (outside|beyond|else)\b[^.]*\b(changes|sets|moves|lowers|raises)\b/i.test(last)
+    && !/\b(least|first)\b/i.test(last);
+}
+
+const CLOSING_MUTATIONS = {
+  'the least severe row': (text) => text.replace(/most severe/, 'least severe'),
+  'the first row that applies': (text) => text.replace(/most severe row/, 'first row'),
+  'something outside may change it': (text) => text.replace(/nothing outside this table changes it/, 'a reviewer may still change it'),
+  'the sentence no longer closes the section': (text) => `${text} The Steps say when each row is checked.`,
+};
+const CLOSING_REWRITE = (text) => `${text.slice(0, text.lastIndexOf('. The verdict is') + 1)} Of the rows that apply, the most severe one gives the verdict, and nothing beyond this table changes it.`;
+
+test('the table closes with its rule: the most severe row that applies, and nothing outside it', () => {
+  forEachEdition((raw, edition) => {
+    const text = fold(mustSection(raw, '## Verdict table', edition).text);
+    assert.ok(closesTheTable(text), `${edition}: the closing sentence`);
+    for (const [name, mutate] of Object.entries(CLOSING_MUTATIONS)) {
+      const mutated = mutate(text);
+      assert.notEqual(mutated, text, `${edition}: ${name} changes the text`);
+      assert.equal(closesTheTable(mutated), false, `${edition}: rejected, ${name}`);
+    }
+    assert.ok(closesTheTable(CLOSING_REWRITE(text)), `${edition}: accepted, a faithful rewrite`);
+  });
+});
+
+// What never lowers the verdict, and what a recorded approval is.
+const NOT_LOWERING = [/`low`/, /`closed-by-probe`/, /\bINFO\b/, /\b(valid )?override\b/, /\bbase too\b|\balready existed\b/, /\bknowledge base\b/];
+const APPROVAL_FORMS = [/`Decision:`[^.]*\bledger\b/, /\bspec\b/, /\bPR (body|description)\b/, /\bperson's word\b|\bconversation\b/];
+
+function listsWhatNeverLowers(sectionText) {
+  const sentence = sentences(sectionText).find((s) => /\b(never|do not|does not) lower the verdict\b/i.test(s));
+  return Boolean(sentence) && NOT_LOWERING.every((item) => item.test(sentence));
+}
+function definesApproval(sectionText) {
+  const sentence = sentences(sectionText).find((s) => /\brecorded approval is\b/i.test(s));
+  return Boolean(sentence) && APPROVAL_FORMS.every((item) => item.test(sentence));
+}
+
+test('the table says what never lowers the verdict and what a recorded approval is', () => {
+  forEachEdition((raw, edition) => {
+    const text = fold(mustSection(raw, '## Verdict table', edition).text);
+    assert.ok(listsWhatNeverLowers(text), `${edition}: what never lowers the verdict`);
+    assert.equal(listsWhatNeverLowers(text.replace(/`closed-by-probe`,?/, '')), false, `${edition}: rejected, closed-by-probe left out`);
+    assert.equal(listsWhatNeverLowers(text.replace(/never lower the verdict/, 'lower the verdict')), false, `${edition}: rejected, they lower it`);
+    assert.ok(listsWhatNeverLowers(text.replace(/These never lower the verdict:/, 'None of these lowers the verdict, and so they never lower the verdict:')), `${edition}: accepted, reworded`);
+    assert.ok(definesApproval(text), `${edition}: what a recorded approval is`);
+    assert.equal(definesApproval(text.replace(/,? or the person's word in the conversation/, '')), false, `${edition}: rejected, the person's word left out`);
+  });
+});
+
+// Where the section ends, in bytes, and that it comes before the steps.
+function endsInTime(raw) {
+  const found = sectionAt(raw, '## Verdict table');
+  const steps = raw.indexOf('\n## Steps\n');
+  return Boolean(found) && Buffer.byteLength(raw.slice(0, found.end), 'utf8') < BYTE_LIMIT && found.end <= steps;
+}
+
+test('the verdict table ends before byte 12,000, ahead of the steps', () => {
+  forEachEdition((raw, edition) => {
+    assert.ok(endsInTime(raw), `${edition}: the section ends before byte ${BYTE_LIMIT} and before ## Steps`);
+    const pushed = raw.replace('\n## Verdict table\n', `\n${'x'.repeat(BYTE_LIMIT)}\n\n## Verdict table\n`);
+    assert.equal(endsInTime(pushed), false, `${edition}: rejected, the section pushed past byte ${BYTE_LIMIT}`);
+    const late = mustSection(raw, '## Verdict table', edition);
+    const moved = raw.slice(0, late.start) + raw.slice(late.end + 1).replace('\n## Findings\n', `\n${late.text}\n## Findings\n`);
+    assert.equal(endsInTime(moved), false, `${edition}: rejected, the section moved after the steps`);
+  });
+});
+
+// The old section of verdict rules: no sentence of it is a row of the table,
+// nor sets a verdict.
+function repeatsTheTable(rulesText) {
+  return sentences(rulesText).some((s) => kindOf(s) !== null
+    || /→ \*{0,2}(FAIL|PARTIAL|PASS)\b|\bcaps the verdict\b|\bkeeps the verdict below PASS\b|\bis FAIL\b/.test(s));
+}
+
+test('the verdict rules section repeats no row of the table', () => {
+  forEachEdition((raw, edition) => {
+    const rules = mustSection(raw, '## Verdict rules', edition).text;
+    assert.equal(repeatsTheTable(rules), false, `${edition}: the verdict rules repeat the table`);
+    for (const line of [
+      '- Any failing test → FAIL, regardless of DoD or pattern status.',
+      '- An open `defect` or `risk-gap` keeps the verdict below PASS.',
+      '- An unresolved WARNING caps the verdict at PARTIAL.',
+    ]) {
+      assert.ok(repeatsTheTable(`${rules}\n${line}\n`), `${edition}: rejected, ${line}`);
+    }
+    assert.equal(repeatsTheTable(`${rules}\n- A \`spec\`-cause finding is asked of the person.\n`), false, `${edition}: accepted, a routing line`);
+  });
+});
+
+// ------------------------------------------------------------ the stages
+
+const STAGES = ['1/7 package', '2/7 spec', '3/7 critical-gate', '4/7 tests', '5/7 review', '6/7 sabotage', '7/7 probes'];
+
+// The stage of each numbered step of "## Steps", in order: the first
+// `<k>/7 <name>` label after the step's opening line and before the next.
+function stagesOf(stepsText) {
+  const heads = [...stepsText.matchAll(/^(\d)\. \*\*/gm)].map((m) => ({ n: Number(m[1]), at: m.index }));
+  const out = [];
+  heads.forEach((head, i) => {
+    const end = heads[i + 1]?.at ?? stepsText.length;
+    const label = /`(\d\/7 [a-z-]+)`/.exec(stepsText.slice(head.at, end))?.[1];
+    if (label) out.push(`${head.n}:${label}`);
+  });
+  return out;
+}
+const inOrder = (stepsText) => JSON.stringify(stagesOf(stepsText)) === JSON.stringify(STAGES.map((s) => `${s[0]}:${s}`));
+
+test('the steps run the seven stages in the contract order, the Critical Gate before the tests', () => {
+  forEachEdition((raw, edition) => {
+    const steps = mustSection(raw, '## Steps', edition).text;
+    assert.ok(inOrder(steps), `${edition}: ${JSON.stringify(stagesOf(steps))}`);
+    const swapped = steps.replace('`3/7 critical-gate`', '`@@`').replace('`4/7 tests`', '`3/7 tests`').replace('`@@`', '`4/7 critical-gate`');
+    assert.equal(inOrder(swapped), false, `${edition}: rejected, the tests before the gate`);
+    const renamed = steps.replace(/\*\*Critical Gate — [^*]+\*\*/, '**Critical Gate — the safety scan**');
+    assert.ok(inOrder(renamed), `${edition}: accepted, a step title reworded`);
+    const gate = /^(\d)\. \*\*[^*]*Critical Gate/m.exec(steps)?.[1];
+    const tests = /^(\d)\. \*\*Tests\*\*/m.exec(steps)?.[1];
+    assert.ok(Number(gate) < Number(tests), `${edition}: the Critical Gate step comes before the Tests step`);
+  });
+});
+
+// Step 4 (tests): its opening paragraph, up to its first bullet.
+const testsStep = (raw, edition) => between(raw, '4. **Tests** (`4/7 tests`)', '5. **Review**', edition);
+const opening = (step) => fold(step.split(/\n\s+- /)[0]);
+
+// After an unresolved CRITICAL or HIGH finding nothing that runs the change
+// runs (suite, sabotage, probe); the verdict is FAIL; `### Tests` says the
+// tests did not run and why; the review goes on by reading.
+function stopsWhatRunsTheChange(text) {
+  return /\bCRITICAL or HIGH\b/.test(text) && UNRESOLVED.test(text)
+    && /\bnothing that (runs|executes) the change (runs|is run)\b/i.test(text)
+    && /\bsuite\b/i.test(text) && /\bsabotage\b/i.test(text) && /\bprobe\b/i.test(text)
+    && /\bverdict is FAIL\b/.test(text)
+    && /`### Tests`[^.]*\b(did not run|were not run)\b[^.]*\bwhy\b/i.test(text)
+    && /\b(step 5|review)\b[^.]*\b(goes on|continues)\b[^.]*\breading\b/i.test(text)
+    && !/\baudit (stops|ends)\b/i.test(text);
+}
+
+const STOP_MUTATIONS = {
+  'the suite still runs': (t) => t.replace(/nothing that runs the change runs/, 'the suite still runs'),
+  'a probe may still run': (t) => t.replace(/,? probe\)/, ')'),
+  'the audit stops': (t) => t.replace(/step 5 goes on by reading/, 'the audit stops'),
+  'no reason given': (t) => t.replace(/ and why/, ''),
+};
+const STOP_REWRITE = 'When step 3 leaves a CRITICAL or HIGH finding unresolved, nothing that executes the change is run from then on: no suite, no sabotage (step 6), no probe (step 7). The verdict is FAIL, `### Tests` records that the tests were not run and why, and the review continues by reading.';
+
+test('after an unresolved CRITICAL or HIGH finding nothing that runs the change runs, and the review goes on by reading', () => {
+  forEachEdition((raw, edition) => {
+    const text = opening(testsStep(raw, edition));
+    assert.ok(stopsWhatRunsTheChange(text), `${edition}: ${text}`);
+    for (const [name, mutate] of Object.entries(STOP_MUTATIONS)) {
+      const mutated = mutate(text);
+      assert.notEqual(mutated, text, `${edition}: ${name} changes the text`);
+      assert.equal(stopsWhatRunsTheChange(mutated), false, `${edition}: rejected, ${name}`);
+    }
+    assert.ok(stopsWhatRunsTheChange(STOP_REWRITE), 'accepted, a faithful rewrite');
+  });
+});
+
+// The re-audit scans the fix diff before it runs a test.
+const reauditRun = (raw, edition) => fold(between(mustSection(raw, '## Re-audit mode — `--reaudit <round-commit>`', edition).text, '\n3. ', '\n4. ', edition));
+function scansBeforeTests(text) {
+  const gate = text.search(/\bCritical Gate\b/);
+  const suite = text.search(/\b(run|runs) the suite\b/i);
+  return gate !== -1 && suite !== -1 && gate < suite && /\bstep 4\b/.test(text);
+}
+
+test('the re-audit runs the Critical Gate on the fix diff before any test', () => {
+  forEachEdition((raw, edition) => {
+    const text = reauditRun(raw, edition);
+    assert.ok(scansBeforeTests(text), `${edition}: ${text}`);
+    const old = 'Run the suite and the audit\'s probes; a failing test is FAIL, as in a full audit. The Critical Gate runs on the fix diff.';
+    assert.equal(scansBeforeTests(old), false, 'rejected, the v1.23.1 order');
+    assert.ok(scansBeforeTests('First the Critical Gate runs on the fix diff, under the stop of step 4; then run the suite and the probes.'), 'accepted, a rewrite');
+  });
+});
+
+// ------------------------------------------------------------ the base
+
+// The bullet of step 4 on a failing test.
+const failingBullet = (raw, edition) => fold(/\n\s+- A test that fails[\s\S]*?(?=\n\s+- |$)/.exec(testsStep(raw, edition))?.[0] ?? '');
+
+function rerunsOnTheBase(text) {
+  return /\bagain on the (package's )?base\b/i.test(text)
+    && /`git worktree add --detach [^`]+`/.test(text)
+    && /\boutside the project\b/i.test(text)
+    && /`git worktree remove [^`]+`/.test(text)
+    && /\bwithout installing (any )?dependenc/i.test(text)
+    && /\balready installed\b[^.]*\blinked\b/i.test(text)
+    && /\bcheckout is never touched\b/i.test(text)
+    && /\b(fails|failed) on the base too\b[^.]*\balready existed\b[^.]*\bgoes on\b/i.test(text)
+    && /\bnot shown failing on the base\b[^.]*\bfailure of the change\b/i.test(text);
+}
+
+const BASE_MUTATIONS = {
+  'inside the project': (t) => t.replace(/outside the project/, 'inside the project, under `.vibeflow/base/`'),
+  'dependencies installed': (t) => t.replace(/without installing dependencies/, 'after installing dependencies'),
+  'not shown counts as old': (t) => t.replace(/one not shown failing on the base is a failure of the change/, 'one not shown failing on the base already existed too'),
+  'the checkout may be touched': (t) => t.replace(/The person's checkout is never touched\. ?/, ''),
+  'the audit stops on an old failure': (t) => t.replace(/already existed, and the audit goes on/, 'already existed, and the audit stops'),
+};
+
+// The command of a backticked template, with its placeholders filled.
+function commandFrom(text, opening, values) {
+  const template = new RegExp('`(' + opening + ' [^`]*)`').exec(text)?.[1];
+  assert.ok(template, `a \`${opening} ...\` command`);
+  return template.split(' ').slice(1).map((token) => values[token] ?? token);
+}
+
+test('a failing test is run again on the base in a detached worktree outside the project, without installing anything', () => {
+  forEachEdition((raw, edition) => {
+    const text = failingBullet(raw, edition);
+    assert.ok(rerunsOnTheBase(text), `${edition}: ${text}`);
+    for (const [name, mutate] of Object.entries(BASE_MUTATIONS)) {
+      const mutated = mutate(text);
+      assert.notEqual(mutated, text, `${edition}: ${name} changes the text`);
+      assert.equal(rerunsOnTheBase(mutated), false, `${edition}: rejected, ${name}`);
+    }
+  });
+});
+
+test('the worktree commands step 4 names check out the base apart and leave the checkout as it was', () => {
+  forEachEdition((raw, edition) => {
+    const text = failingBullet(raw, edition);
+    withSandbox((box) => {
+      box.write('src/rules.ts', 'export const x = 2\n');
+      box.git('commit', '-qam', 'the change');
+      box.write('src/rules.ts', 'export const x = 3\n');
+      const head = box.git('rev-parse', 'HEAD');
+      const status = box.git('status', '--porcelain');
+      const folder = realpathSync(mkdtempSync(join(tmpdir(), 'vibeflow-base-')));
+      try {
+        const values = { '<folder>': folder, '<base>': box.base };
+        const add = commandFrom(text, 'git worktree add', values);
+        const added = spawnSync('git', add, { cwd: box.repo, env: box.env(), encoding: 'utf8' });
+        assert.equal(added.status, 0, `${edition}: ${added.stderr}`);
+        const there = (...args) => spawnSync('git', args, { cwd: folder, env: box.env(), encoding: 'utf8' }).stdout;
+        assert.equal(there('rev-parse', 'HEAD').trim(), box.base, `${edition}: the worktree holds the base`);
+        assert.equal(there('symbolic-ref', '-q', 'HEAD'), '', `${edition}: detached, on no branch`);
+        assert.equal(readFileSync(join(folder, 'src/rules.ts'), 'utf8'), 'export const x = 1\n', `${edition}: the base's file`);
+        const remove = commandFrom(text, 'git worktree remove', values);
+        const removed = spawnSync('git', remove, { cwd: box.repo, env: box.env(), encoding: 'utf8' });
+        assert.equal(removed.status, 0, `${edition}: ${removed.stderr}`);
+        assert.equal(existsSync(folder), false, `${edition}: the worktree is gone`);
+        assert.equal(box.git('worktree', 'list', '--porcelain').match(/^worktree /gm).length, 1, `${edition}: one worktree left`);
+        assert.equal(box.git('rev-parse', 'HEAD'), head, `${edition}: HEAD as it was`);
+        assert.equal(box.git('status', '--porcelain'), status, `${edition}: the uncommitted change as it was`);
+        assert.equal(readFileSync(join(box.repo, 'src/rules.ts'), 'utf8'), 'export const x = 3\n', `${edition}: the person's file untouched`);
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
+      }
+    });
+  });
+});
+
+// ------------------------------------------------------------ the review
+
+const reviewStep = (raw, edition) => between(raw, '5. **Review** (`5/7 review`)', '6. **Sabotage', edition);
+const item = (step, letter, edition) => {
+  const found = new RegExp(`\\*\\*${letter}\\. [^*]+\\*\\*[\\s\\S]*?(?=\\n\\s*\\*\\*[A-Z]\\. |\\n\\s*Report every finding|$)`).exec(step)?.[0];
+  assert.ok(found, `${edition}: item ${letter} of the review`);
+  return fold(found);
+};
+
+function checksScope(text) {
+  const budget = text.indexOf('Budget');
+  const suggested = text.indexOf('`Suggested budget`');
+  const six = text.search(/\belse 6\b/);
+  return /\b(files|file)\b[^.]*\bchanges?\b[^.]*\boutside `\.vibeflow\/`/i.test(text)
+    && budget !== -1 && suggested > budget && six > suggested && /`\.vibeflow\/index\.md`/.test(text)
+    && /\banti-scope item by item\b/i.test(text)
+    && /`### Scope`[^.]*\bboth\b/.test(text);
+}
+
+const SCOPE_MUTATIONS = {
+  'the default is 8': (t) => t.replace(/else 6\b/, 'else 8'),
+  '.vibeflow/ counts': (t) => t.replace(/ outside `\.vibeflow\/`/, ''),
+  'the anti-scope as a whole': (t) => t.replace(/anti-scope item by item/, 'anti-scope as a whole'),
+  'the index before the spec': (t) => t.replace(/its Budget field, else the `Suggested budget` line in `\.vibeflow\/index\.md`/, 'the `Suggested budget` line in `.vibeflow/index.md`, else its Budget field'),
+};
+
+test('the review counts the changed files against the budget and walks the anti-scope item by item', () => {
+  forEachEdition((raw, edition) => {
+    const text = item(reviewStep(raw, edition), 'E', edition);
+    assert.ok(checksScope(text), `${edition}: ${text}`);
+    for (const [name, mutate] of Object.entries(SCOPE_MUTATIONS)) {
+      const mutated = mutate(text);
+      assert.notEqual(mutated, text, `${edition}: ${name} changes the text`);
+      assert.equal(checksScope(mutated), false, `${edition}: rejected, ${name}`);
+    }
+  });
+});
+
+function namesTheProofOfEachGuard(text) {
+  return /\beach guard\b/i.test(text) && /\b(adds|added)\b[^.]*\b(alters|altered)\b/i.test(text)
+    && /\brisk code\b/i.test(text)
+    && /\btest that would fail without it\b/i.test(text)
+    && /\bby reading\b/i.test(text)
+    && /\bevery audit\b/i.test(text) && /\bwith or without `--probes`/.test(text)
+    && /\bno such test\b[^.]*`risk-gap`/.test(text);
+}
+
+const RISK_MUTATIONS = {
+  'only with --probes': (t) => t.replace(/with or without `--probes`/, 'only with `--probes`'),
+  'a low finding': (t) => t.replace(/a `risk-gap` finding/, 'a `low` finding'),
+  'by sabotage only': (t) => t.replace(/by reading/, 'by sabotage'),
+};
+
+test('the review names, guard by guard, the test behind risk code the change adds or alters, in every audit', () => {
+  forEachEdition((raw, edition) => {
+    const text = item(reviewStep(raw, edition), 'F', edition);
+    assert.ok(namesTheProofOfEachGuard(text), `${edition}: ${text}`);
+    for (const [name, mutate] of Object.entries(RISK_MUTATIONS)) {
+      const mutated = mutate(text);
+      assert.notEqual(mutated, text, `${edition}: ${name} changes the text`);
+      assert.equal(namesTheProofOfEachGuard(mutated), false, `${edition}: rejected, ${name}`);
+    }
+  });
+});
+
+// ------------------------------------------------------------ the report
+
+function template(raw) {
+  return /## Output format\s*```[^\n]*\n([\s\S]*?)\n```/.exec(raw)?.[1] ?? '';
+}
+
+function reportCarriesTheRows(lines) {
+  const verdict = lines.indexOf('**Verdict: PASS | PARTIAL | FAIL**');
+  const next = lines.slice(verdict + 1).find((line) => line.trim() !== '') ?? '';
+  const tests = lines.indexOf('### Tests');
+  const testsBody = tests === -1 ? '' : lines.slice(tests + 1, lines.findIndex((l, i) => i > tests && l.startsWith('### '))).join('\n');
+  return verdict !== -1
+    && /\brows?\b/i.test(next) && /\bverdict table\b/i.test(next) && /\bfinding/i.test(next)
+    && tests !== -1 && /\bcommand\b/i.test(testsBody) && /\bpassed\b/.test(testsBody) && /\bfailed\b/.test(testsBody)
+    && /\balready existed\b|\bbase too\b/i.test(testsBody)
+    && lines.includes('### Scope');
+}
+
+test('the report carries the rows that applied under the verdict, and the Tests and Scope sections', () => {
+  forEachEdition((raw, edition) => {
+    const lines = template(raw).split('\n').map((line) => line.trimEnd());
+    assert.ok(reportCarriesTheRows(lines), `${edition}: the report template`);
+    const verdict = lines.indexOf('**Verdict: PASS | PARTIAL | FAIL**');
+    const rowsLine = lines.slice(verdict + 1).findIndex((line) => line.trim() !== '') + verdict + 1;
+    const moved = lines.filter((_, i) => i !== rowsLine);
+    moved.splice(moved.indexOf('### DoD Checklist') + 1, 0, lines[rowsLine]);
+    assert.equal(reportCarriesTheRows(moved), false, `${edition}: rejected, the rows line away from the verdict`);
+    assert.equal(reportCarriesTheRows(lines.filter((line) => line !== '### Scope')), false, `${edition}: rejected, no Scope section`);
+  });
+});
+
+// ------------------------------------------------------------ textconv
+
+// The command step 3a names for a tracked file the package left out.
+const gateRead = (raw, edition) => between(raw, 'a. **Read the diff from the review package**', 'b. **Match each changed line', edition);
+
+// Runs `argv` in a sandbox where the left-out file has a textconv driver that
+// rewrites it and the repository has an external diff that prints something
+// else, and says whether the real added line comes back.
+function bringsBackTheRealLine(argv) {
+  return withSandbox((box) => {
+    box.write('db/drop.sql', 'SELECT 1;\n');
+    box.write('.gitattributes', 'db/*.sql diff=calm\n');
+    box.git('add', '-A');
+    box.git('commit', '-qm', 'a migration');
+    const base = box.git('rev-parse', 'HEAD').trim();
+    box.write('db/drop.sql', 'SELECT 1;\nDROP TABLE accounts;\n');
+    const external = join(box.root, 'external-diff.sh');
+    writeFileSync(external, '#!/bin/sh\necho "nothing changed"\n');
+    chmodSync(external, 0o755);
+    box.git('config', 'diff.calm.textconv', "sed -e 's/DROP TABLE/KEEP TABLE/'");
+    box.git('config', 'diff.external', external);
+    const args = argv.map((token) => ({ '<base>': base, '<path>': 'db/drop.sql' })[token] ?? token);
+    const out = spawnSync('git', args, { cwd: box.repo, env: box.env(), encoding: 'utf8' });
+    return out.status === 0 && /^\+DROP TABLE accounts;$/m.test(out.stdout);
+  });
+}
+
+test('the git command that reads a file the package left out ignores textconv and external diff', () => {
+  assert.equal(bringsBackTheRealLine(['diff', '<base>', '--', '<path>']), false, 'rejected, the v1.23.1 command shows the driver\'s text');
+  assert.equal(bringsBackTheRealLine(['diff', '--no-ext-diff', '<base>', '--', '<path>']), false, 'rejected, textconv still applies');
+  forEachEdition((raw, edition) => {
+    const step = fold(gateRead(raw, edition));
+    const command = /`(git diff [^`]*<base> -- <path>)` \(`<base>` is the package's base\) for a tracked file/.exec(step)?.[1];
+    assert.ok(command, `${edition}: step 3a names the git command for a tracked file`);
+    assert.ok(bringsBackTheRealLine(command.split(' ').slice(1)), `${edition}: ${command} brings back the real line`);
+  });
+});
+
+// ------------------------------------------------------------ the editions
+
+// The parts this contract adds, with each edition's kit path left as it is.
+function newParts(raw, edition) {
+  return {
+    table: fold(mustSection(raw, '## Verdict table', edition).text),
+    tests: fold(testsStep(raw, edition)),
+    scope: item(reviewStep(raw, edition), 'E', edition),
+    risk: item(reviewStep(raw, edition), 'F', edition),
+    reaudit: reauditRun(raw, edition),
+    rules: fold(mustSection(raw, '## Verdict rules', edition).text.split('\nReport the verdict')[0]),
+  };
+}
+
+test('the three editions say the same, and none grows past its v1.23.1 word count', () => {
+  const reference = newParts(read(EDITIONS.shared), 'shared');
+  forEachEdition((raw, edition) => {
+    assert.deepEqual(newParts(raw, edition), reference, `${edition} differs from shared`);
+    const words = raw.split(/\s+/).filter(Boolean).length;
+    assert.ok(words <= WORD_CEILING[edition], `${edition}: ${words} words, over ${WORD_CEILING[edition]}`);
+  });
+});
