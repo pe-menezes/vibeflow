@@ -220,12 +220,19 @@ test('R1 (part 5c): shared audit "What it does" says who runs sabotage and mutat
   assert.match(summary, /a standalone audit runs this stage only with `--probes`/, `${file}: summary keeps the --probes condition`);
 });
 
+// The root README's command table says only when to use each command, and the sentence
+// that tells what `implement` proves a rule with carries the clause, in its own word order, so the
+// root README is read there with its own phrase.
 test('R2 (part 5c): root and plugin READMEs implement line name the no-library example-test path', () => {
-  for (const [file, marker] of [['README.md', '| **implement** |'], ['plugins/vibeflow/README.md', '| `implement` |']]) {
-    const line = read(file).split('\n').find((l) => l.startsWith(marker));
-    assert.ok(line, `${file}: implement table line`);
-    // Removing "(or) example tests citing the rule id without a property-testing library" fails this.
+  const rootSentence = read('README.md').replace(/\s+/g, ' ').split(/(?<=\.)\s+/).find((s) => s.startsWith('`implement` proves'));
+  const cases = [
+    ['README.md', rootSentence, /when the project has no property-testing library, with example tests that cite the rule's id/],
+    ['plugins/vibeflow/README.md', read('plugins/vibeflow/README.md').split('\n').find((l) => l.startsWith('| `implement` |')), /example tests citing the rule id without a property-testing library/],
+  ];
+  for (const [file, line, noLibrary] of cases) {
+    assert.ok(line, `${file}: implement line`);
+    // Removing the no-library example-test path fails this.
     assert.match(line, /oracle tests/, `${file}: implement line mentions oracle tests`);
-    assert.match(line, /example tests citing the rule id without a property-testing library/, `${file}: implement line names the no-library path`);
+    assert.match(line, noLibrary, `${file}: implement line names the no-library path`);
   }
 });

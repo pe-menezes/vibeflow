@@ -12,7 +12,7 @@ This repository uses Vibeflow (spec-driven development). All non-trivial work
 follows the pipeline:
 
 ```
-discover → analyze → gen-spec → prompt-pack → implement → audit
+analyze → discover → gen-spec → prompt-pack → implement → audit
 ```
 
 Small tasks (≤4 files) fast-track through `quick`. An observed defect with
