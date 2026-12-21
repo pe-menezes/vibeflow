@@ -367,7 +367,7 @@ test('a file already tracked under .vibeflow/ stays tracked after analyze writes
 // is told its papers stay out while `git add .vibeflow` takes the briefings, progress and ledgers.
 // Not covered by: test/knowledge-base-git.test.mjs accepts the close by its two cases and the ignore
 // sentence; nothing in it looks at the project where the condition fails.
-test('the close of analyze does not claim a .vibeflow/.gitignore leaves the papers out in a project where analyze did not write one, in the three editions', { todo: 'open finding: the close says "its .gitignore leaves feature papers out" even when a paper was already versioned and the file was not written' }, () => {
+test('the close of analyze does not claim a .vibeflow/.gitignore leaves the papers out in a project where analyze did not write one, in the three editions', () => {
   forEachEdition('analyze', (raw, edition) => {
     const s = sandbox();
     try {
@@ -398,25 +398,38 @@ test('the close of analyze does not claim a .vibeflow/.gitignore leaves the pape
 // fora": writing `.vibeflow/.gitignore` never turns a base the person keeps out into one git offers
 // to commit. The hotfix guidance of v1.23.1 taught the durable carve-out `.vibeflow/*` plus
 // `!.vibeflow/hotfixes/` in the root `.gitignore`; the same pattern can sit in `.git/info/exclude`.
-// Run with git: before the file, only the hotfix doc shows; the base must still stay out after it.
-// Breaks when (today): the write condition looks only at tracked papers, and the `!/index.md`,
-// `!/patterns/` and the other negations of a nested `.gitignore` take precedence over a parent's
-// `.vibeflow/*`, so the next analyze run, incremental included, makes `index.md`, `conventions.md`,
-// `patterns/`, `loop/config.md` and `install.json` show as untracked and go in with `git add -A`.
-// Not covered by: test/knowledge-base-git.test.mjs runs C3 in a repository with no root ignore, and
-// the close's `git check-ignore` then says "not ignored" without a word that the carve-out was undone.
-test('writing .vibeflow/.gitignore keeps out a base that a .vibeflow/* carve-out kept out, in the root .gitignore and in .git/info/exclude', { todo: 'open finding: the negations of .vibeflow/.gitignore override a parent .vibeflow/* carve-out, and analyze writes the file without checking that the base was already kept out' }, () => {
-  const c3 = gitignoreText(read(editions('analyze').shared));
+// Run with git: before the run, only the hotfix doc shows; after the run (the skill's own write
+// condition decides whether the file is written), the base must still stay out. Under a `.vibeflow/`
+// line the file may be written, and nothing under `.vibeflow/` shows either way.
+// Breaks when: the write condition looks only at tracked papers, or its ignore check cannot tell
+// `.vibeflow/*` from the `.vibeflow/` line (`git check-ignore -q .vibeflow/`, with the slash, exits 0
+// under both), because the `!/index.md`, `!/patterns/` and the other negations of a nested
+// `.gitignore` take precedence over a parent's `.vibeflow/*`, so the next analyze run makes
+// `index.md`, `conventions.md`, `patterns/`, `loop/config.md` and `install.json` show as untracked
+// and go in with `git add -A`.
+// Not covered by: test/knowledge-base-git.test.mjs runs the condition's commands case by case and
+// C3 in a repository with no root ignore; it never looks at what git offers to commit after the run.
+test('writing .vibeflow/.gitignore keeps out a base that a .vibeflow/* carve-out kept out, in the root .gitignore and in .git/info/exclude', () => {
+  const raw = read(editions('analyze').shared);
+  const c3 = gitignoreText(raw);
+  const checks = [...gitignoreParagraph(raw).matchAll(/`(git check-ignore -q [^`]+)` exits (\d)/g)].map((m) => ({ command: m[1], code: Number(m[2]) }));
+  assert.ok(checks.length > 0, 'the write condition names the ignore check');
   const carveOut = '.vibeflow/*\n!.vibeflow/hotfixes/\n';
-  for (const where of ['.gitignore', '.git/info/exclude']) {
+  const cases = [
+    { where: '.gitignore', rule: carveOut, before: ['.vibeflow/hotfixes/2026-12-21-login.md'] },
+    { where: '.git/info/exclude', rule: carveOut, before: ['.vibeflow/hotfixes/2026-12-21-login.md'] },
+    { where: '.gitignore', rule: '.vibeflow/\n', before: [] },
+  ];
+  for (const { where, rule, before } of cases) {
     const s = sandbox();
     try {
-      s.put(where, carveOut);
+      s.put(where, rule);
       for (const path of [...BASE, ...PAPERS]) s.put(path);
       const shown = () => s.git('status', '--porcelain', '-uall').stdout.split('\n').filter((l) => l.includes('.vibeflow/')).map((l) => l.slice(3));
-      assert.deepEqual(shown(), ['.vibeflow/hotfixes/2026-12-21-login.md'], `${where}: before, only the hotfix doc shows`);
-      s.put('.vibeflow/.gitignore', c3);
-      assert.deepEqual(shown(), ['.vibeflow/hotfixes/2026-12-21-login.md'], `${where}: after .vibeflow/.gitignore, the base still stays out`);
+      assert.deepEqual(shown(), before, `${where} ${JSON.stringify(rule)}: before the run`);
+      const kept = checks.every(({ command, code }) => s.git(...argv(command)).status === code);
+      if (!kept) s.put('.vibeflow/.gitignore', c3);
+      assert.deepEqual(shown(), before, `${where} ${JSON.stringify(rule)}: after the run (file ${kept ? 'not ' : ''}written), the base still stays out`);
     } finally {
       s.done();
     }
