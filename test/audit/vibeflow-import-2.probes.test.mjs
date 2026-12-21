@@ -86,10 +86,10 @@ test('discovery: every example count command finds exactly what its glob matches
     forEachEdition((raw, edition) => {
       const globs = tableGlobs(raw);
       assert.ok(globs.length >= 9, `${edition}: source table`);
-      const commands = [...flat(raw).matchAll(/`(find "\$REPO_PATH[^`]*)`/g)].map((m) => m[1]);
+      const commands = [...flat(raw).matchAll(/`(find (?:-H )?"\$REPO_PATH[^`]*)`/g)].map((m) => m[1]);
       assert.ok(commands.length > 0, `${edition}: at least one count command`);
       for (const command of commands) {
-        const dir = /find "\$REPO_PATH\/([^"]+)"/.exec(command)[1];
+        const dir = /find (?:-H )?"\$REPO_PATH\/([^"]+)"/.exec(command)[1];
         const glob = globs.find((g) => g.startsWith(`${dir}/`));
         assert.ok(glob, `${edition}: a table glob for ${dir}`);
         const run = spawnSync('sh', ['-c', command], { env: { PATH: process.env.PATH, REPO_PATH: repo } });
@@ -243,8 +243,8 @@ test('reaudit 1, discovery: the example count commands leave out hidden files an
       }
       forEachEdition((raw, edition) => {
         const globs = tableGlobs(raw);
-        for (const command of [...flat(raw).matchAll(/`(find "\$REPO_PATH[^`]*)`/g)].map((m) => m[1])) {
-          const dir = /find "\$REPO_PATH\/([^"]+)"/.exec(command)[1];
+        for (const command of [...flat(raw).matchAll(/`(find (?:-H )?"\$REPO_PATH[^`]*)`/g)].map((m) => m[1])) {
+          const dir = /find (?:-H )?"\$REPO_PATH\/([^"]+)"/.exec(command)[1];
           if (!['.claude/rules', '.cursor/rules'].includes(dir)) continue;
           const glob = globs.find((g) => g.startsWith(`${dir}/`));
           const run = spawnSync('sh', ['-c', command], { env: { PATH: process.env.PATH, REPO_PATH: repo } });

@@ -713,7 +713,7 @@ Registry and Pattern Docs Available: `patterns/external-*/` and the
   them, or `git rm -r --cached <paths>`, which each teammate's next pull
   deletes from their copy, and rerun analyze), or a rule that keeps the base
   out, which was kept. When
-  `git check-ignore -q .vibeflow/index.md` exits 0, say the knowledge base is
+  `git check-ignore -q --no-index .vibeflow/index.md` exits 0, say the knowledge base is
   ignored here, and do not suggest committing it. Otherwise: the repository is
   yours, or the team uses Vibeflow → commit `.vibeflow/`; the team has not
   adopted it → keep it out with a `.vibeflow/` line in `.git/info/exclude`.
