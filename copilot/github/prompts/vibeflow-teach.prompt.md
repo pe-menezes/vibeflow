@@ -73,11 +73,11 @@ its resolved absolute path; nothing to clean up.
 ### Step 3: Detect knowledge sources
 
 Count the sources with commands, one per glob, run against `$REPO_PATH` — for
-example `find "$REPO_PATH/.claude/rules" -mindepth 1 -name '.*' -prune -o \( -type f -o -type l \) -name '*.md' -exec sh -c '[ -e "$1" ] && case $(realpath "$1") in "$(realpath "$0")"/*) exit;; esac; ! printf "outside: %s\n" "$1" >&2' "$REPO_PATH" {} \; -print`
+example `find -H "$REPO_PATH/.claude/rules" -mindepth 1 -name '.*' -prune -o \( -type f -o -type l \) -name '*.md' -exec sh -c '[ -e "$1" ] && case $(realpath "$1") in "$(realpath "$0")"/*) exit;; esac; printf "outside: %s\n" "$1" >&2; exit 1' "$REPO_PATH" {} \; -print`
 for a `**` glob,
-`find "$REPO_PATH/.claude/skills" -mindepth 2 -maxdepth 2 \( -type f -o -type l \) -name SKILL.md ! -path '*/.claude/skills/.*' -exec sh -c '[ -e "$1" ] && case $(realpath "$1") in "$(realpath "$0")"/*) exit;; esac; ! printf "outside: %s\n" "$1" >&2' "$REPO_PATH" {} \; -print`
+`find -H "$REPO_PATH/.claude/skills" -mindepth 2 -maxdepth 2 \( -type f -o -type l \) -name SKILL.md ! -path '*/.claude/skills/.*' -exec sh -c '[ -e "$1" ] && case $(realpath "$1") in "$(realpath "$0")"/*) exit;; esac; printf "outside: %s\n" "$1" >&2; exit 1' "$REPO_PATH" {} \; -print`
 for the skills, and
-`find "$REPO_PATH/.cursor/rules" -maxdepth 1 \( -type f -o -type l \) -name '*.mdc' ! -name '.*' -exec sh -c '[ -e "$1" ] && case $(realpath "$1") in "$(realpath "$0")"/*) exit;; esac; ! printf "outside: %s\n" "$1" >&2' "$REPO_PATH" {} \; -print`
+`find -H "$REPO_PATH/.cursor/rules" -maxdepth 1 \( -type f -o -type l \) -name '*.mdc' ! -name '.*' -exec sh -c '[ -e "$1" ] && case $(realpath "$1") in "$(realpath "$0")"/*) exit;; esac; printf "outside: %s\n" "$1" >&2; exit 1' "$REPO_PATH" {} \; -print`
 for a one-level glob such as `.cursor/rules/*.mdc`. `-type l` counts a file
 that is a symbolic link, as the glob does; the `.*` tests leave out a hidden
 file or folder below the glob's root, as the glob does (`.claude/` and

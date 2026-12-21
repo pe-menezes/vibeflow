@@ -828,7 +828,7 @@ function withLinkedClone(run) {
 // The count commands of the teach step, each with the folder it walks.
 function countCommands(raw, where) {
   const step = section(raw, LINK_STEPS.teach.read, where).map((line) => line.text).join('\n');
-  return [...fold(step).matchAll(/`(find "\$REPO_PATH\/([^"]+)"[^`]*)`/g)].map((m) => ({ command: m[1], dir: m[2] }));
+  return [...fold(step).matchAll(/`(find (?:-H )?"\$REPO_PATH\/([^"]+)"[^`]*)`/g)].map((m) => ({ command: m[1], dir: m[2] }));
 }
 function runIn(shell, command, env) {
   const result = spawnSync(shell.bin, ['-c', command], { env: { ...env, PATH: shell.PATH }, encoding: 'utf8' });

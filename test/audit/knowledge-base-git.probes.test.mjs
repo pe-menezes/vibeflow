@@ -185,11 +185,13 @@ test('the command analyze uses to decide whether a paper is versioned lists trac
 
 // Contract: the close of analyze does not promise to version what git keeps ignoring: the command it
 // names, with the exit code it names, says "ignored" when a `.vibeflow/` line in the root
-// `.gitignore`, in `.git/info/exclude` or in the global excludes file ignores the base, and says
-// "not ignored" when only `.vibeflow/.gitignore` is there or when `index.md` is already tracked.
+// `.gitignore`, in `.git/info/exclude` or in the global excludes file ignores the base, even with
+// `index.md` already tracked under it (the rule the write condition keeps, R10 of reaudit 2), and says
+// "not ignored" when only `.vibeflow/.gitignore` is there, tracked `index.md` or not.
 // Breaks when: the exit code in the text is inverted, or the path checked is one C3 ignores (a
 // paper) or one C3 always keeps (`hotfixes/`), so the close suggests committing a base that stays
-// ignored, or withholds it where the base would go in.
+// ignored, or withholds it where the base would go in; or the check loses `--no-index` (R10), so a
+// tracked `index.md` hides the root ignore.
 // Not covered by: test/knowledge-base-git.test.mjs checks that the sentence with `check-ignore`
 // says "ignored" and "do not suggest committing"; it never runs the command, and the exit code and
 // the path can change without it noticing.
@@ -212,11 +214,15 @@ test('the ignore check in the close of analyze, run with real git, tells an igno
       },
       'only .vibeflow/.gitignore': { ignored: false, setup: () => {} },
       'index.md already tracked under a root ignore': {
-        ignored: false,
+        ignored: true,
         setup: (s) => {
           s.put('.gitignore', '.vibeflow/\n');
           assert.equal(s.git('add', '-f', '.vibeflow/index.md').status, 0);
         },
+      },
+      'index.md already tracked, only .vibeflow/.gitignore': {
+        ignored: false,
+        setup: (s) => assert.equal(s.git('add', '.vibeflow/index.md').status, 0),
       },
     };
     for (const [name, { ignored, setup }] of Object.entries(cases)) {
@@ -495,7 +501,7 @@ const SATELLITE_STEP = /^### Step 2: Analyze the clone/;
 const SATELLITE_ROOT = '<temp_dir>/satellite';
 // The three count commands of the step, by the folder each walks, plus the `**` one pointed at `docs`.
 function teachCounts(raw) {
-  const found = [...blocks(raw, TEACH_STEP).join(' ').matchAll(/`(find "\$REPO_PATH\/([^"]+)"[^`]*)`/g)].map((m) => ({ command: m[1], dir: m[2] }));
+  const found = [...blocks(raw, TEACH_STEP).join(' ').matchAll(/`(find (?:-H )?"\$REPO_PATH\/([^"]+)"[^`]*)`/g)].map((m) => ({ command: m[1], dir: m[2] }));
   assert.deepEqual(found.map(({ dir }) => dir).sort(), ['.claude/rules', '.claude/skills', '.cursor/rules'], `the three count commands of the step: ${found.map(({ command }) => command).join(' | ')}`);
   const counts = Object.fromEntries(found.map(({ command, dir }) => [dir, command]));
   counts.docs = counts['.claude/rules'].split('"$REPO_PATH/.claude/rules"').join('"$REPO_PATH/docs"');
@@ -764,14 +770,14 @@ test('reaudit: with a folder link above a glob root, no item of a teach count re
   });
 });
 
-// Low (registered, not holding the verdict), R8 of reaudit 2: the teach filter prints the file outside
-// with `! printf ... >&2`, so the `-exec` fails only when that print succeeds. With stderr closed
+// Contract, R8 of reaudit 2 (fixed in conserto 3): the teach filter prints the file outside and then
+// fails (`printf ... >&2; exit 1`), whatever the print does. Before, it ended in `! printf ... >&2`, so
+// the `-exec` failed only when that print succeeded. With stderr closed
 // (`2>&-`), the print fails, the `!` turns it into success, and every file outside is kept as an item.
 // `2>/dev/null` is safe (the print succeeds; the file stays out, unnamed). No other repository can close
 // the agent's stderr, so only the agent's own way of running the command reaches it.
-// Breaks when (today): always; it passes once the filter fails whatever the print does (`printf ...
-// >&2; exit 1`).
-test('reaudit: with stderr closed, a teach count still keeps only files whose real path is inside, in the three editions', { todo: 'low R8: `! printf` keeps every file outside when stderr is closed' }, () => {
+// Breaks when: the filter's failure depends on the print again (`! printf`, `printf ... || exit 1`).
+test('reaudit: with stderr closed, a teach count still keeps only files whose real path is inside, in the three editions', () => {
   forEachEdition('teach', (raw, edition) => {
     const { docs } = teachCounts(raw);
     withLinks(TMP, {}, ({ root, clone }) => {
@@ -783,15 +789,16 @@ test('reaudit: with stderr closed, a teach count still keeps only files whose re
   });
 });
 
-// Low (registered, not holding the verdict), R9 of reaudit 2: a glob root that is itself a link
-// (`.claude/rules -> <a folder>`) is not followed by `find`, so the count keeps nothing and prints
+// Contract, R9 of reaudit 2 (fixed in conserto 3 with `find -H`): a glob root that is itself a link
+// (`.claude/rules -> <a folder>`) is followed, and each file under it goes through the filter. Before,
+// plain `find` did not follow it, so the count keeps nothing and prints
 // nothing: a root link out leaves the count with no `outside:` line in the report, and a root link that
 // stays inside (`.cursor/rules -> ../cursor-real/rules`, a shared folder) drops the repository's own
 // rules from the count. Nothing of the person is read, so it holds no verdict. The inside half is older
 // than this part (the count commands of `6692f7a` start the walk the same way).
-// Breaks when (today): always; it passes once a root link is followed and its files go through the same
-// filter (`find -H`, or a step that resolves the root first).
-test('reaudit: a glob root that is a link is followed, its files outside named and its files inside counted, in the three editions', { todo: 'low R9: find does not follow a glob root that is a link' }, () => {
+// Breaks when: a count command stops following a root link (plain `find`), or follows every link
+// (`-L`) without the filter judging each file.
+test('reaudit: a glob root that is a link is followed, its files outside named and its files inside counted, in the three editions', () => {
   forEachEdition('teach', (raw, edition) => {
     const counts = teachCounts(raw);
     withLinks(TMP, { '.claude/rules': ({ home }) => join(home, 'dotclaude', 'rules'), '.cursor/rules': '../cursor-real/rules' }, ({ root, clone }) => {
@@ -885,16 +892,16 @@ test('reaudit: a carve-out with index.md tracked keeps the rest of the base out 
   });
 });
 
-// Low (registered, not holding the verdict), R10 of reaudit 2: in the same project (a `.vibeflow/*`
+// Contract, R10 of reaudit 2 (fixed in conserto 3 with `--no-index` in the close): in the same project (a `.vibeflow/*`
 // carve-out and `.vibeflow/index.md` forced in), the write condition, with `--no-index`, keeps the rule
 // and does not write the file, and the close says why ("a rule that keeps the base out, which was
 // kept"). The close's own check has no `--no-index`: `git check-ignore -q .vibeflow/index.md` exits 1 on
 // the tracked index, so the close goes on to "commit `.vibeflow/`" or to the `.git/info/exclude` line.
 // Followed, neither brings the base in (`git add .vibeflow/` skips what the carve-out ignores; the
 // exclude line untracks nothing), so the report contradicts itself and does no harm.
-// Breaks when (today): always; it passes once the close's check agrees with the condition (`--no-index`
-// there too, or the close skips its suggestion when the rule was kept).
-test('reaudit: where the write condition keeps a rule, the ignore check of the close says the base is ignored, in the three editions', { todo: 'low R10: the close checks without --no-index and suggests committing a base the rule keeps out' }, () => {
+// Before the fix the close checked without `--no-index`, as above.
+// Breaks when: the close's check stops agreeing with the condition (`--no-index` dropped there).
+test('reaudit: where the write condition keeps a rule, the ignore check of the close says the base is ignored, in the three editions', () => {
   forEachEdition('analyze', (raw, edition) => {
     const checks = [...gitignoreParagraph(raw).matchAll(/`(git check-ignore -q [^`]+)` exits (\d)/g)].map((m) => ({ command: m[1], code: Number(m[2]) }));
     const close = blocks(raw, CLOSE).join(' ').match(/When `(git check-ignore -q [^`]+)` exits 0, say the knowledge base is ignored here/);
