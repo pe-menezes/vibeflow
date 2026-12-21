@@ -262,9 +262,12 @@ test('L2 (quick): places the rule-covered code constraint as an item in Anti-sco
 
 // Rewritten in 5b-hash: the lock stopped reading rule boundaries and froze the whole spec by its sha256,
 // so the docs describe that, and none keeps the per-rule lock (its boundaries, its line, its Decision: by id).
+// The loop's section left the root README for docs/loop.md, so the two facts are
+// read there, and the README is still read for the wording that must not come back.
 test('L3 (docs): the lock is described as freezing the whole spec, with a Decision: by the new hash, and no per-rule lock is left', () => {
   const docs = {
-    'README.md': [/freezes the whole spec/, /`Decision:` that cites the spec's new hash/],
+    'docs/loop.md': [/freezes the whole spec/, /`Decision:` that cites the spec's new hash/],
+    'README.md': [],
     'plugins/vibeflow/README.md': [/freezes the whole spec/, /`Decision:` that cites the spec's new hash/],
     'MANUAL.md': [/`Spec lock:`/, /`Decision:` cita o hash novo da spec/],
     'CHANGELOG.md': [/freezes the whole spec/, /`Decision:` that cites the spec's new hash/],
