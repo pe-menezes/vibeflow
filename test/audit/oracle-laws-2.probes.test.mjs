@@ -72,14 +72,14 @@ test('I3 (F5): the banned-check exception names only a rule that promises only t
   });
 });
 
-// Contract: D3, an open risk-gap on code a rule covers keeps the verdict below PASS, with no way out at the verdict (the allowed alternative is settled at step 6, where it opens no finding).
-// Breaks when: the verdict sentence gains an exit after "included" (", unless the oracle's author accepts it"); measured: that edit, in all three editions, kept the executor's tests green (sabotage S5).
-// Not covered by: the executor's verdict regex ends at "included" without anchoring the end of the sentence.
-test('D3: the verdict sentence on a rule risk-gap ends without an exception, in every edition', () => {
+// Contract: D3, an open risk-gap on code a rule covers keeps the verdict below PASS, with no way out at the verdict (the allowed alternative is settled at step 6, where it opens no finding). Since the verdict table, the row of an open `defect` or `risk-gap` holds every risk-gap, a rule's included.
+// Breaks when: the row gains an exit after `risk-gap` (", unless the oracle's author accepts it"); measured on the sentence the table replaced: that edit, in all three editions, kept the executor's tests green (sabotage S5).
+// Not covered by: the executor's check reads the row's verdict, not where its finding cell ends.
+test('D3: the verdict row on an open risk-gap ends without an exception, in every edition', () => {
   forEachEdition((content, edition) => {
-    const verdict = flat(content.slice(content.indexOf('## Verdict rules')));
-    const sentence = clause(verdict, 'An open `defect` or `risk-gap` keeps the verdict below PASS', ['.']);
-    assert.match(sentence, /a `risk-gap` on code a rule covers included$/, `${edition}: the sentence ends at "included": "${sentence}"`);
+    const table = content.slice(content.indexOf('## Verdict table'), content.indexOf('## Independence and the loop kit'));
+    const row = table.split('\n').find((line) => line.includes('`risk-gap`'));
+    assert.equal(row, '| an open `defect` or `risk-gap` | PARTIAL |', `${edition}: the row ends at \`risk-gap\`: "${row}"`);
   });
 });
 
