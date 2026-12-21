@@ -92,7 +92,7 @@ function main(argv) {
   const untracked = paths(git(dir, ['ls-files', '--others', '--exclude-standard', '-z']));
   const knowledge = untracked.filter(isKnowledge);
   const changed = new Set([
-    ...paths(git(dir, ['diff', '--name-only', '--no-renames', '-z', base, '--'])),
+    ...paths(git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', '--no-renames', '-z', base, '--'])),
     ...untracked.filter((path) => !isKnowledge(path)),
   ]);
   const outside = [...changed].filter((path) => !rules.some((rule) => rule.test(path))).sort();
