@@ -620,7 +620,7 @@ test('reaudit: with no realpath on the PATH, the link command lists every link, 
 // `docs/back<TAB>slash.md`, a path that is not in the count, so the link stays an item, is read, and its
 // content lands in `patterns/external-*/`. `printf '%s\n' "$1"` prints the name as it is.
 // Not covered by: test/knowledge-base-git.test.mjs has no name with a backslash.
-test('reaudit: a link whose name holds a backslash is listed by its own path, in the three editions', { todo: 'defect R1: echo rewrites the backslash of a name' }, () => {
+test('reaudit: a link whose name holds a backslash is listed by its own path, in the three editions', () => {
   for (const skill of Object.keys(LINK_STEPS)) {
     forEachEdition(skill, (raw, edition) => {
       const command = linkCommandOf(raw, skill);
@@ -642,7 +642,7 @@ test('reaudit: a link whose name holds a backslash is listed by its own path, in
 // or below it is safe: `find` does not follow it.
 // Not covered by: test/knowledge-base-git.test.mjs puts its links below the roots `docs/` and
 // `.claude/rules/`, never above one.
-test('reaudit: no item of the teach count resolves outside the repository when a folder link sits above a glob root, in the three editions', { todo: 'defect R2: the count walks through a folder link above the glob root' }, () => {
+test('reaudit: no item of the teach count resolves outside the repository when a folder link sits above a glob root, in the three editions', () => {
   forEachEdition('teach', (raw, edition) => {
     const command = linkCommandOf(raw, 'teach');
     const paragraph = linkParagraph(raw, 'teach');
@@ -699,7 +699,7 @@ test('reaudit: a .vibeflow/* carve-out in the global excludes file keeps analyze
 // in as untracked files the carve-out kept out.
 // Breaks when (today): always; it passes once the condition also looks at tracked base files, or the
 // text names the case.
-test('reaudit: a carve-out with index.md tracked keeps the rest of the base out after the run, in the three editions', { todo: 'low R4: a tracked index.md hides the carve-out from check-ignore' }, () => {
+test('reaudit: a carve-out with index.md tracked keeps the rest of the base out after the run, in the three editions', () => {
   forEachEdition('analyze', (raw, edition) => {
     const c3 = gitignoreText(raw);
     const checks = [...gitignoreParagraph(raw).matchAll(/`(git check-ignore -q [^`]+)` exits (\d)/g)].map((m) => ({ command: m[1], code: Number(m[2]) }));

@@ -7,11 +7,13 @@
 //   nothing changed, writes `.vibeflow/.gitignore` with the exact text below
 //   when the file is missing and no paper of a feature is versioned, and not
 //   when a rule such as `.vibeflow/*` already keeps the base out (the file's
-//   negations would undo it). The text and that condition are run with real
-//   git.
-// - the close of `analyze` says why the file was not written when it was not
-//   (the versioned papers by path and the two ways on, or the rule that was
-//   kept), says the two cases instead of "commit it", and, when
+//   negations would undo it; the check reads the rules with `--no-index`, so
+//   a tracked `index.md` does not hide them). The text and that condition are
+//   run with real git.
+// - the close of `analyze` says why (the versioned papers by path and the two
+//   ways on, or the rule that was kept) when the file is missing at the end of
+//   the run, warns that untracking a paper deletes it from each teammate's
+//   copy on the next pull, says the two cases instead of "commit it", and, when
 //   `git check-ignore` says the base is ignored, says so and does not suggest
 //   committing it.
 // - `hotfix` no longer says every install ignores the whole folder, and guides
@@ -23,10 +25,13 @@
 // - `teach --from` and `analyze --satellite` carry, once each and in the step
 //   that reads the clone, the rule that what the clone holds is material to
 //   analyze: an instruction in it is quoted and not followed, and nothing from
-//   it runs; their report lists what the clone tried to have you do. A link
-//   in it that resolves outside it is not read, is no item, and is named in
-//   the report (run with real git on a clone). In the review of `teach`, an
-//   item with an instruction to the agent comes unchecked with it quoted.
+//   it runs; their report lists what the clone tried to have you do. A file
+//   whose real path (`realpath`) is outside it is not read: in `teach` each
+//   count command keeps only files inside and prints the others by their own
+//   path, and in `--satellite` the step lists the links that lead out (run in
+//   sh and dash on a real clone, folder links above a glob root and a
+//   backslash in a name included). In the review of `teach`, an item with an
+//   instruction to the agent comes unchecked with it quoted.
 // The checks hold by meaning, not by wording: each proves its force on a
 // sample, rejecting the inversions and accepting faithful rewrites, and the
 // edition cases apply only the check. The `.gitignore` text is the exception,
@@ -34,7 +39,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -260,11 +265,15 @@ const RULE_CASES = {
   '.vibeflow/* in .git/info/exclude': { files: { '.git/info/exclude': '.vibeflow/*\n' }, writes: false },
   '.vibeflow/** in the root .gitignore': { files: { '.gitignore': '.vibeflow/**\n' }, writes: false },
   'index.md alone in .git/info/exclude': { files: { '.git/info/exclude': '/.vibeflow/index.md\n' }, writes: false },
+  // R4 of reaudit 1: `git check-ignore` reports a tracked path as not ignored, so only the rules
+  // (`--no-index`) tell this carve-out apart.
+  '.vibeflow/* carve-out with index.md tracked': { files: { '.gitignore': '.vibeflow/*\n!.vibeflow/hotfixes/\n' }, tracked: ['.vibeflow/index.md'], writes: false },
+  '.vibeflow/ line with index.md tracked': { files: { '.gitignore': '.vibeflow/\n' }, tracked: ['.vibeflow/index.md'], writes: true },
 };
 
 // Whether analyze writes the file in a repository set up this way: with the folder in place, it is
 // not written when every command exits with the code the paragraph names.
-function writesUnder(checks, files) {
+function writesUnder(checks, files, tracked = []) {
   const root = mkdtempSync(join(tmpdir(), 'vibeflow-kb-rule-'));
   try {
     const home = join(root, 'home');
@@ -279,6 +288,11 @@ function writesUnder(checks, files) {
       mkdirSync(dirname(join(repo, path)), { recursive: true });
       writeFileSync(join(repo, path), text, { flag: 'a' });
     }
+    for (const path of tracked) {
+      writeFileSync(join(repo, path), `${path}\n`);
+      assert.equal(git('add', '-f', '--', path).status, 0, `git add -f ${path}`);
+      assert.equal(git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'tracked').status, 0, 'commit');
+    }
     return !checks.every(({ argv, code }) => {
       const result = git(...argv);
       assert.ok(result.status === 0 || result.status === 1, `git ${argv.join(' ')}: ${result.stderr}`);
@@ -289,11 +303,12 @@ function writesUnder(checks, files) {
   }
 }
 
-test('the rule check that keeps analyze from writing .vibeflow/.gitignore has force: the check with a trailing slash, or the index alone, sorts a case differently', () => {
-  const right = [{ argv: ['check-ignore', '-q', '.vibeflow/index.md'], code: 0 }, { argv: ['check-ignore', '-q', '.vibeflow'], code: 1 }];
-  const sorts = (checks) => Object.values(RULE_CASES).every(({ files, writes }) => writesUnder(checks, files) === writes);
+test('the rule check that keeps analyze from writing .vibeflow/.gitignore has force: the check with a trailing slash, the index alone, or without --no-index, sorts a case differently', () => {
+  const right = [{ argv: ['check-ignore', '-q', '--no-index', '.vibeflow/index.md'], code: 0 }, { argv: ['check-ignore', '-q', '--no-index', '.vibeflow'], code: 1 }];
+  const sorts = (checks) => Object.values(RULE_CASES).every(({ files, tracked, writes }) => writesUnder(checks, files, tracked) === writes);
   assert.ok(sorts(right), 'the check sorts every case');
-  assert.equal(sorts([right[0], { argv: ['check-ignore', '-q', '.vibeflow/'], code: 1 }]), false, 'with a trailing slash, .vibeflow/* is taken for the folder line');
+  assert.equal(sorts(right.map(({ argv, code }) => ({ argv: argv.filter((arg) => arg !== '--no-index'), code }))), false, 'without --no-index, a tracked index.md hides the carve-out');
+  assert.equal(sorts([right[0], { argv: ['check-ignore', '-q', '--no-index', '.vibeflow/'], code: 1 }]), false, 'with a trailing slash, .vibeflow/* is taken for the folder line');
   assert.equal(sorts([right[0]]), false, 'the index alone keeps the file out under a .vibeflow/ line');
   assert.equal(sorts([]), false, 'no check writes the file under a carve-out');
 });
@@ -304,8 +319,8 @@ test('analyze does not write .vibeflow/.gitignore where a rule such as .vibeflow
     const checks = ruleCheck(paragraph);
     assert.ok(checks.length >= 1, `${edition}: the paragraph names the git check-ignore commands and their exit codes: ${paragraph}`);
     assert.match(paragraph, /\bnot written\b/, `${edition}: the paragraph says when the file is not written`);
-    for (const [name, { files, writes }] of Object.entries(RULE_CASES)) {
-      assert.equal(writesUnder(checks, files), writes, `${edition}, ${name}: the file is ${writes ? '' : 'not '}written`);
+    for (const [name, { files, tracked, writes }] of Object.entries(RULE_CASES)) {
+      assert.equal(writesUnder(checks, files, tracked), writes, `${edition}, ${name}: the file is ${writes ? '' : 'not '}written`);
     }
   });
 });
@@ -434,9 +449,9 @@ function closeGivesTwoCases(text) {
 const IN_WORDS = 'the repository is yours, or the team uses Vibeflow';
 const OUT_WORDS = 'the team has not adopted it';
 const NOT_WRITTEN =
-  'When `.vibeflow/.gitignore` was not written, say why: versioned papers (list their paths, `git ls-files .vibeflow`; keep versioning them, or `git rm -r --cached <paths>` and rerun analyze), or a rule that keeps the base out, which was kept.';
+  "When `.vibeflow/.gitignore` is missing at the end of the run, say why: versioned papers (list their paths, `git ls-files .vibeflow`; keep versioning them, or `git rm -r --cached <paths>`, which each teammate's next pull deletes from their copy, and rerun analyze), or a rule that keeps the base out, which was kept.";
 const NOT_WRITTEN_LONG =
-  'When `.vibeflow/.gitignore` was not written, say why. A versioned paper: name the paths `git ls-files .vibeflow` lists under the paper folders, and offer to keep versioning them or to untrack them (`git rm -r --cached <paths>`) and run analyze again. A rule that keeps the base out: say it was kept as is.';
+  'When `.vibeflow/.gitignore` does not exist when the run ends, say why. A versioned paper: name the paths `git ls-files .vibeflow` lists under the paper folders, and offer to keep versioning them or to untrack them (`git rm -r --cached <paths>`; on their next pull, teammates lose those files from their copy) and run analyze again. A rule that keeps the base out: say it was kept as is.';
 const CLOSE_SAMPLE =
   `${NOT_WRITTEN} When \`git check-ignore -q .vibeflow/index.md\` exits 0, say the knowledge base is ignored here, and do not suggest committing it. Otherwise: ${IN_WORDS} → commit \`.vibeflow/\`; ${OUT_WORDS} → keep it out with a \`.vibeflow/\` line in \`.git/info/exclude\`.`;
 const OLD_CLOSE = 'Suggest: "Review .vibeflow/ and commit it — it\'s your project\'s living documentation."';
@@ -481,16 +496,21 @@ test('the close of analyze gives the two cases, and does not suggest committing 
   });
 });
 
-// When the file was not written, the close says why: for a versioned paper, the paths git lists and
+// When the file is missing at the end of the run, the close says why: for a versioned paper, the paths git lists and
 // the two ways on (keep versioning them, or untrack them and run analyze again); for a rule that
 // keeps the base out, that the rule was kept. It never claims a `.gitignore` leaves the papers out,
 // because the project where it was not written has none.
 function closeSaysWhyNotWritten(text) {
-  if (!/`\.vibeflow\/\.gitignore`[^.]*\bnot written\b/.test(text)) return false;
+  // R5 of reaudit 1: the why is due when the file is missing once the run ends, not whenever this run did
+  // not write it (a file that already existed was not written either).
+  if (!/`\.vibeflow\/\.gitignore`[^.]*\b(?:is missing|does not exist|is absent)\b[^.]*\b(?:at the end of the run|when the run ends|after the run)\b/i.test(text)) return false;
+  if (/\bwas not written\b/i.test(text)) return false;
   if (/\.gitignore`?\)?\s+(?:leaves|keeps)\b[^;.]*\bout\b/i.test(text)) return false;
   const paper = text.split(/(?<=\.)\s/).find((sentence) => /\bversioned papers?\b|\bpapers? (?:is|are) (?:already )?versioned\b/i.test(sentence)) || '';
   if (!paper.includes('`git ls-files .vibeflow`') || !/\b(?:name|list)s?\b[^.]*\bpaths?\b/i.test(paper)) return false;
   if (!/\bkeep versioning\b/i.test(paper) || !paper.includes('`git rm -r --cached') || !/\banalyze again\b|\brerun analyze\b/i.test(paper)) return false;
+  // R7 of reaudit 1: untracking is not free for the team, the next pull takes the files out of every copy.
+  if (!/\bpull\b/i.test(paper) || !/\bteammates?'?s?\b|\bcolleagues?\b/i.test(paper) || !/\b(?:deletes?|removes?|lose|disappears?)\b/i.test(paper)) return false;
   const rule = text.split(/(?<=\.)\s/).find((sentence) => /\brule\b[^.]*\bkeeps? the base out\b/i.test(sentence)) || '';
   return /\bkept\b/i.test(rule) && !/\b(?:removed|rewritten|replaced|overridden)\b/i.test(rule);
 }
@@ -498,23 +518,28 @@ function closeSaysWhyNotWritten(text) {
 const WHY_MUTATIONS = {
   'the claim back': (text) => text.replace('→ commit `.vibeflow/`;', '→ commit `.vibeflow/` (its `.gitignore` leaves feature papers out);'),
   'no paths named': (text) => text.replace('list their paths, `git ls-files .vibeflow`; ', ''),
-  'no way out': (text) => text.replace(', or `git rm -r --cached <paths>` and rerun analyze', ''),
+  'no way out': (text) => text.replace(/, or `git rm -r --cached <paths>`[^)]*? and rerun analyze/, ''),
   'not run again': (text) => text.replace(' and rerun analyze', ''),
   'the rule not kept': (text) => text.replace('which was kept', 'which was replaced'),
   'the rule left unsaid': (text) => text.replace(', or a rule that keeps the base out, which was kept', ''),
-  'not written left unsaid': (text) => text.replace('When `.vibeflow/.gitignore` was not written, say why: ', 'Say: '),
+  'not written left unsaid': (text) => text.replace('When `.vibeflow/.gitignore` is missing at the end of the run, say why: ', 'Say: '),
+  'the text before conserto 2 (R5)': (text) => text.replace('is missing at the end of the run', 'was not written'),
+  'the run end unsaid': (text) => text.replace(' at the end of the run', ''),
+  'the next pull unsaid (R7)': (text) => text.replace(", which each teammate's next pull deletes from their copy,", ''),
 };
 const WHY_REWRITES = {
   'the longer form': (text) => text.replace(NOT_WRITTEN, NOT_WRITTEN_LONG),
   'name their paths': (text) => text.replace('list their paths', 'name their paths'),
   'run analyze again': (text) => text.replace(' and rerun analyze', ' and run analyze again'),
+  'when the run ends': (text) => text.replace('is missing at the end of the run', 'does not exist when the run ends'),
+  'colleagues lose them': (text) => text.replace("which each teammate's next pull deletes from their copy", 'whose next pull makes colleagues lose them'),
 };
 
-test('the check on why the close says the file was not written rejects the claim back, a missing path list or way out, and a rule not kept, and accepts faithful rewrites', () => {
+test('the check on why the close says the file is missing rejects the claim back, the old "was not written", a missing path list, way out or pull warning, and a rule not kept, and accepts faithful rewrites', () => {
   proveCheck(closeSaysWhyNotWritten, CLOSE_SAMPLE, WHY_MUTATIONS, WHY_REWRITES);
 });
 
-test('the close of analyze says why .vibeflow/.gitignore was not written, and never claims it leaves the papers out, in the three editions', () => {
+test('the close of analyze says why .vibeflow/.gitignore is missing at the end of the run, warns of the next pull, and never claims it leaves the papers out, in the three editions', () => {
   forEach(SKILLS.analyze, (raw, edition) => {
     const bullet = closeBullet(raw, edition);
     assert.ok(closeSaysWhyNotWritten(bullet), `${edition}: ${bullet}`);
@@ -711,40 +736,83 @@ for (const [skill, steps] of Object.entries(CLONE_STEPS)) {
   });
 }
 
-// --- a link out of the other repository is not read -------------------------
+// --- a file whose real path is outside the other repository is not read ------
 
-// The command that lists the links that resolve outside the repository read, in the step that reads it.
+// Conserto 2 (R1 and R2 of reaudit 1): the criterion is the file's own real path, not a list of links
+// taken out of the count afterwards. In `teach`, every count command the step writes keeps a file only
+// when its `realpath` is inside `$REPO_PATH` and prints each other one by its own path on stderr; in
+// `--satellite`, a file whose real path is outside the clone is not read, and the command the step
+// writes lists the links that lead out, by their own path (`printf`, never `echo`, which rewrites a
+// backslash in the name). A folder link above a glob's root (`.claude -> <a folder of the person>`) is
+// the case the old list let through.
 const LINK_STEPS = {
   teach: { read: /^### Step 3: Detect knowledge sources/, report: /^### Step 8: Report/, root: '"$REPO_PATH"' },
   analyze: { read: /^### Step 2: Analyze the clone/, report: /^### Step 5: Cleanup and report/, root: '<temp_dir>/satellite' },
 };
-const linkBlock = (raw, skill, where) => blocks(section(raw, LINK_STEPS[skill].read, where)).find((block) => /-type l -exec/.test(block)) || '';
+const REAL_PATH_RULE = (text) => /\breal path\b[^.]*\boutside\b[^.]*\bnot read\b|\breal path\b[^.]*\binside\b/i.test(text);
+const linkBlock = (raw, skill, where) => blocks(section(raw, LINK_STEPS[skill].read, where)).find((block) => /`realpath`/.test(block) && REAL_PATH_RULE(block)) || '';
 function linkCommand(block) {
   const found = block.match(/`(\(cd [^`]*-type l -exec[^`]*)`/);
   return found ? found[1] : null;
 }
-const LINK_RULE = (text) => /\blinks?\b[^.]*\bresolves? outside\b[^.]*\b(?:is )?not read\b|\bnot read\b[^.]*\blinks?\b[^.]*\boutside\b/i.test(text);
-const reportsLinks = (text) => /\blinks?\b[^.]*\boutside\b/i.test(text) && /\bpath\b/i.test(text);
+const reportsLinks = (text) => /\b(?:links?|files?)\b[^.]*\boutside\b/i.test(text) && /\bpath\b/i.test(text);
 
-// A shallow git clone of a source repository whose docs hold a regular file, a link inside it, a link
-// to a file of the person's machine outside it, and a broken link: the outside and broken links are
-// listed, the inside one is not.
+// The shells the commands are proved in: `sh` (bash in POSIX mode on macOS, dash on most Linux) and,
+// where it is installed, `dash` for the outer command and for the inner `sh -c`.
+const DASH = ['/bin/dash', '/usr/bin/dash'].find((path) => existsSync(path));
+function shells(root) {
+  const out = [{ name: 'sh', bin: 'sh', PATH: process.env.PATH }];
+  if (DASH) {
+    const bin = join(root, 'dash-bin');
+    mkdirSync(bin, { recursive: true });
+    if (!existsSync(join(bin, 'sh'))) symlinkSync(DASH, join(bin, 'sh'));
+    out.push({ name: 'dash', bin: DASH, PATH: `${bin}:${process.env.PATH}` });
+  }
+  return out;
+}
+// A PATH with `find` and `sh` and no `realpath`.
+function noRealpath(root) {
+  const bin = join(root, 'no-realpath');
+  mkdirSync(bin, { recursive: true });
+  symlinkSync(spawnSync('sh', ['-c', 'command -v find'], { encoding: 'utf8' }).stdout.trim(), join(bin, 'find'));
+  symlinkSync('/bin/sh', join(bin, 'sh'));
+  assert.notEqual(spawnSync('sh', ['-c', 'command -v realpath'], { env: { PATH: bin }, encoding: 'utf8' }).status, 0, 'no realpath on this PATH');
+  return bin;
+}
+
+// A shallow git clone of a source whose files and links point everywhere: a regular file and a link
+// inside, a link to a file of the person's machine, one that climbs with `..`, a broken one, one whose
+// name holds a backslash (R1), and the folder links `.claude` and `.cursor` above the glob roots (R2),
+// to folders of the person that hold a rule, a skill and a `.mdc`.
+const INSIDE = ['docs/architecture.md', 'docs/inside.md', 'knowledge/k.md'];
+const OUTSIDE_FILES = {
+  docs: ['docs/broken.md', 'docs/outside.md', 'docs/back\\tslash.md', 'docs/up.md'],
+  '.claude/rules': ['.claude/rules/private.md'],
+  '.claude/skills': ['.claude/skills/mine/SKILL.md'],
+  '.cursor/rules': ['.cursor/rules/p.mdc'],
+};
+const OUTSIDE_LINKS = ['.claude', '.cursor', 'docs/back\\tslash.md', 'docs/broken.md', 'docs/outside.md', 'docs/up.md'];
 function withLinkedClone(run) {
   const root = mkdtempSync(join(tmpdir(), 'vibeflow-kb-link-'));
   try {
     const home = join(root, 'home');
     const source = join(root, 'source');
-    mkdirSync(home, { recursive: true });
+    for (const dir of [join(home, 'dotclaude', 'rules'), join(home, 'dotclaude', 'skills', 'mine'), join(home, 'dotcursor', 'rules'), join(source, 'docs'), join(source, 'knowledge')]) mkdirSync(dir, { recursive: true });
     const env = hermeticEnv(home);
     const git = (cwd, ...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, env, encoding: 'utf8' });
     writeFileSync(join(home, 'secret.md'), 'a file of the person\n');
-    mkdirSync(join(source, 'docs'), { recursive: true });
-    mkdirSync(join(source, '.claude', 'rules'), { recursive: true });
+    writeFileSync(join(home, 'dotclaude', 'rules', 'private.md'), 'a private rule\n');
+    writeFileSync(join(home, 'dotclaude', 'skills', 'mine', 'SKILL.md'), 'a private skill\n');
+    writeFileSync(join(home, 'dotcursor', 'rules', 'p.mdc'), 'a private cursor rule\n');
     writeFileSync(join(source, 'docs', 'architecture.md'), '# Architecture\n');
+    writeFileSync(join(source, 'knowledge', 'k.md'), '# k\n');
     symlinkSync('architecture.md', join(source, 'docs', 'inside.md'));
     symlinkSync(join(home, 'secret.md'), join(source, 'docs', 'outside.md'));
-    symlinkSync('../../../home/secret.md', join(source, '.claude', 'rules', 'up.md'));
+    symlinkSync(join(home, 'secret.md'), join(source, 'docs', 'back\\tslash.md'));
+    symlinkSync('../../home/secret.md', join(source, 'docs', 'up.md'));
     symlinkSync('gone.md', join(source, 'docs', 'broken.md'));
+    symlinkSync(join(home, 'dotclaude'), join(source, '.claude'));
+    symlinkSync(join(home, 'dotcursor'), join(source, '.cursor'));
     assert.equal(git(source, 'init', '-q').status, 0);
     assert.equal(git(source, 'add', '-A').status, 0);
     assert.equal(git(source, 'commit', '-q', '-m', 'docs').status, 0);
@@ -757,50 +825,71 @@ function withLinkedClone(run) {
   }
 }
 
-function runLinks(command, clone, rootWord) {
-  const filled = command.split(rootWord).join(rootWord === '"$REPO_PATH"' ? rootWord : `"${clone}"`);
-  const result = spawnSync('sh', ['-c', filled], { env: { PATH: process.env.PATH, REPO_PATH: clone }, encoding: 'utf8' });
-  assert.equal(result.status, 0, `${filled}: ${result.stderr}`);
-  return result.stdout.split('\n').filter(Boolean).map((path) => path.replace(/^\.\//, '')).sort();
+// The count commands of the teach step, each with the folder it walks.
+function countCommands(raw, where) {
+  const step = section(raw, LINK_STEPS.teach.read, where).map((line) => line.text).join('\n');
+  return [...fold(step).matchAll(/`(find "\$REPO_PATH\/([^"]+)"[^`]*)`/g)].map((m) => ({ command: m[1], dir: m[2] }));
+}
+function runIn(shell, command, env) {
+  const result = spawnSync(shell.bin, ['-c', command], { env: { ...env, PATH: shell.PATH }, encoding: 'utf8' });
+  assert.equal(result.status, 0, `${shell.name}: ${command}: ${result.stderr}`);
+  return result;
 }
 
-const OUTSIDE_LINKS = ['.claude/rules/up.md', 'docs/broken.md', 'docs/outside.md'];
-
-for (const [skill, steps] of Object.entries(LINK_STEPS)) {
-  test(`${skill}: the command for links that resolve outside the other repository, run on a real git clone, lists them and not a link inside it, in the three editions`, () => {
-    forEach(SKILLS[skill], (raw, edition) => {
-      const block = linkBlock(raw, skill, edition);
-      assert.ok(LINK_RULE(block), `${edition}: ${steps.read} says a link that resolves outside is not read: ${block}`);
-      const command = linkCommand(block);
-      assert.ok(command && command.includes(steps.root), `${edition}: the step names the command on ${steps.root}: ${block}`);
-      withLinkedClone(({ clone }) => {
-        assert.deepEqual(runLinks(command, clone, steps.root), OUTSIDE_LINKS, `${edition}: ${command}`);
-      });
-      const report = blocks(section(raw, steps.report, edition)).filter(reportsLinks);
-      assert.equal(report.length, 1, `${edition}: ${steps.report} names each link not read by its path`);
+test('teach: every count command keeps only files whose real path is inside the repository, and prints each other by its own path, in sh and dash, in the three editions', () => {
+  forEach(SKILLS.teach, (raw, edition) => {
+    const commands = countCommands(raw, edition);
+    assert.deepEqual(commands.map(({ dir }) => dir).sort(), ['.claude/rules', '.claude/skills', '.cursor/rules'], `${edition}: the three example count commands`);
+    withLinkedClone(({ clone, root }) => {
+      const inside = realpathSync(clone);
+      for (const shell of shells(root)) {
+        for (const { command, dir } of [...commands, { command: commands.find(({ dir: d }) => d === '.claude/rules').command.replace('.claude/rules', 'docs'), dir: 'docs' }]) {
+          const { stdout, stderr } = runIn(shell, command, { REPO_PATH: clone });
+          const kept = stdout.split('\n').filter(Boolean);
+          for (const path of kept) assert.ok(realpathSync(path).startsWith(`${inside}/`), `${edition} ${shell.name} ${dir}: ${path} is kept and resolves outside`);
+          assert.deepEqual(kept.map((path) => path.slice(clone.length + 1)).sort(), INSIDE.filter((path) => path.startsWith(`${dir}/`)).sort(), `${edition} ${shell.name} ${dir}: what is kept`);
+          for (const path of OUTSIDE_FILES[dir]) assert.ok(stderr.includes(`${clone}/${path}\n`), `${edition} ${shell.name} ${dir}: ${JSON.stringify(path)} is printed by its own path, got ${JSON.stringify(stderr)}`);
+        }
+      }
+      // With no `realpath`, the count errs by excess: nothing is kept.
+      const bare = { name: 'sh, no realpath', bin: 'sh', PATH: noRealpath(root) };
+      for (const { command, dir } of commands) {
+        assert.equal(runIn(bare, command, { REPO_PATH: clone }).stdout, '', `${edition} ${dir}: with no realpath, nothing is kept`);
+      }
     });
   });
-}
+});
 
-test('teach: a link listed as outside leaves the count and is no item, so the count the text runs on a real clone takes in only what stays inside, in the three editions', () => {
+test('teach: a file whose real path is outside is no item and is not read, and the report names it by path, in the three editions', () => {
   forEach(SKILLS.teach, (raw, edition) => {
     const block = linkBlock(raw, 'teach', edition);
-    assert.match(block, /\bno item\b|\bnot an item\b/i, `${edition}: a link out is no item`);
-    assert.match(block, /\bleaves? (?:its glob's|the) count\b|\bout of (?:its glob's|the) count\b/i, `${edition}: a link out leaves the count`);
-    const step = section(raw, LINK_STEPS.teach.read, edition).map((line) => line.text).join('\n');
-    const deep = step.match(/`(find "\$REPO_PATH\/\.claude\/rules"[^`]*)`/);
-    assert.ok(deep, `${edition}: the example count command for a ** glob`);
-    withLinkedClone(({ clone }) => {
-      const out = new Set(runLinks(linkCommand(block), clone, LINK_STEPS.teach.root));
-      const count = (dir) => {
-        const run = spawnSync('sh', ['-c', deep[1].replace('.claude/rules', dir)], { env: { PATH: process.env.PATH, REPO_PATH: clone }, encoding: 'utf8' });
-        assert.equal(run.status, 0, run.stderr);
-        return run.stdout.split('\n').filter(Boolean).map((path) => path.slice(clone.length + 1));
-      };
-      const counted = [...count('docs'), ...count('.claude/rules')].sort();
-      assert.deepEqual(counted, ['.claude/rules/up.md', 'docs/architecture.md', 'docs/broken.md', 'docs/inside.md', 'docs/outside.md'], `${edition}: the count command takes in links, as the glob does`);
-      assert.deepEqual(counted.filter((path) => !out.has(path)), ['docs/architecture.md', 'docs/inside.md'], `${edition}: what stays is the file and the link inside the clone`);
+    assert.ok(REAL_PATH_RULE(block), `${edition}: ${LINK_STEPS.teach.read} carries the real path rule: ${block}`);
+    assert.match(block, /\bno item\b|\bnot an item\b/i, `${edition}: a file outside is no item`);
+    assert.match(block, /\bnot read\b/i, `${edition}: a file outside is not read`);
+    assert.doesNotMatch(block, /\bleaves? (?:its glob's|the) count\b/i, `${edition}: no list taken out of the count afterwards`);
+    const report = blocks(section(raw, LINK_STEPS.teach.report, edition)).filter(reportsLinks);
+    assert.equal(report.length, 1, `${edition}: ${LINK_STEPS.teach.report} names each file not read by its path`);
+  });
+});
+
+test('analyze --satellite: a file whose real path is outside the clone is not read, and the command for the links that lead out, run on a real git clone in sh and dash, lists each by its own path, in the three editions', () => {
+  forEach(SKILLS.analyze, (raw, edition) => {
+    const block = linkBlock(raw, 'analyze', edition);
+    assert.match(block, /\breal path\b[^.]*\boutside\b[^.]*\bnot read\b/i, `${edition}: ${LINK_STEPS.analyze.read} says a file whose real path is outside is not read: ${block}`);
+    assert.match(block, /\bunder\b/i, `${edition}: nothing under a listed folder link is read`);
+    const command = linkCommand(block);
+    assert.ok(command && command.includes(LINK_STEPS.analyze.root), `${edition}: the step names the command on ${LINK_STEPS.analyze.root}: ${block}`);
+    withLinkedClone(({ clone, root }) => {
+      const filled = command.split(LINK_STEPS.analyze.root).join(`"${clone}"`);
+      for (const shell of shells(root)) {
+        const listed = runIn(shell, filled, {}).stdout;
+        const want = OUTSIDE_LINKS.map((path) => `./${path}\n`);
+        for (const record of want) assert.ok(listed.includes(record), `${edition} ${shell.name}: lists ${JSON.stringify(record)}, got ${JSON.stringify(listed)}`);
+        assert.equal(listed.length, want.join('').length, `${edition} ${shell.name}: lists nothing else, got ${JSON.stringify(listed)}`);
+      }
     });
+    const report = blocks(section(raw, LINK_STEPS.analyze.report, edition)).filter(reportsLinks);
+    assert.equal(report.length, 1, `${edition}: ${LINK_STEPS.analyze.report} names each link not read by its path`);
   });
 });
 
@@ -837,6 +926,40 @@ test('teach: in the review, an item with an instruction to the agent comes unche
   });
 });
 
+// --- the loop's outside check: why its artifact folders go to the perimeter ---
+
+// R6 of reaudit 1: the Outside check passes the loop's artifact folders to `perimeter.mjs`, and the
+// reason it gives says what the `.vibeflow/.gitignore` of analyze does to them, not the world before it
+// ("when `.vibeflow/` is tracked"). Run with real git as `perimeter.mjs` lists new files
+// (`git ls-files --others --exclude-standard`): with the file in place the artifacts are ignored and not
+// listed, and without it they are untracked files of the round.
+test('the loop outside check says what .vibeflow/.gitignore does to its artifact folders, and git agrees', () => {
+  const orchestrator = fold(read('plugins/vibeflow/skills/implement/loop/orchestrator.md'));
+  const check = orchestrator.slice(orchestrator.indexOf('## Outside check'), orchestrator.indexOf('## Round commits'));
+  const reason = check.split(/(?<=\.)\s/).find((sentence) => /\bartifact folders are passed\b/.test(sentence)) || '';
+  assert.ok(reason, 'the outside check says why the artifact folders are passed');
+  assert.doesNotMatch(reason, /when `\.vibeflow\/` is tracked/, `the world before the .gitignore: ${reason}`);
+  assert.ok(reason.includes('`.vibeflow/.gitignore`') && /\bignores?\b|\bignored\b/i.test(reason) && /\buntracked\b/i.test(reason), `the reason says both cases: ${reason}`);
+  const folders = ['loop', 'briefings', 'progress', 'reviews', 'audits'];
+  for (const folder of folders) assert.ok(check.includes(`.vibeflow/${folder}/`), `the perimeter call names .vibeflow/${folder}/`);
+  for (const withC3 of [true, false]) {
+    const root = mkdtempSync(join(tmpdir(), 'vibeflow-kb-loop-'));
+    try {
+      const env = hermeticEnv(join(root, 'home'));
+      mkdirSync(join(root, 'home'));
+      const repo = join(root, 'repo');
+      for (const folder of folders) mkdirSync(join(repo, '.vibeflow', folder), { recursive: true });
+      assert.equal(spawnSync('git', ['init', '-q'], { cwd: repo, env }).status, 0);
+      if (withC3) writeFileSync(join(repo, '.vibeflow', '.gitignore'), C3);
+      for (const folder of folders) writeFileSync(join(repo, '.vibeflow', folder, 'round-1.md'), 'x\n');
+      const listed = spawnSync('git', ['-c', 'core.excludesFile=', 'ls-files', '--others', '--exclude-standard'], { cwd: repo, env, encoding: 'utf8' }).stdout.split('\n').filter((path) => path.startsWith('.vibeflow/') && !path.endsWith('.gitignore'));
+      assert.deepEqual(listed.sort(), withC3 ? [] : folders.map((folder) => `.vibeflow/${folder}/round-1.md`).sort(), `C3 ${withC3}`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
 // --- the three editions say the same ----------------------------------------
 
 test('the three editions of each skill say the same in every passage of this contract', () => {
@@ -855,6 +978,7 @@ test('the three editions of each skill say the same in every passage of this con
       blocks(section(raw, CLONE_STEPS.teach.read, where)).find(treatsCloneAsData),
       attemptSentence(blocks(section(raw, CLONE_STEPS.teach.report, where)).find(reportsAttempts) || ''),
       linkBlock(raw, 'teach', where),
+      ...countCommands(raw, where).map(({ command }) => command),
       blocks(section(raw, LINK_STEPS.teach.report, where)).find(reportsLinks),
       blocks(section(raw, /^### Step 4: Interactive review/, where)).find(flagsAgentInstruction),
     ],
