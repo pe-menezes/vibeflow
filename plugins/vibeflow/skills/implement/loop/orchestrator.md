@@ -59,7 +59,7 @@ A red suite or type check sends the round back to a fresh executor session with 
 Every round is committed on the feature branch once it passes: the executor's or a fix round's files after the outside check, the audit's probe file before any fix, the re-audit's new probes at the end of its round. So the last commit of a part that passes is the next part's base, and the next part's diff holds only its own work.
 
 1. Confirm the current branch is the feature branch recorded in the ledger, never the default branch; on any other branch, stop and ask.
-2. Read the full `git status`. The paths are the round's files inside the perimeter, the probe file, and the loop's artifact files when `.vibeflow/` is tracked; a file owned by someone else stays out.
+2. Read the full `git status`. The paths are the round's files inside the perimeter, the probe file, and the loop's artifact files the status lists (git leaves out the ones it ignores, and adding an ignored path fails); a file owned by someone else stays out.
 3. `git add -- <paths>`, then `git commit -- <paths>`: a new file is unknown to git until it is added, and naming the paths keeps every other file out. The message is `<feature> part <n>, <role> round <r>`.
 4. A hook that refuses the commit stops the part: report it, never commit with `--no-verify`.
 5. Record the commit in the ledger. The last commit before a fix round is that round's round commit, the base its re-audit reads.
