@@ -256,10 +256,10 @@ test('network: a body cut short in the middle of a download stops with exit 1 an
 
 // Contract: the message of a cut body says which file failed, as it does for a status or a refused
 // connection ("Failed to download <url>").
-// Breaks when: (open) downloadFile returns res.text() outside its try, so the rejection carries only
+// Breaks when: downloadFile returns res.text() outside its try, so the rejection carries only
 // undici's "terminated" and the log does not say what was missing.
 // Not covered by: test/cli-release.test.mjs, which checks the exit and the tree, not the message.
-test('network: a body cut short names the file whose download failed', { todo: 'downloadFile reads the body outside its error path, so a cut body logs only "terminated", without the URL' }, async () => {
+test('network: a body cut short names the file whose download failed', async () => {
   const paths = await countRequests('cursor');
   const middle = paths[Math.ceil(paths.length / 2) - 1];
   const server = await startServer({
@@ -506,11 +506,11 @@ test('user files: a read-only AGENTS.md ends with exit 1, names it, writes no re
 // Contract: an install that stopped at a failed write (here a read-only AGENTS.md, after every
 // edition and kit file was written) is not called installed by the next plain run: the run says
 // the install stopped part way, points to --force and exits 1, as the cut-install state does.
-// Breaks when: (open) installState counts only the edition's own files, so with all of them on disk
+// Breaks when: installState counts only the edition's own files, so with all of them on disk
 // and no record the rerun answers "already installed ... by an older installer", exit 0, for an
 // install this same installer left unfinished one run before.
 // Not covered by: test/cli-release.test.mjs, whose failed-write cases never run a second time.
-test('user files: after a write that failed, a plain rerun does not call the install complete', { todo: 'installState reads a project with every edition file and no record as an older install, so an install stopped at AGENTS.md or in the kit reruns as "already installed", exit 0' }, async () => {
+test('user files: after a write that failed, a plain rerun does not call the install complete', async () => {
   const server = await startServer();
   const workspace = makeWorkspace();
   try {

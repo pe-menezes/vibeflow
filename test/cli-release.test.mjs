@@ -472,6 +472,109 @@ for (const [edition, failing] of [['cursor', 'AGENTS.md'], ['copilot', '.github/
   });
 }
 
+// --- a rerun after a failed write ---
+
+// An install this installer left unfinished, at any write, is told apart from one an older
+// installer finished: the next plain run says it stopped part way, points to --force, exits 1 and
+// fetches nothing, and --force finishes it, records it and leaves only the record in .vibeflow/.
+const FAILING_WRITES = [
+  ['cursor', '.cursor/rules/vibeflow-architect.mdc', 'an edition file'],
+  ['cursor', 'scripts/check-briefing.mjs', 'a kit file'],
+  ['cursor', 'AGENTS.md', 'AGENTS.md'],
+  ['copilot', '.github/copilot-instructions.md', 'copilot-instructions.md'],
+  ['opencode', '.gitignore', '.gitignore'],
+  ['copilot', `.vibeflow${sep}install.json`, 'the record'],
+];
+
+for (const [edition, failing, what] of FAILING_WRITES) {
+  test(`--${edition}: after a write of ${what} that failed, a plain rerun says the install stopped part way, exits 1, and --force finishes it`, async () => {
+    const server = await startServer();
+    const workspace = makeWorkspace();
+    try {
+      seedUser(workspace.project, edition);
+      const first = await runBase(workspace, server, [`--${edition}`], { denyWrites: [failing] });
+      assert.equal(first.status, 1, first.out);
+      const before = snapshot(workspace.project);
+      server.requests.length = 0;
+      const again = await runBase(workspace, server, [`--${edition}`]);
+      assert.equal(again.status, 1, again.out);
+      assert.ok(!/already installed/.test(again.out), again.out);
+      assert.match(again.out, /stopped part way/, again.out);
+      assert.match(again.out, /--force/, again.out);
+      assert.deepEqual(server.requests, [], 'the rerun fetches nothing');
+      assert.deepEqual(snapshot(workspace.project), before, 'the rerun writes nothing');
+      const forced = await runBase(workspace, server, [`--${edition}`, '--force']);
+      assert.equal(forced.status, 0, forced.out);
+      assert.equal(registryOf(workspace.project)[edition].version, PLUGIN_VERSION);
+      assert.deepEqual(readdirSync(join(workspace.project, '.vibeflow')), ['install.json'], 'nothing of the unfinished install is left');
+      const done = await runBase(workspace, server, [`--${edition}`]);
+      assert.equal(done.status, 0, done.out);
+      assert.match(done.out, /already installed/, done.out);
+    } finally {
+      workspace.cleanup();
+      await server.close();
+    }
+  });
+}
+
+test('a --force reinstall over a recorded install that fails at a write reruns as stopped part way, not as the old record', async () => {
+  const server = await startServer();
+  const workspace = makeWorkspace();
+  try {
+    seedUser(workspace.project, 'cursor');
+    const first = await runBase(workspace, server, ['--cursor']);
+    assert.equal(first.status, 0, first.out);
+    const forced = await runBase(workspace, server, ['--cursor', '--force'], { denyWrites: ['AGENTS.md'] });
+    assert.equal(forced.status, 1, forced.out);
+    const again = await runBase(workspace, server, ['--cursor']);
+    assert.equal(again.status, 1, again.out);
+    assert.ok(!/already installed/.test(again.out), again.out);
+    assert.match(again.out, /--force/, again.out);
+  } finally {
+    workspace.cleanup();
+    await server.close();
+  }
+});
+
+test('when the first write of the install fails, no file is written and the next plain run installs', async () => {
+  const server = await startServer();
+  const workspace = makeWorkspace();
+  try {
+    seedUser(workspace.project, 'cursor');
+    const before = snapshot(workspace.project);
+    const first = await runBase(workspace, server, ['--cursor'], { denyWrites: ['.pending'] });
+    assert.equal(first.status, 1, first.out);
+    assert.match(first.out, /No file was written/, first.out);
+    const after = snapshot(workspace.project);
+    delete after['.vibeflow'];
+    assert.deepEqual(after, before, 'no file was written');
+    const again = await runBase(workspace, server, ['--cursor']);
+    assert.equal(again.status, 0, again.out);
+    assert.equal(registryOf(workspace.project).cursor.version, PLUGIN_VERSION);
+  } finally {
+    workspace.cleanup();
+    await server.close();
+  }
+});
+
+test('an unfinished install of one edition does not stop another edition, and stays unfinished', async () => {
+  const server = await startServer();
+  const workspace = makeWorkspace();
+  try {
+    seedUser(workspace.project, 'copilot');
+    const cut = await runBase(workspace, server, ['--copilot'], { denyWrites: ['.github/copilot-instructions.md'] });
+    assert.equal(cut.status, 1, cut.out);
+    const other = await runBase(workspace, server, ['--cursor']);
+    assert.equal(other.status, 0, other.out);
+    const again = await runBase(workspace, server, ['--copilot']);
+    assert.equal(again.status, 1, again.out);
+    assert.match(again.out, /stopped part way/, again.out);
+  } finally {
+    workspace.cleanup();
+    await server.close();
+  }
+});
+
 // --- a second run without --force ---
 
 test('a rerun without --force over a recorded install says the version installed and exits 0, fetching nothing', async () => {

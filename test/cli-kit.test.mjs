@@ -640,6 +640,33 @@ for (const edition of ['cursor', 'copilot', 'opencode']) {
   });
 }
 
+// A BOM that an editor put at the head of the file does not hide a start delimiter on the first
+// line: --force updates that block in place, and the BOM and every byte around the block stay.
+test('an AGENTS.md that opens with a BOM right before the start delimiter keeps one block, and its BOM, on --force', async () => {
+  const server = await startServer();
+  const workspace = makeWorkspace();
+  try {
+    const mine = '\uFEFF<!-- vibeflow:start -->\n## Vibeflow Methodology\n\nold text\n<!-- vibeflow:end -->\n\n## After\n\nkept\n';
+    writeFileSync(join(workspace.project, 'AGENTS.md'), mine);
+    for (let run = 0; run < 2; run += 1) {
+      const result = await runCli(workspace, ['--cursor', '--force'], { [BASE_ENV]: server.url });
+      assert.equal(result.status, 0, result.out);
+      assert.ok(!/remove the old vibeflow block/.test(result.out), result.out);
+      const bytes = readFileSync(join(workspace.project, 'AGENTS.md'));
+      assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'the BOM stays');
+      const after = bytes.toString('utf8');
+      assert.equal(after.split('<!-- vibeflow:start -->').length - 1, 1, after);
+      assert.equal(after.split('<!-- vibeflow:end -->').length - 1, 1, after);
+      assert.ok(!after.includes('old text'), after);
+      assert.ok(after.startsWith('\uFEFF<!-- vibeflow:start -->\n## Vibeflow Methodology\n'), after);
+      assert.ok(after.endsWith('<!-- vibeflow:end -->\n\n## After\n\nkept\n'), after);
+    }
+  } finally {
+    workspace.cleanup();
+    await server.close();
+  }
+});
+
 test('an AGENTS.md written by an older CLI, with the block wrapped twice, is rewritten to one pair of delimiters', async () => {
   const server = await startServer();
   const workspace = makeWorkspace();
