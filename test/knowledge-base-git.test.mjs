@@ -327,7 +327,7 @@ test('analyze does not write .vibeflow/.gitignore where a rule such as .vibeflow
 
 test('the .gitignore text in analyze is the expected .vibeflow/.gitignore text, byte for byte, in the three editions', () => {
   forEach(SKILLS.analyze, (raw, edition) => {
-    assert.equal(gitignoreText(raw, edition), VIBEFLOW_GITIGNORE, `${edition}: the .gitignore text differs from C3`);
+    assert.equal(gitignoreText(raw, edition), VIBEFLOW_GITIGNORE, `${edition}: the .gitignore text differs from the expected .vibeflow/.gitignore text`);
   });
 });
 
@@ -523,9 +523,9 @@ const WHY_MUTATIONS = {
   'the rule not kept': (text) => text.replace('which was kept', 'which was replaced'),
   'the rule left unsaid': (text) => text.replace(', or a rule that keeps the base out, which was kept', ''),
   'not written left unsaid': (text) => text.replace('When `.vibeflow/.gitignore` is missing at the end of the run, say why: ', 'Say: '),
-  'the text before conserto 2 (R5)': (text) => text.replace('is missing at the end of the run', 'was not written'),
+  'the old "was not written"': (text) => text.replace('is missing at the end of the run', 'was not written'),
   'the run end unsaid': (text) => text.replace(' at the end of the run', ''),
-  'the next pull unsaid (R7)': (text) => text.replace(", which each teammate's next pull deletes from their copy,", ''),
+  'the next pull unsaid': (text) => text.replace(", which each teammate's next pull deletes from their copy,", ''),
 };
 const WHY_REWRITES = {
   'the longer form': (text) => text.replace(NOT_WRITTEN, NOT_WRITTEN_LONG),
@@ -738,13 +738,13 @@ for (const [skill, steps] of Object.entries(CLONE_STEPS)) {
 
 // --- a file whose real path is outside the other repository is not read ------
 
-// The criterion is the file's own real path, not a list of links
-// taken out of the count afterwards. In `teach`, every count command the step writes keeps a file only
-// when its `realpath` is inside `$REPO_PATH` and prints each other one by its own path on stderr; in
-// `--satellite`, a file whose real path is outside the clone is not read, and the command the step
-// writes lists the links that lead out, by their own path (`printf`, never `echo`, which rewrites a
-// backslash in the name). A folder link above a glob's root (`.claude -> <a folder of the person>`) is
-// the case the old list let through.
+// The criterion is the file's own real path, not a list of links taken out of the count afterwards. In
+// `teach`, every count command the step writes keeps a file only when its `realpath` is inside
+// `$REPO_PATH` and prints each other one by its own path on stderr; in `--satellite`, a file whose
+// real path is outside the clone is not read, and the command the step writes lists the links that
+// lead out, by their own path (`printf`, never `echo`, which rewrites a backslash in the name). A
+// folder link above a glob's root (`.claude -> <a folder of the person>`) is the case the old list let
+// through.
 const LINK_STEPS = {
   teach: { read: /^### Step 3: Detect knowledge sources/, report: /^### Step 8: Report/, root: '"$REPO_PATH"' },
   analyze: { read: /^### Step 2: Analyze the clone/, report: /^### Step 5: Cleanup and report/, root: '<temp_dir>/satellite' },
@@ -953,7 +953,7 @@ test('the loop outside check says what .vibeflow/.gitignore does to its artifact
       if (withGitignore) writeFileSync(join(repo, '.vibeflow', '.gitignore'), VIBEFLOW_GITIGNORE);
       for (const folder of folders) writeFileSync(join(repo, '.vibeflow', folder, 'round-1.md'), 'x\n');
       const listed = spawnSync('git', ['-c', 'core.excludesFile=', 'ls-files', '--others', '--exclude-standard'], { cwd: repo, env, encoding: 'utf8' }).stdout.split('\n').filter((path) => path.startsWith('.vibeflow/') && !path.endsWith('.gitignore'));
-      assert.deepEqual(listed.sort(), withGitignore ? [] : folders.map((folder) => `.vibeflow/${folder}/round-1.md`).sort(), `C3 ${withGitignore}`);
+      assert.deepEqual(listed.sort(), withGitignore ? [] : folders.map((folder) => `.vibeflow/${folder}/round-1.md`).sort(), `.vibeflow/.gitignore present: ${withGitignore}, the untracked artifact files git lists`);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

@@ -1,7 +1,7 @@
-// Probes for submodules in the review package: whatever form
-// the person's git asks for a submodule's diff (diff.submodule, from the repository, the global
-// config or the environment), the package carries the submodule as its commit line, never the
-// text its own textconv decrypts, and the kit scripts that only list names run no textconv.
+// Probes for submodules in the review package: whatever form the person's git asks for a
+// submodule's diff (diff.submodule, from the repository, the global config or the environment),
+// the package carries the submodule as its commit line, never the text its own textconv decrypts,
+// and the kit scripts that only list names run no textconv.
 // Each probe says the contract it holds, the change that breaks it and why the textconv tests
 // (test/review-package-textconv.test.mjs) and the submodule probe of
 // test/audit/review-package-encrypted.probes.test.mjs do not catch that change.
@@ -117,8 +117,8 @@ function counts(text, path) {
   };
 }
 
-// The submodule forms the encrypted-file probes leave out, each built in its own sandbox. `make` returns
-// the base and the submodule path whose commit line the package must carry.
+// The submodule forms the encrypted-file probes leave out, each built in its own sandbox. `make`
+// returns the base and the submodule path whose commit line the package must carry.
 const FORMS = {
   // Added after the base and staged, never committed: the submodule is not in the base tree.
   'a new submodule, staged and not committed': (box) => {

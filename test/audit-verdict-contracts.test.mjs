@@ -46,9 +46,10 @@ const EDITIONS = {
 
 // The ceiling this change works under (`wc -w`): v1.23.1 had 8,550, 8,233 and
 // 8,216 words; finding the base of committed work and barring the project's
-// code before the gate raised it to 8,620, 8,310 and 8,300, and the rules that
-// followed (the severities of the scope rows, the base of a re-audit, the same
-// failure on the base, the work's first commit in the log) to these. What comes in leaves repetition that was already there.
+// code before the gate raised it to 8,620, 8,310 and 8,300, and the rules
+// that followed (the severities of the scope rows, the base of a re-audit,
+// the same failure on the base, the work's first commit in the log) to these.
+// What comes in leaves repetition that was already there.
 const WORD_CEILING = { shared: 8660, cursor: 8350, copilot: 8340 };
 
 const BYTE_LIMIT = 12000;
@@ -932,10 +933,10 @@ test('the verdict table excuses a test failing on the base only for the same fai
   });
 });
 
-// In the re-audit of round 2 the previous report is the first re-audit's, whose
-// `Base:` line is the first round commit, which holds the audited work. Item 3 names the
-// base of the part's first audit, the full one, and sets every round commit
-// aside, not only the one this re-audit was packaged from.
+// In the re-audit of round 2 the previous report is the first re-audit's,
+// whose `Base:` line is the first round commit, which holds the audited work.
+// Item 3 names the base of the part's first audit, the full one, and sets
+// every round commit aside, not only the one this re-audit was packaged from.
 function rerunsOnTheFirstAuditsBase(item) {
   const sentence = sentences(item).find((s) => /\b(runs?|is run) again\b|\breruns?\b/i.test(s)) ?? '';
   const on = /\b(?:again|reruns?) on (.*)$/i.exec(sentence)?.[1] ?? '';
@@ -952,7 +953,7 @@ test('a re-audit in any round runs a failing test again on the first audit\'s ba
     assert.ok(rerunsOnTheFirstAuditsBase(item), `${edition}: ${item}`);
     const named = /the first audit's `Base:`, never a round commit/;
     assert.match(item, named, `${edition}: the mutations below change the text`);
-    assert.equal(rerunsOnTheFirstAuditsBase(item.replace(named, "the audit's base (its `Base:` line), not the round commit")), false, `${edition}: rejected, the item of fix 1, read in round 2 as re-audit 1's base`);
+    assert.equal(rerunsOnTheFirstAuditsBase(item.replace(named, "the audit's base (its `Base:` line), not the round commit")), false, `${edition}: rejected, "the audit's base" with no "first", which a later re-audit reads as the base of the re-audit before it`);
     assert.equal(rerunsOnTheFirstAuditsBase(item.replace(named, "the previous audit's `Base:`, never a round commit")), false, `${edition}: rejected, the previous report's base`);
     assert.equal(rerunsOnTheFirstAuditsBase(item.replace(named, "the first re-audit's `Base:`, never a round commit")), false, `${edition}: rejected, a re-audit's base`);
     assert.equal(rerunsOnTheFirstAuditsBase(item.replace(named, "a round commit, never the first audit's `Base:`")), false, `${edition}: rejected, the bases swapped`);
@@ -976,7 +977,7 @@ test('nothing runs before the Critical Gate, in the three paths of step 1, with 
     assert.ok(gateMomentInEveryPath(text), `${edition}: ${text}`);
     const named = /before the Critical Gate ends/;
     assert.match(text, named, `${edition}: the mutations below change the text`);
-    assert.equal(gateMomentInEveryPath(text.replace(named, 'before the Critical Gate reads the diff')), false, `${edition}: rejected, the opening of fix 1, with no diff to point at`);
+    assert.equal(gateMomentInEveryPath(text.replace(named, 'before the Critical Gate reads the diff')), false, `${edition}: rejected, "reads the diff", which has no diff to point at when step 1 builds no package`);
     assert.equal(gateMomentInEveryPath(text.replace(named, 'before the Critical Gate has read the diff or the files')), false, `${edition}: rejected, the path over the code left out`);
     assert.equal(gateMomentInEveryPath(text.replace(named, 'after the Critical Gate starts')), false, `${edition}: rejected, while the gate runs`);
     assert.ok(gateMomentInEveryPath(text.replace(named, 'before the Critical Gate has read the diff, the files read whole or the code')), `${edition}: accepted, the three paths named`);

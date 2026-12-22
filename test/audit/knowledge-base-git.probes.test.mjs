@@ -121,10 +121,10 @@ const argv = (command) => command.trim().split(/\s+/).slice(1);
 const BASE = ['.vibeflow/index.md', '.vibeflow/conventions.md', '.vibeflow/decisions.md', '.vibeflow/patterns/api.md', '.vibeflow/hotfixes/2026-12-21-login.md', '.vibeflow/loop/config.md', '.vibeflow/install.json'];
 const PAPERS = ['.vibeflow/prds/login.md', '.vibeflow/specs/login.md', '.vibeflow/prompt-packs/login.md', '.vibeflow/audits/login.md', '.vibeflow/loop/login.md', '.vibeflow/briefings/login-1.md', '.vibeflow/progress/login-1.md', '.vibeflow/reviews/login.diff'];
 
-// Contract: the `.vibeflow/.gitignore` text and the condition that decides whether analyze writes it
-// agree: every folder that the text keeps out (the papers of a feature) is a folder the condition checks, and
-// none of the knowledge base is. So a project that versions a paper never gains the file, and a
-// project that versions only its knowledge base does.
+// Contract: the `.vibeflow/.gitignore` text and the condition that decides whether analyze writes
+// it agree: every folder that the text keeps out (the papers of a feature) is a folder the
+// condition checks, and none of the knowledge base is. So a project that versions a paper never
+// gains the file, and a project that versions only its knowledge base does.
 // Breaks when: the condition's list and the `.gitignore` text drift apart, e.g. a paper folder is
 // added to the text's ignored side but not to the condition, or the condition names a base folder
 // such as `patterns/`.
@@ -189,10 +189,10 @@ test('the command analyze uses to decide whether a paper is versioned lists trac
 // `.gitignore`, in `.git/info/exclude` or in the global excludes file ignores the base, even with
 // `index.md` already tracked under it (the same rule the write condition keeps), and says
 // "not ignored" when only `.vibeflow/.gitignore` is there, tracked `index.md` or not.
-// Breaks when: the exit code in the text is inverted, or the path checked is one the `.gitignore` text
-// ignores (a paper) or one it always keeps (`hotfixes/`), so the close suggests committing a base that stays
-// ignored, or withholds it where the base would go in; or the check loses `--no-index`, so a
-// tracked `index.md` hides the root ignore.
+// Breaks when: the exit code in the text is inverted, or the path checked is one the `.gitignore`
+// text ignores (a paper) or one it always keeps (`hotfixes/`), so the close suggests committing a
+// base that stays ignored, or withholds it where the base would go in; or the check loses
+// `--no-index`, so a tracked `index.md` hides the root ignore.
 // Not covered by: test/knowledge-base-git.test.mjs checks that the sentence with `check-ignore`
 // says "ignored" and "do not suggest committing"; it never runs the command, and the exit code and
 // the path can change without it noticing.
@@ -250,7 +250,8 @@ test('the ignore check in the close of analyze, run with real git, tells an igno
 // in-case path lets papers in once the root line is gone (a `.gitignore` text without `/*`), or the
 // out-case command stages more than the doc.
 // Not covered by: test/knowledge-base-git.test.mjs reads the hotfix guidance by words and runs the
-// `.gitignore` text alone; it never runs the hotfix's commands or the state after the root line is removed.
+// `.gitignore` text alone; it never runs the hotfix's commands or the state after the root line is
+// removed.
 test('the hotfix commit guidance, run with real git, versions the doc in both cases and keeps the papers out, in the three editions', () => {
   const doc = '.vibeflow/hotfixes/2026-12-21-login.md';
   const vibeflowGitignore = gitignoreText(read(editions('analyze').shared));
@@ -295,8 +296,8 @@ test('the hotfix commit guidance, run with real git, versions the doc in both ca
 // Contract: with the knowledge base in git, a new worktree starts with it, so the workflows that stop
 // for a missing base (their signal is `.vibeflow/index.md`) do not stop there, and everything their
 // copy command would bring from the main checkout is already in the worktree; the papers do not travel.
-// Breaks when: the `.gitignore` text and the missing-base copy list drift apart (the guard starts
-// copying a folder the text keeps out, or the text drops a file the guard needs), so a worktree on a team project
+// Breaks when: the `.gitignore` text and the missing-base copy list drift apart (the guard starts copying a
+// folder the text keeps out, or the text drops a file the guard needs), so a worktree on a team project
 // stops for a base it should have, or gets a half base.
 // Not covered by: test/knowledge-base-git.test.mjs lists one checkout; test/missing-base-contracts.test.mjs
 // pins the copy command as text. Neither checks one against the other in a real worktree.
@@ -364,10 +365,11 @@ test('a file already tracked under .vibeflow/ stays tracked after analyze writes
   });
 });
 
-// Contract: a project that already versions a paper of a feature does not get the file on its own, and
-// the close of analyze must agree: when a paper is already versioned, analyze does not write `.vibeflow/.gitignore`,
-// so the close may not tell the person to commit `.vibeflow/` on the grounds that "its `.gitignore`
-// leaves feature papers out". Run with git: in that project, `git add .vibeflow` stages the papers.
+// Contract: a project that already versions a paper of a feature does not get the file on its own,
+// and the close of analyze must agree: when a paper is already versioned, analyze does not write
+// `.vibeflow/.gitignore`, so the close may not tell the person to commit `.vibeflow/` on the grounds
+// that "its `.gitignore` leaves feature papers out". Run with git: in that project,
+// `git add .vibeflow` stages the papers.
 // Breaks when (today): the in-case of the close says, for every project not ignored, "commit
 // `.vibeflow/` (its `.gitignore` leaves feature papers out)", with no word for the project where the
 // file was not written; a team that followed the old README (commit `.vibeflow/` except `reviews/`)
@@ -401,21 +403,22 @@ test('the close of analyze does not claim a .vibeflow/.gitignore leaves the pape
   });
 });
 
-// Contract: a person working alone in a repository whose team has not adopted Vibeflow keeps the whole
-// folder out of git, so writing `.vibeflow/.gitignore` never turns a base the person keeps out into one git offers
-// to commit. The hotfix guidance of v1.23.1 taught the durable carve-out `.vibeflow/*` plus
-// `!.vibeflow/hotfixes/` in the root `.gitignore`; the same pattern can sit in `.git/info/exclude`.
-// Run with git: before the run, only the hotfix doc shows; after the run (the skill's own write
-// condition decides whether the file is written), the base must still stay out. Under a `.vibeflow/`
-// line the file may be written, and nothing under `.vibeflow/` shows either way.
+// Contract: a person working alone in a repository whose team has not adopted Vibeflow keeps the
+// whole folder out of git, so writing `.vibeflow/.gitignore` never turns a base the person keeps out
+// into one git offers to commit. The hotfix guidance of v1.23.1 taught the durable carve-out
+// `.vibeflow/*` plus `!.vibeflow/hotfixes/` in the root `.gitignore`; the same pattern can sit in
+// `.git/info/exclude`. Run with git: before the run, only the hotfix doc shows; after the run (the
+// skill's own write condition decides whether the file is written), the base must still stay out.
+// Under a `.vibeflow/` line the file may be written, and nothing under `.vibeflow/` shows either way.
 // Breaks when: the write condition looks only at tracked papers, or its ignore check cannot tell
 // `.vibeflow/*` from the `.vibeflow/` line (`git check-ignore -q .vibeflow/`, with the slash, exits 0
 // under both), because the `!/index.md`, `!/patterns/` and the other negations of a nested
 // `.gitignore` take precedence over a parent's `.vibeflow/*`, so the next analyze run makes
 // `index.md`, `conventions.md`, `patterns/`, `loop/config.md` and `install.json` show as untracked
 // and go in with `git add -A`.
-// Not covered by: test/knowledge-base-git.test.mjs runs the condition's commands case by case and
-// the `.gitignore` text in a repository with no root ignore; it never looks at what git offers to commit after the run.
+// Not covered by: test/knowledge-base-git.test.mjs runs the condition's commands case by case and the
+// `.gitignore` text in a repository with no root ignore; it never looks at what git offers to commit
+// after the run.
 test('writing .vibeflow/.gitignore keeps out a base that a .vibeflow/* carve-out kept out, in the root .gitignore and in .git/info/exclude', () => {
   const raw = read(editions('analyze').shared);
   const vibeflowGitignore = gitignoreText(raw);
@@ -626,14 +629,14 @@ const TMP = existsSync('/tmp') ? '/tmp' : tmpdir();
 const DOCS_KEPT = ['docs/a.md', 'docs/real/r.md', 'docs/inside.md', 'docs/chain-in.md'];
 const DOCS_OUT = Object.keys(ALWAYS.outside).filter((path) => path.endsWith('.md'));
 
-// Contract: in `teach --from`, a file is an
-// item only when its real path is inside the other repository, and every other one is printed
-// `outside: <path>` by its own name for the report; in `--satellite`, the command lists every link that
-// leads out of the clone by its path, and none that stays inside. Run as written, in `sh` and in `dash`,
-// over a clone under `/tmp` (a link on macOS): a link to a file and to a folder of the person, one that
-// climbs with `..`, a link to a link that leads out, a broken one, names with a space, quotes and a line
-// break, a link to the parent folder and one into a sibling folder whose name starts with the clone's are
-// out; a link to a file, a folder or a link inside is in, once, by its own name.
+// Contract: in `teach --from`, a file is an item only when its real path is inside the other repository,
+// and every other one is printed `outside: <path>` by its own name for the report; in `--satellite`, the
+// command lists every link that leads out of the clone by its path, and none that stays inside. Run as
+// written, in `sh` and in `dash`, over a clone under `/tmp` (a link on macOS): a link to a file and to a
+// folder of the person, one that climbs with `..`, a link to a link that leads out, a broken one, names
+// with a space, quotes and a line break, a link to the parent folder and one into a sibling folder whose
+// name starts with the clone's are out; a link to a file, a folder or a link inside is in, once, by its
+// own name.
 // Breaks when: the prefix test loses its slash (`"$(realpath "$0")"*` or `"$(pwd -P)"*`, so `clone-evil/`
 // passes as inside), the root is compared by its logical path (`"$0"/*` or `pwd` without `-P`, so under
 // `/tmp` the inside files are left out), the `-print` comes before the `-exec` (every file is kept), the
@@ -661,9 +664,9 @@ test('each teach count and the --satellite link command, run in sh and dash as w
   });
 });
 
-// Contract: when in doubt, leave a file out rather than let it in: on a machine with no `realpath`, the teach count
-// keeps nothing and prints every file `outside:`, the inside ones too, and the `--satellite` command lists
-// every link; both exit 0.
+// Contract: when in doubt, leave a file out rather than let it in: on a machine with no `realpath`, the
+// teach count keeps nothing and prints every file `outside:`, the inside ones too, and the `--satellite`
+// command lists every link; both exit 0.
 // Breaks when: an empty `realpath` reads as inside (a `case` arm that matches the empty word, an `||` that
 // keeps the file when `realpath` fails, a test on the exit code that skips the print), so every file
 // outside is kept or passes unlisted.
@@ -772,12 +775,12 @@ test('with a folder link above a glob root, no item of a teach count resolves ou
   });
 });
 
-// Contract: the teach filter prints the file outside and then
-// fails (`printf ... >&2; exit 1`), whatever the print does. Before, it ended in `! printf ... >&2`, so
-// the `-exec` failed only when that print succeeded. With stderr closed
-// (`2>&-`), the print fails, the `!` turns it into success, and every file outside is kept as an item.
-// `2>/dev/null` is safe (the print succeeds; the file stays out, unnamed). No other repository can close
-// the agent's stderr, so only the agent's own way of running the command reaches it.
+// Contract: the teach filter prints the file outside and then fails (`printf ... >&2; exit 1`), whatever
+// the print does. Before, it ended in `! printf ... >&2`, so the `-exec` failed only when that print
+// succeeded. With stderr closed (`2>&-`), the print fails, the `!` turns it into success, and every file
+// outside is kept as an item. `2>/dev/null` is safe (the print succeeds; the file stays out, unnamed).
+// No other repository can close the agent's stderr, so only the agent's own way of running the command
+// reaches it.
 // Breaks when: the filter's failure depends on the print again (`! printf`, `printf ... || exit 1`).
 test('with stderr closed, a teach count still keeps only files whose real path is inside, in the three editions', () => {
   forEachEdition('teach', (raw, edition) => {
@@ -792,11 +795,11 @@ test('with stderr closed, a teach count still keeps only files whose real path i
 });
 
 // Contract: a glob root that is itself a link (`.claude/rules -> <a folder>`) is followed (`find -H`),
-// and each file under it goes through the filter. Plain `find` does not follow it, so the count keeps nothing and prints
-// nothing: a root link out leaves the count with no `outside:` line in the report, and a root link that
-// stays inside (`.cursor/rules -> ../cursor-real/rules`, a shared folder) drops the repository's own
-// rules from the count. Nothing of the person is read, so it holds no verdict. The inside half is older
-// than this release: the count commands of v1.23.1 start the walk the same way.
+// and each file under it goes through the filter. Plain `find` does not follow it, so the count keeps
+// nothing and prints nothing: a root link out leaves the count with no `outside:` line in the report,
+// and a root link that stays inside (`.cursor/rules -> ../cursor-real/rules`, a shared folder) drops
+// the repository's own rules from the count. Nothing of the person is read, so it holds no verdict. The
+// inside half is older than this release: the count commands of v1.23.1 start the walk the same way.
 // Breaks when: a count command stops following a root link (plain `find`), or follows every link
 // (`-L`) without the filter judging each file.
 test('a glob root that is a link is followed, its files outside named and its files inside counted, in the three editions', () => {
@@ -837,8 +840,8 @@ test('reaudit: a link out reached through a folder link that stays inside is at 
 // --- the write condition, more setups -----------------------------------------------------
 
 // Contract: analyze writes no `.vibeflow/.gitignore` that would undo a rule ignoring the base: a
-// `.vibeflow/*` carve-out in the global excludes file keeps the base
-// out as one in the root `.gitignore` does, so the file is not written and only the hotfix doc shows.
+// `.vibeflow/*` carve-out in the global excludes file keeps the base out as one in the root
+// `.gitignore` does, so the file is not written and only the hotfix doc shows.
 // Breaks when: the condition reads the ignore files by name (`.gitignore`, `info/exclude`) instead of
 // asking git, so the global excludes file escapes it.
 // Not covered by: test/knowledge-base-git.test.mjs runs the condition with `core.excludesFile=` empty.
@@ -931,8 +934,7 @@ test('where the write condition keeps a rule, the ignore check of the close says
 // `loop/config.md` is listed. With no ignore at all, the status lists them and `git add` takes them.
 // Breaks when: the orchestrator starts writing an artifact into a folder the `.gitignore` text versions
 // (`patterns/`, `hotfixes/`, or the loop's `config.md`), or the text starts versioning a folder the loop
-// writes, so the
-// papers of a feature go to the team's git with every round.
+// writes, so the papers of a feature go to the team's git with every round.
 // Not covered by: test/implement-loop-contracts.test.mjs pins the sentence; nothing runs git on the
 // folders the orchestrator names against the `.gitignore` text.
 test('every artifact folder the loop orchestrator names is left out by the analyze .gitignore and refused by git add, and listed with no ignore', () => {
@@ -949,12 +951,12 @@ test('every artifact folder the loop orchestrator names is left out by the analy
       const artifacts = folders.map((folder) => `.vibeflow/${folder}/login-part-1-round-1.md`);
       for (const path of artifacts) s.put(path);
       const listed = s.git('status', '--porcelain', '-uall').stdout.split('\n').filter(Boolean).map((l) => l.slice(3));
-      assert.ok(listed.includes('.vibeflow/loop/config.md'), `C3 ${withGitignore}: loop/config.md is listed`);
+      assert.ok(listed.includes('.vibeflow/loop/config.md'), `.vibeflow/.gitignore present: ${withGitignore}, loop/config.md is listed`);
       for (const path of artifacts) {
         const added = s.git('add', '--', path).status;
         if (withGitignore) {
-          assert.ok(!listed.includes(path), `C3 in place: ${path} is not listed`);
-          assert.notEqual(added, 0, `C3 in place: git add -- ${path} fails`);
+          assert.ok(!listed.includes(path), `.vibeflow/.gitignore in place: ${path} is not listed`);
+          assert.notEqual(added, 0, `.vibeflow/.gitignore in place: git add -- ${path} fails`);
         } else {
           assert.ok(listed.includes(path), `no ignore: ${path} is listed`);
           assert.equal(added, 0, `no ignore: git add -- ${path} takes it`);
