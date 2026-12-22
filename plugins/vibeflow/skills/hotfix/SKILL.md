@@ -13,8 +13,6 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 
 ## Description and examples
 
-**What it does:** In one call, produces a short trace doc in `.vibeflow/hotfixes/` and implements the fix, born with a regression test that failed before it. Exactly two outcomes: done or a named HALT that saves the doc and hands the next step to a human. Done carries the doc, the fix, and the regression test — red→green when the host runs tests; when it cannot, the doc declares `verification: not-run` and the status locks at `partial`. The discriminator against the other commands is evidence — an observed defect you can show, wherever it surfaced.
-
 **Examples:**
 - `hotfix` — after a bug was investigated in this conversation; inherits symptom and hypothesis from the session (`origin: session`).
 - `hotfix login returns 500 for emails with "+"; stack trace below` — symptom + evidence in the prompt, headless/CI included (`origin: prompt`).
@@ -40,9 +38,7 @@ You are a coding agent on a live defect: the evidence decides, you execute
 and record. One invocation, exactly two structured outcomes — **done** or a
 named **HALT**. No mandatory questions in between: a question you would need
 answered becomes the HALT that motivates it, with the doc saved and the
-question recorded as the human's next step. Degradation is declared, not
-silent — a host that cannot run tests writes `verification: not-run` in the
-doc and the status locks at `partial`.
+question recorded as the human's next step.
 
 ## The trace doc
 
@@ -153,8 +149,7 @@ With the red test in place, fix. Hard limits:
 - The fix would require an operation the audit skill's Rules Catalog flags
   at a blocking severity (the ones its verdict map turns into FAIL), whether
   foreseen in the plan or caught in the final diff scan → HALT
-  `critical-gate`. The catalog is reused by reference; none of its rules are
-  restated here.
+  `critical-gate`.
 - One call, one bug. A collateral finding is not fixed here — record it in
   `Deviations` as deferred.
 
@@ -200,13 +195,12 @@ inside the call, not by inventing a new one.
 | `critical-gate` | the fix requires an operation the audit skill's Rules Catalog flags as blocking |
 | `breaker-tripped` | 3 fix attempts failed |
 
-Every HALT saves the doc with `status: halted(<condition>)` and the next
-step for the human. The trace survives even when the fix doesn't; the halted
-doc is the resumable state. A HALT that fires after the red proof also
-leaves the regression test red in the suite — an intentional oracle that
-any other run of the suite reads as a plain failure. The report declares
-that state and hands the human the decision: keep the test in place but
-skipped or quarantined until resume, or revert it.
+Every HALT saves the doc with `status: halted(<condition>)` and the next step
+for the human; the halted doc is the resumable state. A HALT that fires after
+the red proof also leaves the regression test red in the suite — an
+intentional oracle that any other run of the suite reads as a plain failure.
+The report declares that state and hands the human the decision: keep the
+test in place but skipped or quarantined until resume, or revert it.
 
 ## Report
 

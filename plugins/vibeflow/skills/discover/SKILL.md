@@ -10,11 +10,9 @@ allowed-tools: Read, Grep, Glob, WebSearch, WebFetch
 
 ## Description and examples
 
-**What it does:** Runs a short discovery dialogue (1–5 rounds): you describe an idea, the agent asks clarifying questions, challenges scope, and produces a PRD in `.vibeflow/prds/<slug>.md`. Use when the idea is still vague; if it's already clear, you can go straight to gen-spec.
-
 **Examples:**
-- `discover quero um fluxo de login por email e senha` — Starts dialogue; at the end you get a PRD and can run gen-spec on it.
-- `discover feature de exportar relatório em PDF` — Same; the agent will ask about scope, audience, and success criteria.
+- `discover quero um fluxo de login por email e senha` — Starts the dialogue; ends with a PRD for gen-spec.
+- `discover feature de exportar relatório em PDF` — Same; asks about scope, audience, and success criteria.
 
 ---
 

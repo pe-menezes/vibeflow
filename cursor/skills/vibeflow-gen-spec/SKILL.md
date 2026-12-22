@@ -5,10 +5,6 @@ description: "Generates a technical spec with DoD (3-7 binary checks, including 
 
 # Vibeflow: Gen-Spec
 
-Generate a spec for a feature or task. Includes objective, DoD,
-scope, anti-scope, technical decisions, and risks. Grounded in
-the project's real patterns from `.vibeflow/`.
-
 **Usage:** Provide the feature description or path to a PRD file as input.
 
 ---
@@ -27,54 +23,18 @@ the `[NEEDS CLARIFICATION: …]` marker, and the EARS keywords `WHEN` and
 
 ## Knowledge base
 
-The knowledge base is what the analyze workflow writes: `.vibeflow/index.md`,
-`.vibeflow/conventions.md`, `.vibeflow/decisions.md` and `.vibeflow/patterns/`.
-Its signal is `.vibeflow/index.md`, which only analyze writes: a `.vibeflow/`
-folder that holds only `specs/` or `prds/` is not a knowledge base. Check
-`.vibeflow/index.md` by its path, because search tools respect `.gitignore`
-and miss it. Before reading the input or writing any file, settle which of
-three states holds:
+The knowledge base is what the analyze workflow writes under `.vibeflow/`:
+`index.md`, `conventions.md`, `decisions.md` and `patterns/`. Its signal is
+`.vibeflow/index.md`, checked by its path, because search tools respect
+`.gitignore` and miss it. Before reading the input or writing any file, settle
+its state:
 
 - `present`: `.vibeflow/index.md` exists at the root of this checkout.
-- `missing here`: it does not, this checkout is a linked worktree, and the
-  main checkout has `<main>/.vibeflow/index.md`. `<main>` is the path on the
-  first `worktree <path>` line of `git worktree list --porcelain`; this
-  checkout is a linked worktree when that path differs from
-  `git rev-parse --show-toplevel` run here, both resolved with `realpath`
-  (macOS puts `/private` in front of `/var` and `/tmp`).
-  When that first path is a git folder and not a checkout, as in a worktree of
-  a submodule (`<super>/.git/modules/<x>`), `<main>` is its
-  `core.worktree`, from `git --git-dir=<that path> config core.worktree`,
-  resolved from that path. Where the host gives no shell,
-  read `.git` at the root by its path: a file that says
-  `gitdir: <path>/.git/worktrees/<name>` makes this checkout a linked worktree
-  whose main checkout is `<path>`, resolved from this checkout's root when it
-  is relative. The root is the folder that holds `.git`, found by going up
-  from the current folder.
-  A file that says `gitdir: <super>/.git/modules/<x>/worktrees/<name>` makes
-  this checkout a linked worktree of a submodule, whose main checkout is the
-  `core.worktree` set in `<super>/.git/modules/<x>/config`, resolved from
-  `<super>/.git/modules/<x>`.
-- `none`: neither here nor in the main checkout, including the main checkout
-  itself without `index.md` and a folder outside git.
-
-In the `missing here` state, stop. The reply's first line is
-`Knowledge base missing in this worktree: <main>/.vibeflow/index.md exists in the main checkout.`,
-with nothing before it. That line stays in English in any output language.
-Then comes, in a code block, the command that brings the base into this
-worktree, run from its root. It lists only the items the main checkout
-has, in the order `index.md`, `conventions.md`, `decisions.md`, `patterns`.
-Before writing it, check each of the four by its path in the main checkout
-and leave out only the ones that do not exist. Each path goes in single
-quotes (a single quote inside a path becomes `'\''`), as in:
-
-```
-mkdir -p .vibeflow && cp -RL '<main>/.vibeflow/index.md' '<main>/.vibeflow/conventions.md' '<main>/.vibeflow/decisions.md' '<main>/.vibeflow/patterns' .vibeflow/
-```
-
-The reply ends saying that this command goes on without the base only when
-the person says so in the conversation; with that word, it runs as in the
-`none` state.
+- Not there: read `.cursor/skills/vibeflow-implement/loop/knowledge-base.md`
+  whole and follow it, which settles `none` or `missing here`. Without that
+  file, the state is `none`: say that the loop kit is not installed and that
+  `npx setup-vibeflow@latest --cursor --force` (setup-vibeflow 0.17.0 or
+  newer) installs it.
 
 ## Before writing the spec
 
@@ -266,8 +226,6 @@ objective, DoD of 3–7 checks, scope, anti-scope, and a `Dependencies` field
 naming what must come first. Name them `<feature>-part-1.md`,
 `<feature>-part-2.md`, and so on; each part has to be implementable and
 auditable on its own. Save every part and present the execution order.
-
-The split is the architect's call.
 
 Save the spec to `.vibeflow/specs/<feature-slug>.md` (create the directory if
 it doesn't exist).
