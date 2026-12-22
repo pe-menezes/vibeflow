@@ -23,6 +23,8 @@ It is a set of prompts and a few Node.js scripts. There is no service and no acc
 
 Claude Desktop, older Claude Code, the Hermes scan, updates and removal: [docs/install.md](docs/install.md).
 
+`npx setup-vibeflow` downloads every file from the latest release, all of it before the first write, so a failed download leaves the project as it was, and records the version in `.vibeflow/install.json`. Rerun without `--force`, it says what is installed; [what the installer does](docs/install.md#what-the-installer-does).
+
 ## Your first feature
 
 ```
@@ -38,7 +40,7 @@ Read the spec before you run `implement`. It is the cheapest place to catch a wr
 
 On PARTIAL or FAIL, the audit report ends with an incremental prompt pack that covers only the gaps: have your agent apply it, then run `audit` again.
 
-A spec can carry `Rules:`, promises the code keeps in every case. `implement` proves them with oracle tests, which check the code's results against a simple model of the answer, or, when the project has no property-testing library, with example tests that cite the rule's id. `audit` runs a mutation check: small wrong changes to that code, each one a test must catch. [More on rules](https://vibeflow.run/en/oracle-rules).
+A spec can carry `Rules:`, promises the code keeps in every case. `implement` proves them with oracle tests, which check the code's results against a simple model of the answer, or, when the project has no property-testing library, with example tests that cite the rule's id. Inside the loop, or run by hand with `--probes`, `audit` also runs a mutation check: small wrong changes to that code, each one a test must catch. [More on rules](https://vibeflow.run/en/oracle-rules).
 
 ## What you get
 
@@ -109,7 +111,7 @@ A change you can describe in two sentences needs no spec: ask your agent, or use
 
 ## The execution loop
 
-`implement --loop` splits the work between sessions that cannot grade themselves: one orchestrates, a fresh one writes each part, another audits it, with at most two rounds of fixes. It ends in a pull request carrying the evidence (off GitHub, a pushed branch and a body file) and never merges or deploys. Off by default; requirements and setup in [docs/loop.md](docs/loop.md).
+`implement --loop` splits the work between sessions that cannot grade themselves: one orchestrates, a fresh one writes each part, another audits it, with up to two rounds of fixes, and a third only with your OK. It ends in a pull request carrying the evidence (off GitHub, a pushed branch and a body file) and never merges or deploys. Off by default; requirements and setup in [docs/loop.md](docs/loop.md).
 
 ## Tested on
 
