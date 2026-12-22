@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { asRead, satelliteMode, scopeMode } from './analyze-teach-text.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -159,7 +160,8 @@ test('analyze leaves imported sources as they are in every mode that writes', ()
     assert.match(rule, /`--fresh`[^.]*rebuilds everything else/i, `${label}: --fresh rebuilds everything else`);
     assert.ok(raw.indexOf('**Imported sources.**') < raw.indexOf('## Phase 1:'), `${label}: the rule lives in Phase 0`);
 
-    const satellite = flat(section(raw, '## Satellite analysis mode (`--satellite <url>`)'));
+    // The satellite mode lives in the loop kit, read whole with --satellite.
+    const satellite = flat(satelliteMode());
     assert.match(satellite, /`patterns\/external-\*\/`/, `${label}: satellite leaves the imported folders alone`);
   });
 });
@@ -203,16 +205,16 @@ test('analyze builds the Pattern Registry and Pattern Docs Available from the ro
     assert.match(docsLine, LOCAL_DOCS, `${label}: Pattern Docs Available lists the root and satellite docs`);
     assert.match(docsLine, /never `patterns\/external-\*\/`/, `${label}: Pattern Docs Available leaves the imported docs out`);
 
-    const structure = fenceAfter(raw, '### The `.vibeflow/` structure');
-    const indexLine = structure.split('\n').find((line) => line.includes('index.md'));
-    assert.ok(indexLine, `${label}: index.md in the structure`);
-    assert.doesNotMatch(indexLine, /list of all pattern docs/i, `${label}: the structure comment no longer claims every doc`);
+    // No text the model reads, in any mode, says index.md lists every doc.
+    assert.doesNotMatch(flat(asRead('analyze', label.split('/')[0])), /list of all pattern docs/i,
+      `${label}: nothing claims index.md lists every doc`);
 
-    const scoped = flat(between(raw, '## Scoped analysis mode (`--scope <path>`)', '## Satellite analysis mode'));
+    // --scope and --satellite live in the loop kit, read whole with their flag.
+    const scoped = flat(scopeMode());
     assert.doesNotMatch(scoped, /from all pattern doc frontmatters/i, `${label}: scope no longer reads every doc`);
     assert.match(scoped, LOCAL_DOCS, `${label}: scope regenerates from the root and satellite docs`);
 
-    const satellite = flat(section(raw, '## Satellite analysis mode (`--satellite <url>`)'));
+    const satellite = flat(satelliteMode());
     assert.match(satellite, /regenerate the `## Pattern Registry` block/, `${label}: satellite indexes what it merged`);
 
     const phase5 = section(raw, '## Phase 5: Update Index');
@@ -236,7 +238,7 @@ test('analyze: no mode writes into the imported folders or drops them on --fresh
     for (const s of intro) assert.doesNotMatch(s, DROPS, `${label}: the --fresh example drops docs: "${s}"`);
 
     // S3d: Step 4 of --scope enriches only a doc at the root.
-    const step4 = flat(between(raw, '### Step 4: Pattern enrichment', '### Step 4.5'));
+    const step4 = flat(between(scopeMode(), '## Step 4: Pattern enrichment', '## Step 4.5'));
     assert.match(step4, /Only a doc at the root of `patterns\/` counts as a match/, `${label}: Step 4 matches root docs only`);
 
     // Legacy docs: the rewrite with markers is for local docs.
@@ -245,8 +247,8 @@ test('analyze: no mode writes into the imported folders or drops them on --fresh
       `${label}: the legacy rewrite leaves the imported docs alone`);
 
     // S2b, S3d, S3e: no sentence that names the imported folders writes, or
-    // skips a local doc because of them.
-    for (const s of sentences(raw)) {
+    // skips a local doc because of them, in the SKILL.md or a kit file it reads.
+    for (const s of sentences(asRead('analyze', label.split('/')[0]))) {
       if (!s.includes('patterns/external-')) continue;
       assert.doesNotMatch(s, WRITES, `${label}: a sentence writes into or skips by patterns/external-*/: "${s}"`);
     }
@@ -255,8 +257,8 @@ test('analyze: no mode writes into the imported folders or drops them on --fresh
 
 test('analyze closes every writing mode with a disk check against the index', () => {
   forEachEdition('analyze', (content, label, raw) => {
-    const check = flat(paragraph(raw, '**Disk check against the index.**'));
-    assert.ok(check, `${label}: a disk check paragraph`);
+    const check = flat(section(raw, '## Disk check against the index'));
+    assert.ok(check, `${label}: a disk check section`);
     assert.match(check, /every `patterns\/\*\.md` at the root and every `patterns\/satellite-\*\/\*\.md` has an entry in the Pattern Registry/,
       `${label}: root and satellite docs in the registry`);
     // The listing goes through the shell: Glob and Grep respect .gitignore
@@ -266,7 +268,10 @@ test('analyze closes every writing mode with a disk check against the index', ()
     assert.match(check, /`\.gitignore`/, `${label}: says why`);
     assert.match(check, /every `patterns\/external-\*\/` folder[^.;]*`vibeflow:sources`/i, `${label}: each folder in the sources block`);
     assert.match(check, /every `\.md` in it except `registry\.md`[^.;]*registry/i, `${label}: each imported doc in its registry`);
-    assert.match(check, /never indexed/i, `${label}: catches a local doc created and never indexed`);
+    // A local doc an earlier run created and never indexed is caught: the
+    // comparison starts from the docs listed on disk, not from the registry.
+    assert.match(check, /List the disk[^]*Compare the disk with the index: every `patterns\/\*\.md` at the root/,
+      `${label}: catches a local doc created and never indexed`);
     assert.match(check, /with the file/i, `${label}: a divergence names the file`);
     assert.match(check, /without fixing[^.]*`teach`/i, `${label}: never fixes what belongs to teach`);
 
@@ -274,20 +279,19 @@ test('analyze closes every writing mode with a disk check against the index', ()
     // where it runs in each mode.
     const heading = raw.indexOf('\n## Disk check against the index\n');
     assert.ok(heading !== -1, `${label}: the check has its own section`);
-    assert.ok(heading > raw.lastIndexOf('\n## Phase 5:') && heading < raw.indexOf('## Scoped analysis mode'),
+    assert.ok(heading > raw.lastIndexOf('\n## Phase 5:') && heading < raw.indexOf('\n## After saving, report to the user:'),
       `${label}: the check sits after Phase 5`);
-    assert.equal(raw.split('**Disk check against the index.**').length, 2, `${label}: one disk check paragraph`);
+    assert.equal(raw.split('\n## Disk check against the index\n').length, 2, `${label}: one disk check section`);
     assert.match(check, /after Phase 5/, `${label}: runs after Phase 5 in a full or incremental run`);
     assert.match(check, /Tests and Pitfalls/, `${label}: runs in the block-only path`);
     assert.match(check, /Step 5 in `--scope`/, `${label}: runs at the end of --scope`);
     assert.match(check, /Step 5 in `--satellite`/, `${label}: runs at the end of --satellite`);
     assert.match(flat(paragraph(raw, '**Incremental mode.**')), /regenerate only the block[^.]*disk check against the index/,
       `${label}: the block-only path says the check runs`);
-    assert.match(flat(section(raw, '## Satellite analysis mode (`--satellite <url>`)')), /disk check against the index/i,
+    assert.match(flat(section(satelliteMode(), '## Step 5: Cleanup and report')), /disk check against the index/i,
       `${label}: --satellite runs the check`);
-    const scoped = flat(between(raw, '## Scoped analysis mode (`--scope <path>`)', '## Satellite analysis mode'));
-    assert.match(scoped, /disk check against the index/i, `${label}: --scope runs the check`);
-    assert.match(flat(section(raw, '### Report')), /disk check/i, `${label}: scoped report carries the result`);
+    assert.match(flat(between(scopeMode(), '## Step 5: Update index', '\n## Report')), /disk check against the index/i, `${label}: --scope runs the check`);
+    assert.match(flat(section(scopeMode(), '## Report')), /disk check/i, `${label}: scoped report carries the result`);
     assert.match(flat(section(raw, '## After saving, report to the user:')), /disk check/i,
       `${label}: final report carries the result`);
   });
