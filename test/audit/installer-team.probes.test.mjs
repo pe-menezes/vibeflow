@@ -1,10 +1,9 @@
-// Behavior probes for the installer's team mode and for
-// how it tells an unfinished install from a finished one: what git sees after each mode, the
-// moves between modes, the user's .gitignore and .vibeflow/.gitignore kept byte for byte, links
-// out of the project, writes that fail and the run after them. Each case states, as comments, the
-// contract it protects, the plausible regression that breaks it, and why the other tests do not
-// catch it. A case marked `todo` asserts what a known open gap asks for: it runs and
-// prints without failing the suite.
+// Behavior probes for the installer's team mode and for how it tells an unfinished install from a
+// finished one: what git sees after each mode, the moves between modes, the user's .gitignore and
+// .vibeflow/.gitignore kept byte for byte, links out of the project, writes that fail and the run
+// after them. Each case states, as comments, the contract it protects, the plausible regression
+// that breaks it, and why the other tests do not catch it. A case marked `todo` asserts what a
+// known open gap asks for: it runs and prints without failing the suite.
 // No internet: a local node:http server serves this repository as VIBEFLOW_BASE_URL. Real git runs
 // in temporary folders, with every inherited GIT_* variable dropped.
 // Run with: node --test test/*.test.mjs test/audit/*.test.mjs

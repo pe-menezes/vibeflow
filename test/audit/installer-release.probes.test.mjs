@@ -1,8 +1,8 @@
-// Behavior probes for the installer's release install:
-// where the files come from, downloads before writes, the user's files kept byte for byte, the
-// install record and what a rerun says. Each case states, as comments, the contract it protects,
-// the plausible regression that breaks it, and why the other tests do not catch it. A case
-// marked `todo` asserts what a known open gap asks for: it runs and prints without failing the suite.
+// Behavior probes for the installer's release install: where the files come from, downloads before
+// writes, the user's files kept byte for byte, the install record and what a rerun says. Each case
+// states, as comments, the contract it protects, the plausible regression that breaks it, and why the
+// other tests do not catch it. A case marked `todo` asserts what a known open gap asks for: it runs
+// and prints without failing the suite.
 // No internet: a local node:http server serves this repository, and a module loaded before the CLI
 // maps github.com and raw.githubusercontent.com of the repository to it, refusing any other host.
 // Run with: node --test test/*.test.mjs test/audit/*.test.mjs
