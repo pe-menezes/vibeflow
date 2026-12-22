@@ -255,6 +255,36 @@ and every "after" against the file on disk. Re-measured 2026-08-16 after the
 post-review fixes: 17 files changed, and the column now sums to 237,014 —
 still **−21.6%** (65,395 / 302,409 = 21.62%).
 
+## Second cut (2026-12-22)
+
+The August series cut repetition and emphasis, and every skill still carried
+every mode it has. The second cut adds one criterion: text that only one mode
+or a rare state reads (a re-audit, a hotfix consolidation, an import, a scoped
+or satellite analysis, the sabotage and probe steps, a missing knowledge base)
+moves to a loop kit file, under `plugins/vibeflow/skills/implement/loop/`, that
+the skill reads whole when that mode or state comes up. The skill keeps the
+trigger, the path and what to do when the file is not there.
+
+Words per skill (`wc -w`), v1.24.0 and after the cut:
+
+| Skill | Shared, before | Shared, after | Cursor, before | Cursor, after | Copilot, before | Copilot, after |
+|---|---:|---:|---:|---:|---:|---:|
+| `audit` | 8,660 | 6,038 | 8,349 | 5,854 | 8,332 | 5,837 |
+| `analyze` | 5,240 | 4,000 | 4,976 | 3,853 | 4,965 | 3,842 |
+| `teach` | 3,111 | 833 | 2,985 | 682 | 2,975 | 672 |
+| `gen-spec` | 2,866 | 2,655 | 2,760 | 2,516 | 2,742 | 2,498 |
+| `implement` | 2,687 | 2,469 | 2,580 | 2,322 | 2,551 | 2,293 |
+| `hotfix` | 1,832 | 1,692 | 1,719 | 1,573 | 1,681 | 1,555 |
+| `prompt-pack` | 1,636 | 1,436 | 1,572 | 1,336 | 1,561 | 1,325 |
+| `quick` | 1,442 | 1,271 | 1,347 | 1,152 | 1,330 | 1,135 |
+| `discover` | 946 | 893 | 836 | 809 | 826 | 799 |
+| `stats` | 920 | 855 | 738 | 700 | 730 | 692 |
+| **Total** | **29,340** | **22,142** | **27,862** | **20,797** | **27,693** | **20,648** |
+
+From here on, `test/skill-size.test.mjs` holds a word ceiling for every skill
+in every edition and for every kit file a skill reads in place of its own
+text.
+
 ## Series target
 
 Aggregate reduction target: **≥20%** of baseline chars (≈60,500 chars,
