@@ -262,30 +262,46 @@ const RULES = [
     },
   },
   {
-    id: 'analyze.markers-leave-anti-patterns-and-frontmatter-out',
+    id: 'analyze.markers-checked-at-the-end',
     skill: 'analyze',
-    what: 'in a pattern doc the markers wrap What, Where, The Pattern, Rules and Examples; Anti-patterns, where manual additions land, and the frontmatter stay outside',
-    sections: [/^Phase 3: Pattern deep dive$/],
+    what: 'in a pattern doc the markers wrap What, Where, The Pattern, Rules and Examples, while Anti-patterns, where manual additions land, and the frontmatter stay outside; the final disk check greps the markers of .vibeflow/patterns/*.md, and a doc the run wrote without one start marker, one end marker and Anti-patterns, when present, after the end is fixed',
+    sections: [/^Phase 3: Pattern deep dive$/, /^Disk check against the index$/],
     holds: (raw) => {
-      const list = sec(raw, /^Phase 3: Pattern deep dive$/);
+      const placement = sec(raw, /^Phase 3: Pattern deep dive$/);
+      const check = sec(raw, /^Disk check against the index$/);
       const wrap = /\b(?:markers?|they) (?:wrap|enclose|surround)\b/;
       return (
-        has(list, wrap, /## what\b/, /## where\b/, /## the pattern\b/, /## rules\b/, /## examples from this codebase\b/) &&
-        !has(list, wrap, /## anti-patterns\b/) &&
-        has(list, /## anti-patterns\b[^.;]*\b(?:stays?|goes|lives?|remains?|is kept) outside\b/) &&
-        !has(list, /## anti-patterns\b[^.;]*\b(?:stays?|goes|lives?|remains?|is kept|belongs?) (?:inside|within)\b/) &&
-        has(list, /\bfrontmatter\b[^.;]*\b(?:stays?|goes|lives?|remains?|is kept) outside\b/) &&
-        !has(list, /\bfrontmatter\b[^.;]*\b(?:stays?|goes|lives?|remains?|is kept|belongs?) (?:inside|within)\b/)
+        has(placement, wrap, /## what\b/, /## where\b/, /## the pattern\b/, /## rules\b/, /## examples from this codebase\b/) &&
+        !has(placement, wrap, /## anti-patterns\b/) &&
+        has(placement, /## anti-patterns\b[^.;]*\b(?:stays?|goes|lives?|remains?|is kept) outside\b/) &&
+        !has(placement, /## anti-patterns\b[^.;]*\b(?:stays?|goes|lives?|remains?|is kept|belongs?) (?:inside|within)\b/) &&
+        has(placement, /\bfrontmatter\b[^.;]*\b(?:stays?|goes|lives?|remains?|is kept) outside\b/) &&
+        !has(placement, /\bfrontmatter\b[^.;]*\b(?:stays?|goes|lives?|remains?|is kept|belongs?) (?:inside|within)\b/) &&
+        near(
+          check,
+          3,
+          /\bgrep\b[^;]*vibeflow:auto/,
+          /\.vibeflow\/patterns\//,
+          /\b(?:one|a) start marker\b/,
+          /\b(?:one|an?) end marker\b/,
+          /## anti-patterns\b[^.;]*\bafter the end\b/,
+          /(?:^|[.:;] )(?:fix|repair|correct) (?:the docs?|each doc|them|it)\b/,
+        ) &&
+        !has(check, /## anti-patterns\b[^.;]*\bbefore the end\b/)
       );
     },
     mutations: {
-      deleted: [[/\*\*Marker placement rule:\*\*[\s\S]*?survive incremental updates\.\n/, '']],
+      'placement deleted': [[/\*\*Marker placement rule:\*\*[\s\S]*?survive incremental updates\.\n/, '']],
       'anti-patterns inside': [["`## Anti-patterns` stays outside — it's where manual additions and evolution\nland.", '`## Anti-patterns` stays inside them too.']],
       'anti-patterns wrapped': [['`## Rules`, and `## Examples from this codebase`.', '`## Rules`, `## Examples from this codebase`, and `## Anti-patterns`.']],
       'frontmatter inside': [['The YAML frontmatter also stays outside', 'The YAML frontmatter goes inside them too']],
+      'check deleted': [[/Then check the markers with[\s\S]*?Fix the docs that do not\./, '']],
+      'check only reports': [['Fix the docs that do not.', 'Report the docs that do not, without fixing them.']],
+      'anti-patterns before the end': [['`## Anti-patterns`, when it has one, after the end.', '`## Anti-patterns`, when it has one, before the end.']],
     },
     rewrites: {
-      reworded: [[/\*\*Marker placement rule:\*\*[\s\S]*?(survive incremental updates\.)/, (_, end) => `**Where the markers go:** they enclose \`## What\`, \`## Where\`, \`## The Pattern\`, \`## Rules\` and \`## Examples from this codebase\`. \`## Anti-patterns\` remains outside them, since manual additions and evolution land there. The YAML frontmatter remains outside too, so tag edits ${end}`]],
+      'placement reworded': [[/\*\*Marker placement rule:\*\*[\s\S]*?(survive incremental updates\.)/, (_, end) => `**Where the markers go:** they enclose \`## What\`, \`## Where\`, \`## The Pattern\`, \`## Rules\` and \`## Examples from this codebase\`. \`## Anti-patterns\` remains outside them, since manual additions and evolution land there. The YAML frontmatter remains outside too, so tag edits ${end}`]],
+      'check reworded': [[/Then check the markers with[\s\S]*?Fix the docs that do not\./, "Last, run `grep -nE 'vibeflow:auto|^## ' .vibeflow/patterns/*.md` and look at each doc this run wrote: it needs a start marker, an end marker, and its `## Anti-patterns`, if any, after the end. Repair each doc that fails."]],
     },
   },
   {
