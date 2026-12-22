@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { satelliteMode, teachImport } from '../analyze-teach-text.mjs';
 import { hermeticEnv } from '../loop-helpers.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
@@ -485,10 +486,13 @@ test('the strict reading of the outside-repository rule rejects an approval, a c
 });
 
 test('teach --from and analyze --satellite carry the outside-repository rule with no door to run or follow, in the three editions', () => {
-  const where = { teach: /^### Step 3: Detect knowledge sources/, analyze: /^### Step 2: Analyze the clone/ };
+  // Both modes live in the loop kit, in a file the SKILL.md of each edition
+  // says to read whole with the flag; their steps are `## ` sections there.
+  const where = { teach: /^## Step 3: Detect knowledge sources/, analyze: /^## Step 2: Analyze the clone/ };
+  const modeText = { teach: teachImport, analyze: satelliteMode };
   for (const [skill, heading] of Object.entries(where)) {
     forEachEdition(skill, (raw, edition) => {
-      const found = blocks(raw, heading).filter((block) => /\bmaterial to analyze\b/.test(block));
+      const found = blocks(modeText[skill](), heading).filter((block) => /\bmaterial to analyze\b/.test(block));
       assert.equal(found.length, 1, `${skill} ${edition}: one rule in the step that reads the other repository`);
       assert.ok(forbidsWithoutOpening(found[0]), `${skill} ${edition}: ${found[0]}`);
     });
@@ -501,19 +505,19 @@ test('teach --from and analyze --satellite carry the outside-repository rule wit
 // keeps a file only when its real path is inside `$REPO_PATH` and prints any other on stderr as
 // `outside: <path>`. In `--satellite`, a command lists the links that lead out of the clone, and nothing
 // at or under one is read. The probes take every command from the text and run it as written.
-const TEACH_STEP = /^### Step 3: Detect knowledge sources/;
-const SATELLITE_STEP = /^### Step 2: Analyze the clone/;
+const TEACH_STEP = /^## Step 3: Detect knowledge sources/;
+const SATELLITE_STEP = /^## Step 2: Analyze the clone/;
 const SATELLITE_ROOT = '<temp_dir>/satellite';
 // The three count commands of the step, by the folder each walks, plus the `**` one pointed at `docs`.
 function teachCounts(raw) {
-  const found = [...blocks(raw, TEACH_STEP).join(' ').matchAll(/`(find (?:-H )?"\$REPO_PATH\/([^"]+)"[^`]*)`/g)].map((m) => ({ command: m[1], dir: m[2] }));
+  const found = [...blocks(teachImport(), TEACH_STEP).join(' ').matchAll(/`(find (?:-H )?"\$REPO_PATH\/([^"]+)"[^`]*)`/g)].map((m) => ({ command: m[1], dir: m[2] }));
   assert.deepEqual(found.map(({ dir }) => dir).sort(), ['.claude/rules', '.claude/skills', '.cursor/rules'], `the three count commands of the step: ${found.map(({ command }) => command).join(' | ')}`);
   const counts = Object.fromEntries(found.map(({ command, dir }) => [dir, command]));
   counts.docs = counts['.claude/rules'].split('"$REPO_PATH/.claude/rules"').join('"$REPO_PATH/docs"');
   return counts;
 }
 function satelliteCommand(raw) {
-  const found = blocks(raw, SATELLITE_STEP).join(' ').match(/`(\(cd <temp_dir>\/satellite [^`]*-type l[^`]*)`/);
+  const found = blocks(satelliteMode(), SATELLITE_STEP).join(' ').match(/`(\(cd <temp_dir>\/satellite [^`]*-type l[^`]*)`/);
   assert.ok(found, 'the --satellite step writes the command for the links that lead out');
   return found[1];
 }
