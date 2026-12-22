@@ -42,7 +42,7 @@ function project(run) {
 
 const lockLines = (ledgerText) => ledgerText.split('\n').filter((line) => line.startsWith('Spec lock:'));
 
-// Contract: C1, two and three specs in one ledger from start to end; record and check of a path read that path's own last lock.
+// Contract: two and three specs in one ledger from start to end; record and check of a path read that path's own last lock.
 // Breaks when: a check reads the lock of another part, or the record of a third part is held to a lock it should not read.
 // Not covered by: test/rules-lock.test.mjs passes absolute paths only, and its generated sequences draw the order at random, so no case checks every part after every record with the relative paths the loop passes.
 test('three parts lock their specs in one ledger by relative path, and every check holds at every point', () => {
@@ -61,7 +61,7 @@ test('three parts lock their specs in one ledger by relative path, and every che
   });
 });
 
-// Contract: C1, a new path records only while every other locked spec still holds: a later Decision: cites its current hash whole.
+// Contract: a new path records only while every other locked spec still holds: a later Decision: cites its current hash whole.
 // Breaks when: a Decision: matches by a prefix of the hash, by the hash of another spec, by the locked hash of a file that still exists, or from before the lock.
 // Not covered by: test/rules-lock.test.mjs cites an unrelated hash and an early decision; it never cites a truncated hash, the other spec's real hash, or the old hash of a file that still exists.
 test('a new part is refused while an earlier part changed, until a Decision: after its lock cites its current hash whole', () => {
@@ -90,7 +90,7 @@ test('a new part is refused while an earlier part changed, until a Decision: aft
   });
 });
 
-// Contract: C1, a renamed spec cannot change the agreement without a decision; when the locked file is gone, the Decision: cites the hash that was locked.
+// Contract: a renamed spec cannot change the agreement without a decision; when the locked file is gone, the Decision: cites the hash that was locked.
 // Breaks when: the new name records because its bytes match the lock, or a Decision: citing the new file's hash stands for the old file's removal.
 // Not covered by: test/rules-lock.test.mjs renames the locked spec and then records an unrelated path; it never records the renamed file itself, nor with new content.
 test('a renamed spec, with the same or with new content, locks under its new name only after a Decision: cites the hash locked for the old name', () => {
@@ -121,7 +121,7 @@ test('a renamed spec, with the same or with new content, locks under its new nam
   }
 });
 
-// Contract: C1, a spec written under another path cannot change the agreement without a decision; paths are taken as given, never resolved.
+// Contract: a spec written under another path cannot change the agreement without a decision; paths are taken as given, never resolved.
 // Breaks when: a path that reaches the locked file another way records as a fresh spec and so carries a silent change into a new lock.
 // Not covered by: test/rules-lock.test.mjs passes another spelling (`dir/./spec.md`) only to check, never to record, and never while the spec changed.
 test('the same spec passed as ./x, an absolute path, a symbolic link, another letter case or another Unicode form cannot lock a silent change', () => {
@@ -142,7 +142,7 @@ test('the same spec passed as ./x, an absolute path, a symbolic link, another le
   });
 });
 
-// Contract: C1 with one spec per ledger as before; the ledger is appended to, never rewritten.
+// Contract: one spec per ledger works as before; the ledger is appended to, never rewritten.
 // Breaks when: a ledger written by the published version, with prose, a rounds table and decisions, stops holding for its one lock or loses bytes when the second part records.
 // Not covered by: test/rules-lock.test.mjs keeps the outputs of one spec in a ledger that holds nothing but its lock, and never records a second path after it.
 test('a ledger written by the published version, with one lock, holds for it and takes the second part\'s lock, keeping every byte', () => {
@@ -233,7 +233,7 @@ test('Spec lock: and Decision: lines inside a spec do not accept another spec\'s
   });
 });
 
-// Contract: C1, every other locked spec, however many, holds before a new lock.
+// Contract: every other locked spec, however many, holds before a new lock.
 // Breaks when: the record checks only the latest or the first few locks, so a change in an older one passes.
 // Not covered by: test/rules-lock.test.mjs works with three specs at most.
 test('with two hundred locked specs, a change in one of them stops a new lock and names its ledger line', () => {
@@ -295,7 +295,7 @@ test('the loop steps of a split feature, and the commands the script prints, run
   });
 });
 
-// Contract: C1, every other locked spec is held to its own last lock, the one its last amendment recorded.
+// Contract: every other locked spec is held to its own last lock, the one its last amendment recorded.
 // Breaks when: a new path compares another spec with an earlier lock of it, so a spec put back to a text an earlier decision accepted, after a later amendment replaced it, passes in silence.
 // Not covered by: test/rules-lock.test.mjs never amends a spec twice and then puts it back; its generated sequences did not draw that order (a mutant that reads the first lock of each other spec passes the whole file).
 test('a spec put back to an earlier decided text, after a later amendment, stops a new part', () => {
@@ -319,7 +319,7 @@ test('a spec put back to an earlier decided text, after a later amendment, stops
   });
 });
 
-// Contract: C1, a spec that is gone needs a Decision: after its last lock that cites the hash that lock recorded.
+// Contract: a spec that is gone needs a Decision: after its last lock that cites the hash that lock recorded.
 // Breaks when: the Decision: of the amendment, which cited the new hash before the record that locked it, is read as a decision about the spec's removal.
 // Not covered by: test/rules-lock.test.mjs removes a spec only while its first lock is its last; a mutant that takes a decision from anywhere in the ledger for a gone spec passes the whole file.
 test('a spec amended, recorded again and then removed stops a new part, though its amendment\'s Decision: cites the hash locked last', () => {
@@ -340,7 +340,7 @@ test('a spec amended, recorded again and then removed stops a new part, though i
   });
 });
 
-// Contract: C1, a spec copied over cannot change the agreement without a decision about it.
+// Contract: a spec copied over cannot change the agreement without a decision about it.
 // Breaks when: a Decision: that accepted another part's amendment is read as accepting this part's spec, because a decision names a hash and not a spec.
 // Not covered by: test/rules-lock.test.mjs moves a file over another one only in its generated sequences, whose model reads a decision by hash alone, as the script does.
 test('a spec copied over by another part\'s amended spec does not pass on the Decision: that accepted the other part', { todo: 'open gap: a Decision: is matched by hash alone, so another part\'s decision accepts any spec whose bytes become that hash' }, () => {
@@ -357,7 +357,7 @@ test('a spec copied over by another part\'s amended spec does not pass on the De
   });
 });
 
-// Contract: C1, a spec that is gone needs a Decision: about its removal before a new lock.
+// Contract: a spec that is gone needs a Decision: about its removal before a new lock.
 // Breaks when: a Decision: that accepted a change and cited the old hash along with the new one stands for the removal of the spec later.
 // Not covered by: test/rules-lock.test.mjs writes decisions that cite one hash each.
 test('a Decision: that cited a spec\'s old and new hash for a change does not stand for its removal', { todo: 'open gap: when the locked file is gone, any later Decision: citing the locked hash accepts the removal, a decision about a change included' }, () => {

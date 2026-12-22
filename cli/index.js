@@ -163,7 +163,7 @@ ${OPENCODE_WORKFLOWS.map((name) => `.opencode/skills/${name}/`).join('\n')}
 };
 
 // What --team writes when the project has none: the knowledge base goes to git, the papers of
-// each feature stay out. The same text `analyze` writes (interface C3).
+// each feature stay out. It is the same text `analyze` writes.
 const VIBEFLOW_GITIGNORE_PATH = '.vibeflow/.gitignore';
 const VIBEFLOW_GITIGNORE = `# Vibeflow: the knowledge base is versioned; the papers of one feature are not.
 /*
@@ -435,7 +435,7 @@ function parseRegistry(text) {
 // 'recorded-partial' with the count missing (the entry and part of the files), 'unrecorded'
 // (every file there, or the old layout alone: an installer before the record), 'partial' with the
 // count missing (an install that stopped part way), or 'fresh'. A record counts only with the
-// edition's files in the project (interface C3, fourth amendment): an entry with none of them (a
+// edition's files in the project: an entry with none of them (a
 // clone of a repository where only the record went to git, or files deleted and the entry kept)
 // is a first install. Only a file with "vibeflow" in its path tells of an earlier install
 // (hasOwnFile): OpenCode's agents and skills carry plain names (architect.md, skills/audit/) that
@@ -457,8 +457,7 @@ function hasOwnFile(files, present) {
   return files.some((dest) => dest.includes('vibeflow') && present(dest));
 }
 
-// What the .gitignore block takes the edition to be, read before the first write (interface C3,
-// third and fourth amendments): 'recorded' (an entry in the record with the edition's files there,
+// What the .gitignore block takes the edition to be, read before the first write: 'recorded' (an entry in the record with the edition's files there,
 // all or part of them, even with the pending marker: a --force reinstall of a recorded edition that
 // stopped part way), 'unrecorded' (no pending marker and every file there: an install from before
 // the record), or null (a first install, a record with none of the edition's files, one that
@@ -881,7 +880,7 @@ async function main() {
   const markerPath = join(cwd, edition.marker);
   const markerLegacyPath = edition.markerLegacy ? join(cwd, edition.markerLegacy) : null;
   // A .vibeflow/.gitignore already in the project: the knowledge base follows it, so a run
-  // without --team does not put `.vibeflow/` into a block that lacks it (interface C3).
+  // without --team does not put `.vibeflow/` into a block that lacks it.
   const baseVersioned = existsSync(join(cwd, VIBEFLOW_GITIGNORE_PATH));
   const nothingWritten = 'Nothing was written.';
 

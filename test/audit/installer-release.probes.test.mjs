@@ -1,7 +1,7 @@
-// Behavior probes from an independent audit of the installer's release install (interface C2):
+// Behavior probes for the installer's release install:
 // where the files come from, downloads before writes, the user's files kept byte for byte, the
 // install record and what a rerun says. Each case states, as comments, the contract it protects,
-// the plausible regression that breaks it, and why the implementer's tests did not catch it. A case
+// the plausible regression that breaks it, and why the other tests do not catch it. A case
 // marked `todo` asserts what a known open gap asks for: it runs and prints without failing the suite.
 // No internet: a local node:http server serves this repository, and a module loaded before the CLI
 // maps github.com and raw.githubusercontent.com of the repository to it, refusing any other host.
@@ -600,8 +600,8 @@ function editionFiles(edition) {
 // way: exit 1, "1 of N" named, --force pointed to, nothing fetched or written.
 // Breaks when: the count that reads as complete loosens by one (`missing <= 1`, a `- 1` on the
 // list), so a cut that lost the last file reads as installed with exit 0.
-// Not covered by: test/cli-release.test.mjs, whose partial case drops five files (sabotage
-// `missing === 0` -> `missing <= 1` passed every test of the slice).
+// Not covered by: test/cli-release.test.mjs, whose partial case drops five files (with
+// `missing === 0` changed to `missing <= 1`, every test in it still passed).
 test('state: without a record, a single missing edition file is a partial install, exit 1', async () => {
   for (const edition of ['cursor', 'copilot']) {
     const server = await startServer();
