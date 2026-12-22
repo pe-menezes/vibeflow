@@ -226,6 +226,26 @@ const editionSeen = (workspace, project, edition) => seenBy(workspace, project)
   .filter((path) => path.startsWith('.vibeflow/') || path.startsWith(`${EDITION_DIR[edition]}/`))
   .filter((path) => path !== USER_FILE[edition]);
 
+// Pairs that cover two axes without crossing them whole: every value of `rows` with the value of
+// `cols` named `oneCol`, and every value of `cols` with each value of `rows` named in `someRows`.
+// Each axis is a list of [name, value]; a pair comes once.
+function cover(rows, cols, oneCol, someRows) {
+  const pick = (axis, name) => {
+    const found = axis.find(([key]) => key === name);
+    assert.ok(found, `no value named ${name}`);
+    return found;
+  };
+  const seen = new Set();
+  const pairs = [];
+  const add = (row, col) => {
+    const key = JSON.stringify([row[0], col[0]]);
+    if (!seen.has(key)) { seen.add(key); pairs.push([row, col]); }
+  };
+  for (const row of rows) add(row, pick(cols, oneCol));
+  for (const name of someRows) for (const col of cols) add(pick(rows, name), col);
+  return pairs;
+}
+
 // ---- a clone with the record: the first install stops at any write
 
 // Contract: in a clone that carries the record and none of the edition's files, a first install
@@ -239,36 +259,38 @@ const editionSeen = (workspace, project, edition) => seenBy(workspace, project)
 // Not covered by: test/cli-install-state.test.mjs and installer-record.probes stop only at one file
 // of the edition and at AGENTS.md, with a .gitignore of one content, and the matrix plants the
 // marker by hand.
+// The stop points and the contents are not crossed whole: the content of .gitignore only matters on
+// either side of its own write, so every content runs at one stop before that write and one after
+// it, and every stop runs with one content.
 for (const edition of EDITIONS) {
-  test(`clone: --${edition} stops at each write × each content of .gitignore; the --force that finishes writes the block of a first install`, { timeout: 900_000 }, async () => {
+  test(`clone: --${edition} stops at each write, and each content of .gitignore before and after its write; the --force that finishes writes the block of a first install`, { timeout: 900_000 }, async () => {
     await withWorkspace(async (workspace, cli) => {
       const { project: template, order } = await installedTemplate(workspace, cli, edition);
       const wrong = [];
       let n = 0;
-      for (const [where, stopAt] of stopPoints(order)) {
-        for (const [content, make] of Object.entries(CONTENTS)) {
-          const project = cloneOf(template, join(workspace.root, `c-${n += 1}`), edition);
-          const input = make(edition);
-          setGitignore(project, input);
-          const stopped = await cli(project, [`--${edition}`], [stopAt]);
-          const forced = await cli(project, [`--${edition}`, '--force']);
-          const got = gitignoreOf(project);
-          const want = expected('first', content, edition, input);
-          const tag = `${where} / ${content}`;
-          if (forced.status !== 0) wrong.push(`${tag}: --force exit ${forced.status}\n${forced.out}`);
-          else if (got !== want) wrong.push(`${tag} (stopped: exit ${stopped.status})\nexpected ${JSON.stringify(want)}\ngot      ${JSON.stringify(got)}\n${forced.out}`);
-          else if (/taken out/.test(forced.out)) wrong.push(`${tag}: says lines were taken out\n${forced.out}`);
-          else if (existsSync(join(project, pendingPath(edition)))) wrong.push(`${tag}: the marker is still there`);
-          else if (readFileSync(join(project, USER_FILE[edition]), 'utf8') !== 'the user\'s own\n') wrong.push(`${tag}: the user's file changed`);
-          else {
-            git(workspace, project, 'init', '-q');
-            const seen = editionSeen(workspace, project, edition);
-            if (seen.length) wrong.push(`${tag}: git sees ${seen.slice(0, 5).join(', ')}`);
-          }
-          rmSync(project, { recursive: true, force: true });
+      const pairs = cover(stopPoints(order), Object.entries(CONTENTS), 'no block', ['first file', 'install.json']);
+      for (const [[where, stopAt], [content, make]] of pairs) {
+        const project = cloneOf(template, join(workspace.root, `c-${n += 1}`), edition);
+        const input = make(edition);
+        setGitignore(project, input);
+        const stopped = await cli(project, [`--${edition}`], [stopAt]);
+        const forced = await cli(project, [`--${edition}`, '--force']);
+        const got = gitignoreOf(project);
+        const want = expected('first', content, edition, input);
+        const tag = `${where} / ${content}`;
+        if (forced.status !== 0) wrong.push(`${tag}: --force exit ${forced.status}\n${forced.out}`);
+        else if (got !== want) wrong.push(`${tag} (stopped: exit ${stopped.status})\nexpected ${JSON.stringify(want)}\ngot      ${JSON.stringify(got)}\n${forced.out}`);
+        else if (/taken out/.test(forced.out)) wrong.push(`${tag}: says lines were taken out\n${forced.out}`);
+        else if (existsSync(join(project, pendingPath(edition)))) wrong.push(`${tag}: the marker is still there`);
+        else if (readFileSync(join(project, USER_FILE[edition]), 'utf8') !== 'the user\'s own\n') wrong.push(`${tag}: the user's file changed`);
+        else {
+          git(workspace, project, 'init', '-q');
+          const seen = editionSeen(workspace, project, edition);
+          if (seen.length) wrong.push(`${tag}: git sees ${seen.slice(0, 5).join(', ')}`);
         }
+        rmSync(project, { recursive: true, force: true });
       }
-      assert.equal(n, 35);
+      assert.equal(n, 17);
       assert.deepEqual(wrong, []);
     });
   });
@@ -317,6 +339,10 @@ for (const edition of EDITIONS) {
 // state lost, or `recorded` and `unrecorded` read as `first`), so the block comes back.
 // Not covered by: test/cli-install-state.test.mjs stops a recorded reinstall at AGENTS.md and at
 // the record only, with the whole block gone, and never an install made before the record.
+// The changes and the stop points are not crossed whole: where the run stops decides only whether
+// the finishing run learns the state from the marker, the same for every change, so every stop runs
+// with the whole block gone and the other changes at one stop before the .gitignore write and one
+// after it.
 const TAKEN_OUT = {
   'the whole block': () => 'node_modules/\n',
   "the edition's lines": () => `node_modules/\n${MARKER}\n.vibeflow/\n`,
@@ -327,22 +353,22 @@ for (const edition of EDITIONS) {
     await withWorkspace(async (workspace, cli) => {
       const { project: template, order } = await installedTemplate(workspace, cli, edition);
       const points = stopPoints(order);
+      const changes = Object.entries(TAKEN_OUT).map(([change, make]) => [change, make(edition)]).filter(([, left]) => left !== null);
       const wrong = [];
       let n = 0;
-      for (const [change, make] of Object.entries(TAKEN_OUT)) {
-        const left = make(edition);
-        if (left === null) continue;
-        for (const [where, stopAt] of points) {
-          const project = join(workspace.root, `r-${n += 1}`);
-          cpSync(template, project, { recursive: true });
-          setGitignore(project, left);
-          const stopped = await cli(project, [`--${edition}`, '--force'], [stopAt]);
-          const forced = await cli(project, [`--${edition}`, '--force']);
-          const got = gitignoreOf(project);
-          if (forced.status !== 0) wrong.push(`${change} / ${where}: exit ${forced.status}\n${forced.out}`);
-          else if (got !== left) wrong.push(`${change} / ${where} (stopped: exit ${stopped.status}): got ${JSON.stringify(got)}\n${forced.out}`);
-          rmSync(project, { recursive: true, force: true });
-        }
+      for (const [[where, stopAt], [change, left]] of cover(points, changes, 'the whole block', ['first file', 'install.json'])) {
+        const project = join(workspace.root, `r-${n += 1}`);
+        cpSync(template, project, { recursive: true });
+        setGitignore(project, left);
+        const stopped = await cli(project, [`--${edition}`, '--force'], [stopAt]);
+        const forced = await cli(project, [`--${edition}`, '--force']);
+        const got = gitignoreOf(project);
+        if (forced.status !== 0) wrong.push(`${change} / ${where}: exit ${forced.status}\n${forced.out}`);
+        else if (got !== left) wrong.push(`${change} / ${where} (stopped: exit ${stopped.status}): got ${JSON.stringify(got)}\n${forced.out}`);
+        rmSync(project, { recursive: true, force: true });
+      }
+      assert.equal(n, SINCE[edition].length ? 9 : 7);
+      for (const [change, left] of changes) {
         const chained = join(workspace.root, `r-${n += 1}`);
         cpSync(template, chained, { recursive: true });
         setGitignore(chained, left);
@@ -376,6 +402,9 @@ for (const edition of EDITIONS) {
 // near-miss line decides the block or the mode; or the text of the marker is printed.
 // Not covered by: test/cli-install-state.test.mjs reads these markers only over a recorded install
 // with its files and one .gitignore, and its strange lines are another set.
+// The markers and the contents of .gitignore are not crossed whole: the marker decides only where
+// the state of the block is read from, and the content only what that state makes of the block, so
+// each meets every state with one value of the other.
 const NEAR_MISS = [
   ['empty', ''],
   ['cut in the first line', 'An install of Vibeflow for'],
@@ -400,33 +429,32 @@ for (const edition of EDITIONS) {
       const { project: template } = await installedTemplate(workspace, cli, edition);
       const wrong = [];
       let n = 0;
-      for (const [name, body] of NEAR_MISS) {
-        for (const [stateName, state] of Object.entries(MARKER_STATES)) {
-          for (const content of MARKER_CONTENTS) {
-            const project = join(workspace.root, `m-${n += 1}`);
-            state.make(template, project, edition);
-            const input = CONTENTS[content](edition);
-            setGitignore(project, input);
-            writeIn(project, pendingPath(edition), body);
-            const tag = `${name} / ${stateName} / ${content}`;
-            if (content === 'no block') {
-              const asked = await cli(project, [`--${edition}`]);
-              if (asked.status !== 1) wrong.push(`${tag}: without --force exit ${asked.status}`);
-              if (!asked.out.includes(`Run npx setup-vibeflow@latest --${edition} --force to finish it.`)) wrong.push(`${tag}: message\n${asked.out}`);
-              if (/--team|pwned|escaped|block:|mode:|\u001b/.test(asked.out)) wrong.push(`${tag}: prints the marker or --team\n${asked.out}`);
-            }
-            const forced = await cli(project, [`--${edition}`, '--force']);
-            const got = gitignoreOf(project);
-            const want = expected(state.kind, content, edition, input);
-            if (forced.status !== 0) wrong.push(`${tag}: --force exit ${forced.status}\n${forced.out}`);
-            else if (got !== want) wrong.push(`${tag}: expected ${JSON.stringify(want)}\ngot ${JSON.stringify(got)}\n${forced.out}`);
-            else if (!/Mode: alone/.test(forced.out)) wrong.push(`${tag}: not alone\n${forced.out}`);
-            else if (existsSync(join(project, 'pwned')) || existsSync(join(workspace.root, 'escaped'))) wrong.push(`${tag}: something in the marker ran`);
-            rmSync(project, { recursive: true, force: true });
+      const contents = MARKER_CONTENTS.map((content) => [content, CONTENTS[content]]);
+      for (const [stateName, state] of Object.entries(MARKER_STATES)) {
+        for (const [[name, body], [content]] of cover(NEAR_MISS, contents, 'no block', ['near misses'])) {
+          const project = join(workspace.root, `m-${n += 1}`);
+          state.make(template, project, edition);
+          const input = CONTENTS[content](edition);
+          setGitignore(project, input);
+          writeIn(project, pendingPath(edition), body);
+          const tag = `${name} / ${stateName} / ${content}`;
+          if (content === 'no block') {
+            const asked = await cli(project, [`--${edition}`]);
+            if (asked.status !== 1) wrong.push(`${tag}: without --force exit ${asked.status}`);
+            if (!asked.out.includes(`Run npx setup-vibeflow@latest --${edition} --force to finish it.`)) wrong.push(`${tag}: message\n${asked.out}`);
+            if (/--team|pwned|escaped|block:|mode:|\u001b/.test(asked.out)) wrong.push(`${tag}: prints the marker or --team\n${asked.out}`);
           }
+          const forced = await cli(project, [`--${edition}`, '--force']);
+          const got = gitignoreOf(project);
+          const want = expected(state.kind, content, edition, input);
+          if (forced.status !== 0) wrong.push(`${tag}: --force exit ${forced.status}\n${forced.out}`);
+          else if (got !== want) wrong.push(`${tag}: expected ${JSON.stringify(want)}\ngot ${JSON.stringify(got)}\n${forced.out}`);
+          else if (!/Mode: alone/.test(forced.out)) wrong.push(`${tag}: not alone\n${forced.out}`);
+          else if (existsSync(join(project, 'pwned')) || existsSync(join(workspace.root, 'escaped'))) wrong.push(`${tag}: something in the marker ran`);
+          rmSync(project, { recursive: true, force: true });
         }
       }
-      assert.equal(n, NEAR_MISS.length * 3 * MARKER_CONTENTS.length);
+      assert.equal(n, 24);
       assert.deepEqual(wrong, []);
     });
   });
