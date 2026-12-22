@@ -1,7 +1,7 @@
 // Audit probes for the review package and encrypted files: the package carries what git stores,
 // never what a textconv driver, an external diff or a pager makes of it, and a new file outside
 // git that git would keep encrypted is never read from the disk, where it is in the clear.
-// Each probe says the contract it holds, the change that breaks it and why the executor's tests
+// Each probe says the contract it holds, the change that breaks it and why the textconv tests
 // (test/review-package-textconv.test.mjs) do not catch that change. A case marked `todo` asserts
 // what a known open gap asks for: it runs and prints without failing the suite.
 //
@@ -81,7 +81,7 @@ function assertNoClear(text, ...values) {
 // the textconv never runs.
 // Breaks when: --no-textconv leaves the content diff (review-package.mjs, the `-U10` call), or the
 // tracked side is read from the disk instead of through git.
-// Not covered by: the executor's driver is a plain ROT13 without a marker, its filter case has no
+// Not covered by: the textconv tests' driver is a plain ROT13 without a marker, its filter case has no
 // textconv, and no case covers a deletion, a staged new file, `git add -N` or a filter plus a
 // textconv from the global config.
 for (const scope of [[], ['--global']]) {
@@ -121,7 +121,7 @@ for (const scope of [[], ['--global']]) {
 // out, it stays in the New files list, and no driver runs.
 // Breaks when: keptInClear stops reading the filter attribute, reads it with --cached (the
 // untracked .gitattributes is not in the index), or the new file is diffed before the check.
-// Not covered by: the executor's withheld file has a filter alone, from a .gitattributes in the
+// Not covered by: the textconv tests' withheld file has a filter alone, from a .gitattributes in the
 // base; nothing checks a .gitattributes that is itself new, in a subfolder, or the drivers' runs.
 test('a new git-crypt style file outside git is withheld unread, also when its .gitattributes is new or in a subfolder', () => {
   withSandbox((box) => {
@@ -146,7 +146,7 @@ test('a new git-crypt style file outside git is withheld unread, also when its .
 // withheld too, and a binary-marked file under a filter is withheld by its filter.
 // Breaks when: the attributes are read from the .gitattributes files alone, or the `binary`
 // macro (which unsets diff) is taken as "no driver" before the filter is read.
-// Not covered by: the executor reads .git/info/attributes only in a linked worktree with a filter,
+// Not covered by: the textconv tests read .git/info/attributes only in a linked worktree with a filter,
 // and has no binary-marked file.
 test('a new file is withheld under a textconv from .git/info/attributes and under a filter on a binary-marked path', () => {
   withSandbox((box) => {
@@ -169,7 +169,7 @@ test('a new file is withheld under a textconv from .git/info/attributes and unde
 // pager.diff, in the repository config and in the global one; the package carries git's own diff.
 // Breaks when: --no-ext-diff leaves a content diff, the GIT_* variables pass to git, or a call
 // goes through a pager (a `-p`/`--paginate`).
-// Not covered by: the executor sets diff.external and a command in the repository config only,
+// Not covered by: the textconv tests set diff.external and a command in the repository config only,
 // never the environment variable, a pager or the global config.
 for (const scope of [[], ['--global']]) {
   const where = scope.length ? 'the global config' : 'the repository config';
@@ -202,7 +202,7 @@ for (const scope of [[], ['--global']]) {
 // changed, go in encrypted.
 // Breaks when: the attribute check passes the paths as arguments (a leading hyphen reads as an
 // option), without -z (a line break splits a path), or matches its output to the wrong path.
-// Not covered by: the executor's paths are plain ASCII.
+// Not covered by: the textconv tests' paths are plain ASCII.
 test('odd file names under a filter stay encrypted when tracked and are withheld when new', () => {
   withSandbox((box) => {
     addPrograms(box);
@@ -228,7 +228,7 @@ test('odd file names under a filter stay encrypted when tracked and are withheld
 // Contract: in a merge with a conflict on an encrypted file, the package carries no clear text:
 // the conflicted file's worktree side goes in through the filter.
 // Breaks when: an unmerged path is diffed with textconv or read from the disk.
-// Not covered by: no executor case has a merge in progress.
+// Not covered by: no textconv test has a merge in progress.
 test('a merge in progress with a conflict on an encrypted file keeps the file encrypted', () => {
   withSandbox((box) => {
     addPrograms(box);
@@ -256,7 +256,7 @@ test('a merge in progress with a conflict on an encrypted file keeps the file en
 // and the package stays small.
 // Breaks when: the file is diffed (read whole) before the filter check, or its size is taken
 // from the empty text the script keeps for it.
-// Not covered by: the executor's files are a line long, and its regex accepts any size.
+// Not covered by: the textconv tests' files are a line long, and its regex accepts any size.
 test('a 30 MB new file under a filter is withheld with its size on disk, unread', () => {
   withSandbox((box) => {
     addPrograms(box);
@@ -282,7 +282,7 @@ test('a 30 MB new file under a filter is withheld with its size on disk, unread'
 // the person's config asks git for the submodule's diff in full (diff.submodule=diff).
 // Breaks when: the content diff leaves --submodule to the user's config: git runs the submodule's
 // own diff without the parent's --no-textconv, and its textconv decrypts.
-// Not covered by: no executor case has a submodule.
+// Not covered by: no textconv test has a submodule.
 test('an encrypted file inside a submodule stays encrypted under diff.submodule=diff', () => {
   withSandbox((box) => {
     addPrograms(box);

@@ -98,7 +98,7 @@ function runCli(workspace, args, extraEnv = {}) {
 }
 
 // Every file of the Cursor edition (CURSOR_FILES of cli/index.js), planted as an install leaves them:
-// since the fourth amendment of interface C3, a record counts only with the edition's files there,
+// a record counts only with the edition's files there,
 // and a record with part of them asks for --force with exit 1.
 const CURSOR_DESTS = ['.cursor/rules/vibeflow.mdc', '.cursor/rules/vibeflow-architect.mdc', ...['analyze', 'audit', 'discover', 'gen-spec', 'hotfix', 'implement', 'prompt-pack', 'quick', 'teach', 'stats'].map((name) => `.cursor/skills/vibeflow-${name}/SKILL.md`)];
 function plantCursor(project, body) {
@@ -116,8 +116,8 @@ const KIT_SOURCE = () => readFileSync(join(LOOP_DIR, KIT_FILE), 'utf8');
 // Contract: an existing install without --force writes nothing and fetches no kit file. Since the
 // install record (.vibeflow/install.json), the marker file alone no longer proves an install: with
 // no record, only the marker is an install that stopped part way, which exits 1 and names --force;
-// with a record, only the marker is a recorded install with files missing (interface C3, fourth
-// amendment), which exits 1 the same way; the record and every file of the edition is installed.
+// with a record, only the marker is a recorded install with files missing, which exits 1 the same
+// way; the record and every file of the edition is installed.
 // Breaks when: the kit download moves above the installed check, or a lone marker reads as installed.
 // Not covered by: test/cli-kit.test.mjs, where no install starts from an installed project.
 test('install: an existing install without --force writes nothing and fetches no kit file', async () => {

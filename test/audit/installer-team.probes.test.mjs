@@ -1,9 +1,9 @@
-// Behavior probes from an independent audit of the installer's team mode (interface C3) and of
+// Behavior probes for the installer's team mode and for
 // how it tells an unfinished install from a finished one: what git sees after each mode, the
 // moves between modes, the user's .gitignore and .vibeflow/.gitignore kept byte for byte, links
 // out of the project, writes that fail and the run after them. Each case states, as comments, the
-// contract it protects, the plausible regression that breaks it, and why the implementer's tests
-// did not catch it. A case marked `todo` asserts what a known open gap asks for: it runs and
+// contract it protects, the plausible regression that breaks it, and why the other tests do not
+// catch it. A case marked `todo` asserts what a known open gap asks for: it runs and
 // prints without failing the suite.
 // No internet: a local node:http server serves this repository as VIBEFLOW_BASE_URL. Real git runs
 // in temporary folders, with every inherited GIT_* variable dropped.
@@ -22,7 +22,7 @@ import { hermeticEnv } from '../loop-helpers.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 
-const C3 = [
+const VIBEFLOW_GITIGNORE = [
   '# Vibeflow: the knowledge base is versioned; the papers of one feature are not.',
   '/*',
   '!/.gitignore',
@@ -227,8 +227,7 @@ for (const [edition, failing] of [['cursor', 'AGENTS.md'], ['copilot', '.github/
 // run still says the install stopped part way (the marker is there), and --force clears it.
 // Breaks when: the unlink failure is swallowed (exit 0 with the marker left, so every later plain
 // run says "stopped part way" with no reason given), or the failure throws past the record.
-// Not covered by: the implementer says this path was not reproduced in a test (progress, Conserto
-// 1: "não reproduzido em teste").
+// Not covered by: no other test reproduces this path.
 test('an install whose pending marker cannot be removed exits 1 naming it, keeps its record, and --force clears it', async () => {
   await withProject(async (workspace, cli) => {
     const first = await cli(['--cursor'], { denyUnlinks: ['install.cursor.pending'] });
@@ -325,8 +324,8 @@ test('alone: the block appended to a CRLF .gitignore without one ends every line
 // then sees the whole knowledge base and no paper.
 // Breaks when: --team takes the carve-out lines out (they are the user's), or the deeper
 // .vibeflow/.gitignore cannot re-include the base under the root `.vibeflow/*`.
-// Not covered by: test/cli-team.test.mjs checks the carve-out text in the pure function and the C3
-// file under an old `.vibeflow/*`, never what git sees with either.
+// Not covered by: test/cli-team.test.mjs checks the carve-out text in the pure function and the
+// `.vibeflow/.gitignore` file under an old `.vibeflow/*`, never what git sees with either.
 test('team: a hotfix carve-out inside the block or outside it stays byte for byte, and git sees the base and no paper', async () => {
   // inside the block: an alone install, the README's carve-out, then --team --force
   await withProject(async (workspace, cli) => {
@@ -370,11 +369,12 @@ test('team: Cursor installed alone and Copilot with --team: git sees Copilot and
 
 // Contract: a .vibeflow/.gitignore the user already has, edited, is never overwritten, with or
 // without --force.
-// Breaks when: --force rewrites .vibeflow/.gitignore with the C3 text, as it rewrites the edition files.
+// Breaks when: --force rewrites .vibeflow/.gitignore with the installer's text, as it rewrites the
+// edition files.
 // Not covered by: test/cli-team.test.mjs keeps the user's file on a plain --team only.
 test('team: a .vibeflow/.gitignore the user edited stays byte for byte through --team --force', async () => {
   await withProject(async (workspace, cli) => {
-    const mine = `${C3}!/specs/\r\n`;
+    const mine = `${VIBEFLOW_GITIGNORE}!/specs/\r\n`;
     assert.equal((await cli(['--cursor', '--team'])).status, 0);
     writeFileSync(join(workspace.project, '.vibeflow/.gitignore'), mine);
     for (const args of [['--cursor', '--team', '--force'], ['--opencode', '--team', '--force'], ['--cursor', '--force']]) {
@@ -387,8 +387,8 @@ test('team: a .vibeflow/.gitignore the user edited stays byte for byte through -
 
 // Contract: a .vibeflow/.gitignore, or a .vibeflow folder, that is a link leading out of the project
 // refuses the whole --team install, with or without --force, and nothing changes inside or outside.
-// Breaks when: VIBEFLOW_GITIGNORE_PATH leaves the list of paths the confinement checks, so the C3
-// text is written through the link into a file outside the project.
+// Breaks when: VIBEFLOW_GITIGNORE_PATH leaves the list of paths the confinement checks, so the
+// `.vibeflow/.gitignore` text is written through the link into a file outside the project.
 // Not covered by: test/cli-team.test.mjs has no link; the confinement tests predate the file.
 test('team: a .vibeflow/.gitignore or a .vibeflow folder linked out of the project refuses the install, and nothing changes', async () => {
   for (const linkWhat of ['file', 'folder']) {
@@ -413,7 +413,7 @@ test('team: a .vibeflow/.gitignore or a .vibeflow folder linked out of the proje
 
 // Contract: with --team, a write of .vibeflow/.gitignore that fails leaves the install unfinished:
 // exit 1, no record, the next plain run says it stopped part way, and --team --force finishes it
-// with the C3 text.
+// with the `.vibeflow/.gitignore` text.
 // Breaks when: the pending marker is written after .vibeflow/.gitignore, or removed before the record.
 // Not covered by: test/cli-release.test.mjs fails writes only without --team.
 test('team: a write of .vibeflow/.gitignore that fails leaves an unfinished install that --team --force finishes', async () => {
@@ -426,7 +426,7 @@ test('team: a write of .vibeflow/.gitignore that fails leaves an unfinished inst
     assert.match(again.out, /stopped part way/, again.out);
     const forced = await cli(['--cursor', '--team', '--force']);
     assert.equal(forced.status, 0, forced.out);
-    assert.equal(read(workspace.project, '.vibeflow/.gitignore'), C3);
+    assert.equal(read(workspace.project, '.vibeflow/.gitignore'), VIBEFLOW_GITIGNORE);
     assert.deepEqual(readdirSync(join(workspace.project, '.vibeflow')).sort(), ['.gitignore', 'install.json']);
   });
 });
@@ -452,7 +452,7 @@ test('team: --team twice is a no-op the second time, and --team without --force 
     const forced = await cli(['--opencode', '--team', '--force']);
     assert.equal(forced.status, 0, forced.out);
     assert.equal(read(workspace.project, '.gitignore'), 'node_modules/\r\n');
-    assert.equal(read(workspace.project, '.vibeflow/.gitignore'), C3);
+    assert.equal(read(workspace.project, '.vibeflow/.gitignore'), VIBEFLOW_GITIGNORE);
   });
   await withProject(async (workspace, cli) => {
     assert.equal((await cli(['--cursor'])).status, 0);
@@ -480,7 +480,7 @@ test('team then a --force run without --team: no block comes back, .vibeflow/.gi
     const alone = await cli(['--copilot', '--force']);
     assert.equal(alone.status, 0, alone.out);
     assert.equal(read(workspace.project, '.gitignore'), 'node_modules/\n');
-    assert.equal(read(workspace.project, '.vibeflow/.gitignore'), C3);
+    assert.equal(read(workspace.project, '.vibeflow/.gitignore'), VIBEFLOW_GITIGNORE);
     assertTeamSeen(workspace, 'copilot');
   });
 });
@@ -550,7 +550,7 @@ test('team: a user line glued under the block, or inside it, stays byte for byte
 // edition's lines out, and git then sees the base and no paper.
 // Breaks when: the BOM is kept at the head of the first line and the comment line is compared
 // without trimming it, so nothing is taken out and git keeps ignoring the knowledge base.
-// Not covered by: the BOM case of the conserto is AGENTS.md's start delimiter only.
+// Not covered by: the BOM case of test/cli-kit.test.mjs is AGENTS.md's start delimiter only.
 test('team: a .gitignore saved with a BOM before the Vibeflow comment line loses the edition lines under --team', async () => {
   await withProject(async (workspace, cli) => {
     gitProject(workspace);
@@ -567,7 +567,8 @@ test('team: a .gitignore saved with a BOM before the Vibeflow comment line loses
 // block that opens the file, the BOM in front of the comment line stays.
 // Breaks when: the comment line leaves as a whole chunk, BOM included, because the trimmed compare
 // found it with the BOM in front.
-// Not covered by: test/cli-team.test.mjs has no BOM; the conserto's BOM case is AGENTS.md's.
+// Not covered by: test/cli-team.test.mjs has no BOM; the BOM case of test/cli-kit.test.mjs is
+// AGENTS.md's.
 test('team: a BOM in front of a Vibeflow block that --team empties stays at the head of .gitignore', async () => {
   await withProject(async (workspace, cli) => {
     assert.equal((await cli(['--cursor'])).status, 0);

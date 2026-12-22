@@ -1,4 +1,4 @@
-// Where an install comes from and what it leaves behind (interface C2). Without
+// Where an install comes from and what it leaves behind. Without
 // VIBEFLOW_BASE_URL the CLI installs the tag of the latest GitHub release, never `main`; every
 // download ends before the first write, so a network failure at any point leaves the project as
 // it was; a file of the user's that is not UTF-8 stops the install before anything is written;
