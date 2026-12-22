@@ -15,7 +15,9 @@ marketing site, and an installer:
 - `cli/` — npm installer for the Copilot, Cursor and OpenCode editions
 
 `pe-menezes/vibeflow-claude` is a generated compatibility mirror. Never edit
-it as a source repository.
+it as a source repository. `.github/workflows/sync-claude-code.yml` copies to
+it on a push to `main` only after `validate-distributions.yml`, the check a
+pull request runs, passes on that commit.
 
 ## Cross-edition sync
 

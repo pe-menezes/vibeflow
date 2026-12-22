@@ -40,6 +40,43 @@ On PARTIAL or FAIL, the audit report ends with an incremental prompt pack that c
 
 A spec can carry `Rules:`, promises the code keeps in every case. `implement` proves them with oracle tests, which check the code's results against a simple model of the answer, or, when the project has no property-testing library, with example tests that cite the rule's id. `audit` runs a mutation check: small wrong changes to that code, each one a test must catch. [More on rules](https://vibeflow.run/en/oracle-rules).
 
+## What you get
+
+One real run, kept whole in [docs/example/](docs/example/). The request: tasks get an optional due date, and a day that does not exist, such as 2026-02-30, is refused. Part of the spec that `gen-spec` wrote, with `...` where lines are left out:
+
+```
+## Objective
+
+A task can be created with an optional due date, a calendar day such as `2026-03-10`, and a day that does not exist is refused with nothing saved.
+...
+1. `createTask` accepts an existing day and refuses anything else — new tests in `test/createTask.test.js` pass.
+   Scenarios:
+   WHEN `dueDate` is `'2026-03-10'` THE SYSTEM SHALL return `ok` with `data.dueDate` equal to `'2026-03-10'`
+   WHEN `dueDate` is `'2026-02-30'` THE SYSTEM SHALL return `INVALID_INPUT`
+...
+2. A refused due date saves nothing — a new test in `test/createTask.test.js` passes, comparing `listTasks()` before and after the call.
+   Rules:
+   - R2 For every `createTask` call refused because of its `dueDate`, the stored tasks are the same before and after the call, whether the store was empty or already held tasks.
+     Source: the request, "nothing is saved in that case"
+     Limits: covers `createTask` only; says nothing about calls refused for another reason
+...
+## Anti-scope
+
+- Setting, changing or clearing the due date in `updateTask`. This is the natural next spec: it takes two more changes (service and tests) that do not fit this budget, and the request does not say how a date would be cleared.
+- Filtering or sorting by due date in `listTasks`; overdue status, reminders and recurrence.
+```
+
+Part of the first audit, which found the code right and two guards without a test:
+
+```
+**Verdict: PARTIAL**
+Rows applied: an open `defect` or `risk-gap` (F1, F2)
+...
+- [F2] risk-gap · proof · confidence high — no test sets a time zone, so the UTC guard is only proven on machines east of UTC. Without the `Z`, the suite still passes in UTC and on this machine (UTC-3), and fails in Asia/Tokyo, where valid days would be refused — evidence: src/validate.js:36 — probe: report only
+```
+
+A session applied the report's prompt pack to the tests, and the second audit gave PASS.
+
 ## Commands
 
 | Command | Use it when |

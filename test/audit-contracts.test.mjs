@@ -698,8 +698,10 @@ test('every kit script the audit editions name exists, and the kit lists the rol
   assert.ok(JSON.parse(read(`${KIT}/manifest.json`)).files.includes('roles/auditor.md'), 'manifest lists the role');
 });
 
-// The audit entry of CONTRACTS in test/distributions.test.mjs, copied here, so a
-// rewrite that loses one fails here too.
+// The audit entry of the workflow contracts that test/distributions.test.mjs
+// once held, kept here when that list left (test/core-rule-contracts.test.mjs
+// holds the core rules of the other workflows), so a rewrite that loses one
+// fails here.
 const AUDIT_CONTRACTS = [
   /report every finding/i,
   /consolidate-hotfixes/i,
