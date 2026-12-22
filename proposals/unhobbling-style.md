@@ -296,11 +296,11 @@ skills are shorter, and `hotfix`, `discover` and `stats` are the same as in
 v1.24.0.
 
 For the next cut: what only one mode reads can move to the kit, because the run
-that needs it still reads it whole. A repeated sentence comes out only after
-the behavior it names is measured, with the two versions running at the same
-time and 40 runs of each on the smaller model: 10 to 20 runs missed a drop of
-28 points, and batches run at different hours moved the rate of the same text
-from 7 of 10 to 12 of 12.
+that needs it still reads it whole. A repeated sentence comes out only after the
+behavior it names is measured, with the two versions running at the same time
+and 40 runs of each on the smaller model: 10 to 20 runs missed a drop of 28
+points, and two batches run two hours apart moved the same v1.24.0 text from 7
+of 10 to 12 of 12 `gen-spec` replies with the read receipt.
 
 From here on, `test/skill-size.test.mjs` holds a word ceiling for every skill
 in every edition and for every kit file a skill reads in place of its own

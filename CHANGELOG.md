@@ -8,7 +8,7 @@ Measured through `claude -p` with the shared plugin's text, on the same planted 
 
 **Fixed**
 
-- **Pattern docs with a marker out of place** ([#85](https://github.com/pe-menezes/vibeflow/pull/85)): with a smaller model, `analyze` could write a pattern doc without the end marker, or with `## Anti-patterns` inside the markers, where the next run rewrites what you added by hand. It now checks the markers of the docs it wrote before it reports, and fixes them.
+- **Pattern docs with a marker out of place** ([#85](https://github.com/pe-menezes/vibeflow/pull/85)): with a smaller model, `analyze` could write a pattern doc without the end marker, or with `## Anti-patterns` inside the markers, where the next run rewrites what you added by hand. It now checks the markers of the docs it wrote at the root of `.vibeflow/patterns/` before it reports, and fixes them; the docs of `--satellite`, in a folder of their own that each run writes again, are not checked.
 
 **Changed**
 
