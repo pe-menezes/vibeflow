@@ -232,8 +232,9 @@ function runCli(workspace, args, url) {
 }
 
 // Installs `edition` fresh, lets `edit` rewrite the .gitignore it wrote, then reinstalls with
-// --force; returns the edited file and the file after the reinstall.
-async function installEditReinstall(edition, edit) {
+// --force; returns the edited file and the file after the reinstall. With `older`, the record is
+// deleted before the reinstall, so the install reads as one from before the record.
+async function installEditReinstall(edition, edit, { older = false } = {}) {
   const server = await startServer();
   const workspace = makeWorkspace();
   try {
@@ -243,6 +244,7 @@ async function installEditReinstall(edition, edit) {
     assert.equal(first.status, 0, first.out);
     const edited = edit(readFileSync(gitignore, 'utf8'));
     writeFileSync(gitignore, edited);
+    if (older) rmSync(join(workspace.project, '.vibeflow/install.json'));
     const again = await runCli(workspace, [`--${edition}`, '--force'], server.url);
     assert.equal(again.status, 0, again.out);
     return { edited, after: readFileSync(gitignore, 'utf8') };
@@ -279,21 +281,25 @@ for (const edition of EDITIONS) {
   });
 }
 
-// Contract: an installed edition in a CRLF file gains only its missing `since` lines, with CRLF,
-// right after the block, and gives back no first-release line; with none of its own lines left in
-// the block (part 6b: taken out), it gains nothing and the file stays byte for byte.
+// Contract: an edition installed before the record (every file there, no .vibeflow/install.json)
+// in a CRLF file gains only its missing `since` lines, with CRLF, right after the block, and gives
+// back no first-release line; with none of its own lines left in the block (part 6b: taken out),
+// it gains nothing and the file stays byte for byte. A recorded edition (interface C3, third
+// amendment) gains no line at all: the file stays byte for byte.
 // Regression: the line end of the inserted lines taken from somewhere other than the block (the
 // signal path is new, and the CRLF end-to-end probes of test/audit/cli-kit.probes.test.mjs all
 // run without the marker, as a not-installed edition).
 // Why the implementer's test misses it: its end-to-end cases are LF only.
-test('probe E2: Copilot installed, CRLF file, block left with one first-release line: --copilot --force adds only the since lines, with CRLF, after the block; with no own line, nothing', async () => {
+test('probe E2: Copilot installed before the record, CRLF file, block left with one first-release line: --copilot --force adds only the since lines, with CRLF, after the block; with no own line, nothing; recorded, nothing', async () => {
   const edition = 'copilot';
   assert.ok(SINCE[edition].length > 0, 'Copilot has a since line');
-  const { edited, after } = await installEditReinstall(edition, userBlock(edition, [FIRST[edition][0]], '\r'));
+  const { edited, after } = await installEditReinstall(edition, userBlock(edition, [FIRST[edition][0]], '\r'), { older: true });
   const lines = edited.split('\n');
   const end = lines.indexOf('\r', lines.findIndex((line) => bare(line) === MARKER));
   const expected = [...lines.slice(0, end), ...SINCE[edition].map((line) => `${line}\r`), ...lines.slice(end)].join('\n');
   assert.equal(after, expected);
-  const none = await installEditReinstall(edition, userBlock(edition, [], '\r'));
+  const none = await installEditReinstall(edition, userBlock(edition, [], '\r'), { older: true });
   assert.equal(none.after, none.edited);
+  const recorded = await installEditReinstall(edition, userBlock(edition, [FIRST[edition][0]], '\r'));
+  assert.equal(recorded.after, recorded.edited);
 });

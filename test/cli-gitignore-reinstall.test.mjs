@@ -1,5 +1,5 @@
 // A reinstall over a Vibeflow .gitignore block. An edition that was already installed when the
-// install began (its current marker file was there) never gives back to the block a line of its
+// install began (recorded, or from before the record with every file there) never gives back to the block a line of its
 // first release that the file does not have: the user took it out to track those files. It only
 // adds the lines that entered its block later (GITIGNORE_UPDATES.since) and are missing. An
 // installed edition with none of its own lines left (no marker line, or none under it) was taken
@@ -9,7 +9,7 @@
 // Two layers. The matrix takes `upsertGitignoreBlock` out of cli/index.js, as `confinementOf` does
 // in test/cli-kit.test.mjs, and runs it over every combination of the shapes a block can have; the
 // properties come from the contract above, not from the function's code. The end-to-end cases run
-// the real CLI against a local server, and prove that `main` hands the function the marker signal.
+// the real CLI against a local server, and prove that `main` hands the function the state of the install.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -48,12 +48,15 @@ const FIRST = {
 const SINCE = { copilot: ['.github/vibeflow/'], cursor: [], opencode: [] };
 const OWN = Object.fromEntries(Object.keys(FIRST).map((edition) => [edition, [...FIRST[edition], ...SINCE[edition]]]));
 const BLOCK = Object.fromEntries(Object.keys(OWN).map((edition) => [edition, `\n${[MARKER, SHARED, ...OWN[edition]].join('\n')}\n`]));
-const MARKER_FILE = {
-  copilot: '.github/prompts/vibeflow-analyze.prompt.md',
-  cursor: '.cursor/rules/vibeflow.mdc',
-  opencode: '.opencode/commands/vibeflow-analyze.md',
-};
 const LEGACY_MARKER_FILE = { copilot: '.github/prompts/vibeflow/vibeflow-analyze.prompt.md' };
+// Every file of the Copilot edition, from cli/index.js: an install from before the record counts
+// as installed only with all of them there (interface C3, third amendment).
+const COPILOT_FILES = (() => {
+  const begin = CLI_SRC.indexOf('\nconst COPILOT_FILES = [');
+  const end = CLI_SRC.indexOf('\n];\n', begin);
+  // eslint-disable-next-line no-new-func
+  return new Function(`${CLI_SRC.slice(begin, end + 4)}\nreturn COPILOT_FILES;`)().map((file) => file.dest);
+})();
 
 // --- Taken from cli/index.js as it is ---
 
@@ -296,7 +299,7 @@ async function reinstallCopilot(before, present) {
 
 test('[144] Copilot installed, its three first-release lines taken out of the block: --copilot --force leaves .gitignore byte for byte', async () => {
   const before = ['node_modules/', '', MARKER, SHARED, '.github/vibeflow/', '', '# mine', '.env', ''].join('\n');
-  const { after, out } = await reinstallCopilot(before, [MARKER_FILE.copilot]);
+  const { after, out } = await reinstallCopilot(before, COPILOT_FILES);
   assert.equal(after, before);
   assert.match(out, /\.gitignore.*already/);
 });
@@ -304,7 +307,7 @@ test('[144] Copilot installed, its three first-release lines taken out of the bl
 test('Copilot installed over a block with only Cursor lines: --copilot --force gives none of its lines back, and says they were taken out', async () => {
   const block = [MARKER, ...CARVE_OUT, ...FIRST.cursor];
   const before = [...block, '', '.env', ''].join('\n');
-  const { after, out } = await reinstallCopilot(before, [MARKER_FILE.copilot]);
+  const { after, out } = await reinstallCopilot(before, COPILOT_FILES);
   assert.equal(after, before);
   assert.match(out, /\.gitignore.*taken out/);
 });

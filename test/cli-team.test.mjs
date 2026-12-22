@@ -119,6 +119,17 @@ test('dropGitignoreLines leaves a file without the block, a block without the ed
   assert.equal(dropFor(outside, 'cursor').content, '.cursor/rules/vibeflow.mdc\n\n');
 });
 
+test('dropGitignoreLines keeps the BOM in front of a block it empties at the head of the file, and leaves no BOM where there was none', () => {
+  for (const eol of ['\n', '\r\n']) {
+    const block = [MARKER, '.vibeflow/', ...OWN.cursor].join(eol);
+    assert.equal(dropFor(`\uFEFF${block}${eol}${eol}node_modules/${eol}`, 'cursor').content, `\uFEFF${eol}node_modules/${eol}`);
+    assert.equal(dropFor(`\uFEFF${block}`, 'cursor').content, '\uFEFF');
+    assert.equal(dropFor(`${block}${eol}${eol}node_modules/${eol}`, 'cursor').content, `${eol}node_modules/${eol}`);
+    // with lines left under it, the marker line stays, and its BOM with it
+    assert.equal(dropFor(`\uFEFF${MARKER}${eol}${OWN.copilot[0]}${eol}${OWN.cursor[0]}${eol}`, 'cursor').content, `\uFEFF${MARKER}${eol}${OWN.copilot[0]}${eol}`);
+  }
+});
+
 test('dropGitignoreLines keeps the hotfix carve-out the user wrote in the block', () => {
   const input = [MARKER, '.vibeflow/*', '!.vibeflow/hotfixes/', ...OWN.cursor, ''].join('\n');
   assert.equal(dropFor(input, 'cursor').content, [MARKER, '.vibeflow/*', '!.vibeflow/hotfixes/', ''].join('\n'));
