@@ -1,5 +1,5 @@
 // What a run without --team does to the .gitignore block, read from the state of the install
-// (interface C3, third amendment), and the options the installer takes.
+// and the options the installer takes.
 //
 // "The user took the block, or a line of it, out" holds only for an edition recorded in
 // .vibeflow/install.json (even under a pending marker: a --force reinstall of a recorded edition
@@ -9,7 +9,7 @@
 // missing, gets the block as a first install does. When .vibeflow/.gitignore is in the project and
 // the block has no `.vibeflow/` line, the install writes only the edition's lines, so the knowledge
 // base a team versions is not hidden from git by someone who installs another edition alone.
-// Fourth amendment: a record counts only when the edition's files are in the project. A record with
+// A record counts only when the edition's files are in the project. A record with
 // none of them is a first install (it installs without --force and writes the block); a record with
 // part of them names how many are missing and asks for --force with exit 1, and what the user took
 // out of the block stays out.
@@ -138,7 +138,7 @@ const STATES = {
     rmSync(join(project, '.vibeflow/install.json'));
     rmSync(join(project, SOME_FILE[edition]));
   },
-  // Fourth amendment: a record counts only with the edition's files there. With none of them (a
+  // A record counts only with the edition's files there. With none of them (a
   // clone of a repository where only the record went to git, or files deleted and the entry kept),
   // it is a first install; with part of them, it is still a recorded install.
   'recorded, no file of the edition': (project, edition) => rmSync(join(project, EDITION_DIR[edition]), { recursive: true, force: true }),
@@ -220,7 +220,7 @@ function git(workspace, project, ...args) {
   return result.stdout;
 }
 
-const C3 = [
+const VIBEFLOW_GITIGNORE = [
   '# Vibeflow: the knowledge base is versioned; the papers of one feature are not.',
   '/*', '!/.gitignore', '!/index.md', '!/conventions.md', '!/decisions.md', '!/patterns/', '!/hotfixes/', '!/loop/', '/loop/*', '!/loop/config.md', '!/install.json', '',
 ].join('\n');
@@ -242,14 +242,14 @@ for (const edition of Object.keys(OWN)) {
   test(`--${edition} alone with a .vibeflow/.gitignore in the project writes only the ${edition} lines, git still sees the knowledge base, and the closing line says so`, async () => {
     await withProject(async (project, cli, workspace) => {
       git(workspace, project, 'init', '-q');
-      writeIn(project, '.vibeflow/.gitignore', C3);
+      writeIn(project, '.vibeflow/.gitignore', VIBEFLOW_GITIGNORE);
       writeIn(project, '.vibeflow/index.md', 'base\n');
       writeIn(project, '.vibeflow/specs/x.md', 'paper\n');
       writeIn(project, '.gitignore', 'node_modules/\n');
       const result = await cli([`--${edition}`]);
       assert.equal(result.status, 0, result.out);
       assert.equal(gitignoreOf(project), `node_modules/\n${[MARKER, ...OWN[edition]].join('\n')}\n`);
-      assert.equal(readFileSync(join(project, '.vibeflow/.gitignore'), 'utf8'), C3);
+      assert.equal(readFileSync(join(project, '.vibeflow/.gitignore'), 'utf8'), VIBEFLOW_GITIGNORE);
       const seen = git(workspace, project, 'status', '--porcelain', '-uall').split('\n').filter(Boolean).map((line) => line.slice(3));
       assert.ok(seen.includes('.vibeflow/index.md'), seen.join('\n'));
       assert.ok(!seen.includes('.vibeflow/specs/x.md'), seen.join('\n'));
@@ -332,7 +332,7 @@ test('every option the installer took before is still taken', async () => {
   });
 });
 
-// --- a record without the edition's files (interface C3, fourth amendment) ---
+// --- a record without the edition's files ---
 
 // Commits need an identity, and the CI machine has none.
 const GIT_ID = ['-c', 'user.name=Vibeflow Test', '-c', 'user.email=vibeflow-test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main'];
@@ -343,7 +343,7 @@ for (const edition of Object.keys(OWN)) {
   test(`clone: someone installs ${edition} alone over a .vibeflow/.gitignore and commits; a teammate clones, runs --${edition} without --force, and gets every file with git seeing none of them`, async () => {
     await withProject(async (project, cli, workspace, server) => {
       gitAs(workspace, project, 'init', '-q');
-      writeIn(project, '.vibeflow/.gitignore', C3);
+      writeIn(project, '.vibeflow/.gitignore', VIBEFLOW_GITIGNORE);
       writeIn(project, '.vibeflow/index.md', 'base\n');
       writeIn(project, '.gitignore', 'node_modules/\n');
       const first = await cli([`--${edition}`]);

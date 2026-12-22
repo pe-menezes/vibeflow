@@ -1,8 +1,8 @@
-// The team mode of the installer (interface C3). In a team the knowledge base goes to git and the
+// The team mode of the installer. In a team the knowledge base goes to git and the
 // papers of each feature stay out; alone, everything of Vibeflow stays out. Without --team the
 // first install writes the .gitignore block it always wrote. With --team no block is written: a
 // block already there loses `.vibeflow/` and this edition's lines (another edition's stay, and the
-// marker line goes when nothing is left), `.vibeflow/.gitignore` is written with the C3 text when
+// marker line goes when nothing is left), `.vibeflow/.gitignore` is written with the text below when
 // it is missing, and no other byte of the user's .gitignore changes. An edition that was installed
 // already never gets back lines the user, or --team, took out of the block.
 //
@@ -25,9 +25,9 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const BASE_ENV = 'VIBEFLOW_BASE_URL';
 const CLI_SRC = readFileSync(join(ROOT, 'cli/index.js'), 'utf8');
 
-// The text of interface C3, written here as the spec writes it: the installer's text and the one
+// The text of `.vibeflow/.gitignore`, written out here in full: the installer's text and the one
 // `analyze` writes must both be this one.
-const C3 = [
+const VIBEFLOW_GITIGNORE = [
   '# Vibeflow: the knowledge base is versioned; the papers of one feature are not.',
   '/*',
   '!/.gitignore',
@@ -77,10 +77,10 @@ function constOf(name, close) {
   return CLI_SRC.slice(begin, end + close.length);
 }
 
-test('the .vibeflow/.gitignore the installer writes is the C3 text, the one analyze writes', () => {
+test('the .vibeflow/.gitignore the installer writes is the expected text, the one analyze writes', () => {
   // eslint-disable-next-line no-new-func
   const text = new Function(`${constOf('VIBEFLOW_GITIGNORE', ';\n')}\nreturn VIBEFLOW_GITIGNORE;`)();
-  assert.equal(text, C3);
+  assert.equal(text, VIBEFLOW_GITIGNORE);
 });
 
 const dropFor = (existing, edition) => functionOf('dropGitignoreLines')(existing, `\n${BLOCK[edition]}`, { marker: MARKER });
@@ -223,13 +223,13 @@ for (const edition of Object.keys(OWN)) {
     });
   });
 
-  test(`--${edition} --team writes no block, writes .vibeflow/.gitignore with the C3 text, and says what to commit`, async () => {
+  test(`--${edition} --team writes no block, writes .vibeflow/.gitignore with the expected text, and says what to commit`, async () => {
     await withProject(async (workspace, cli) => {
       writeIn(workspace.project, '.gitignore', 'node_modules/\r\n.env');
       const result = await cli([`--${edition}`, '--team']);
       assert.equal(result.status, 0, result.out);
       assert.equal(gitignoreOf(workspace.project), 'node_modules/\r\n.env');
-      assert.equal(readFileSync(join(workspace.project, '.vibeflow/.gitignore'), 'utf8'), C3);
+      assert.equal(readFileSync(join(workspace.project, '.vibeflow/.gitignore'), 'utf8'), VIBEFLOW_GITIGNORE);
       assert.match(result.out, /Mode: team/, result.out);
       const add = result.out.split('\n').find((line) => line.includes('git add'));
       assert.ok(add, `says what to commit\n${result.out}`);
@@ -249,7 +249,7 @@ test('--team keeps a .vibeflow/.gitignore the project already has, and writes th
     writeIn(workspace.project, '.gitignore', '.vibeflow/*\n!.vibeflow/hotfixes/\n');
     const result = await cli(['--cursor', '--team']);
     assert.equal(result.status, 0, result.out);
-    assert.equal(readFileSync(join(workspace.project, '.vibeflow/.gitignore'), 'utf8'), C3);
+    assert.equal(readFileSync(join(workspace.project, '.vibeflow/.gitignore'), 'utf8'), VIBEFLOW_GITIGNORE);
     assert.equal(gitignoreOf(workspace.project), '.vibeflow/*\n!.vibeflow/hotfixes/\n');
   });
 });
@@ -266,7 +266,7 @@ test('from alone to team: --team --force takes .vibeflow/ and the edition\'s lin
     assert.equal(team.status, 0, team.out);
     const after = gitignoreOf(workspace.project);
     assert.equal(after, `node_modules/  \r\n\r\n${[MARKER, ...OWN.cursor].join('\n')}\n\r\n# mine\r\ndist/`);
-    assert.equal(readFileSync(join(workspace.project, '.vibeflow/.gitignore'), 'utf8'), C3);
+    assert.equal(readFileSync(join(workspace.project, '.vibeflow/.gitignore'), 'utf8'), VIBEFLOW_GITIGNORE);
     for (const args of [['--copilot', '--force'], ['--copilot']]) {
       const again = await cli(args);
       assert.equal(again.status, 0, again.out);

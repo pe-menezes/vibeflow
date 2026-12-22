@@ -70,8 +70,8 @@ const RULES = {
   copilot: 'copilot/github/instructions/vibeflow/vibeflow.instructions.md',
 };
 
-// The text of `.vibeflow/.gitignore` (interface C3), the same one the installer writes.
-const C3 = [
+// The text of `.vibeflow/.gitignore`, the same one the installer writes.
+const VIBEFLOW_GITIGNORE = [
   '# Vibeflow: the knowledge base is versioned; the papers of one feature are not.',
   '/*',
   '!/.gitignore',
@@ -219,7 +219,7 @@ function gitignoreParagraph(raw, where) {
   return found[0];
 }
 
-test('the check on when analyze writes .vibeflow/.gitignore rejects the text before the amendment and the inversions, and accepts faithful rewrites', () => {
+test('the check on when analyze writes .vibeflow/.gitignore rejects the older text and the inversions, and accepts faithful rewrites', () => {
   proveCheck(writesOnEveryRun, GITIGNORE_SAMPLE, GITIGNORE_MUTATIONS, GITIGNORE_REWRITES);
 });
 
@@ -265,8 +265,8 @@ const RULE_CASES = {
   '.vibeflow/* in .git/info/exclude': { files: { '.git/info/exclude': '.vibeflow/*\n' }, writes: false },
   '.vibeflow/** in the root .gitignore': { files: { '.gitignore': '.vibeflow/**\n' }, writes: false },
   'index.md alone in .git/info/exclude': { files: { '.git/info/exclude': '/.vibeflow/index.md\n' }, writes: false },
-  // R4 of reaudit 1: `git check-ignore` reports a tracked path as not ignored, so only the rules
-  // (`--no-index`) tell this carve-out apart.
+  // `git check-ignore` reports a tracked path as not ignored, so only the rules (`--no-index`) tell
+  // this carve-out apart.
   '.vibeflow/* carve-out with index.md tracked': { files: { '.gitignore': '.vibeflow/*\n!.vibeflow/hotfixes/\n' }, tracked: ['.vibeflow/index.md'], writes: false },
   '.vibeflow/ line with index.md tracked': { files: { '.gitignore': '.vibeflow/\n' }, tracked: ['.vibeflow/index.md'], writes: true },
 };
@@ -325,9 +325,9 @@ test('analyze does not write .vibeflow/.gitignore where a rule such as .vibeflow
   });
 });
 
-test('the .gitignore text in analyze is the C3 text, byte for byte, in the three editions', () => {
+test('the .gitignore text in analyze is the expected .vibeflow/.gitignore text, byte for byte, in the three editions', () => {
   forEach(SKILLS.analyze, (raw, edition) => {
-    assert.equal(gitignoreText(raw, edition), C3, `${edition}: the .gitignore text differs from C3`);
+    assert.equal(gitignoreText(raw, edition), VIBEFLOW_GITIGNORE, `${edition}: the .gitignore text differs from C3`);
   });
 });
 
@@ -386,18 +386,18 @@ function versioned(gitignore) {
   }
 }
 
-function sortsAsC3(files) {
+function sortsAsVibeflowGitignore(files) {
   return KEPT.every((path) => files.has(path)) && LEFT_OUT.every((path) => !files.has(path)) && OUTSIDE.every((path) => files.has(path));
 }
 
-test('the C3 text, run with real git, versions the knowledge base and leaves out the papers of each feature, folder by folder', () => {
-  const files = versioned(C3);
+test('the .vibeflow/.gitignore text, run with real git, versions the knowledge base and leaves out the papers of each feature, folder by folder', () => {
+  const files = versioned(VIBEFLOW_GITIGNORE);
   for (const path of KEPT) assert.ok(files.has(path), `${path} is versioned`);
   for (const path of LEFT_OUT) assert.ok(!files.has(path), `${path} stays out`);
   for (const path of OUTSIDE) assert.ok(files.has(path), `${path}, outside .vibeflow/, is untouched`);
 });
 
-test('the git check has force: a .gitignore that drops one line of C3 sorts the folders differently', () => {
+test('the git check has force: a .gitignore that drops one line of the expected text sorts the folders differently', () => {
   const MUTATIONS = {
     'loop papers in': (text) => text.replace('/loop/*\n', ''),
     'hotfixes out': (text) => text.replace('!/hotfixes/\n', ''),
@@ -406,15 +406,15 @@ test('the git check has force: a .gitignore that drops one line of C3 sorts the 
     'install.json out': (text) => text.replace('!/install.json\n', ''),
   };
   for (const [name, mutate] of Object.entries(MUTATIONS)) {
-    const mutated = mutate(C3);
-    assert.notEqual(mutated, C3, `the "${name}" mutation changes the text`);
-    assert.equal(sortsAsC3(versioned(mutated)), false, `the "${name}" mutation is caught by git`);
+    const mutated = mutate(VIBEFLOW_GITIGNORE);
+    assert.notEqual(mutated, VIBEFLOW_GITIGNORE, `the "${name}" mutation changes the text`);
+    assert.equal(sortsAsVibeflowGitignore(versioned(mutated)), false, `the "${name}" mutation is caught by git`);
   }
 });
 
-test('the .gitignore text of each analyze edition, run with real git, sorts the folders as C3 does', () => {
+test('the .gitignore text of each analyze edition, run with real git, sorts the folders as the expected text does', () => {
   forEach(SKILLS.analyze, (raw, edition) => {
-    assert.ok(sortsAsC3(versioned(gitignoreText(raw, edition))), `${edition}: the text sorts the folders differently`);
+    assert.ok(sortsAsVibeflowGitignore(versioned(gitignoreText(raw, edition))), `${edition}: the text sorts the folders differently`);
   });
 });
 
@@ -485,7 +485,7 @@ function closeBullet(raw, where) {
   return found[0];
 }
 
-test('the check on the close of analyze rejects the old line, the two cases before the amendment and the inversions, and accepts faithful rewrites', () => {
+test('the check on the close of analyze rejects the old line, the older two-case text and the inversions, and accepts faithful rewrites', () => {
   proveCheck(closeGivesTwoCases, CLOSE_SAMPLE, CLOSE_MUTATIONS, CLOSE_REWRITES);
 });
 
@@ -501,15 +501,15 @@ test('the close of analyze gives the two cases, and does not suggest committing 
 // keeps the base out, that the rule was kept. It never claims a `.gitignore` leaves the papers out,
 // because the project where it was not written has none.
 function closeSaysWhyNotWritten(text) {
-  // R5 of reaudit 1: the why is due when the file is missing once the run ends, not whenever this run did
-  // not write it (a file that already existed was not written either).
+  // The why is due when the file is missing once the run ends, not whenever this run did not write it
+  // (a file that already existed was not written either).
   if (!/`\.vibeflow\/\.gitignore`[^.]*\b(?:is missing|does not exist|is absent)\b[^.]*\b(?:at the end of the run|when the run ends|after the run)\b/i.test(text)) return false;
   if (/\bwas not written\b/i.test(text)) return false;
   if (/\.gitignore`?\)?\s+(?:leaves|keeps)\b[^;.]*\bout\b/i.test(text)) return false;
   const paper = text.split(/(?<=\.)\s/).find((sentence) => /\bversioned papers?\b|\bpapers? (?:is|are) (?:already )?versioned\b/i.test(sentence)) || '';
   if (!paper.includes('`git ls-files .vibeflow`') || !/\b(?:name|list)s?\b[^.]*\bpaths?\b/i.test(paper)) return false;
   if (!/\bkeep versioning\b/i.test(paper) || !paper.includes('`git rm -r --cached') || !/\banalyze again\b|\brerun analyze\b/i.test(paper)) return false;
-  // R7 of reaudit 1: untracking is not free for the team, the next pull takes the files out of every copy.
+  // Untracking is not free for the team: the next pull takes the files out of every copy.
   if (!/\bpull\b/i.test(paper) || !/\bteammates?'?s?\b|\bcolleagues?\b/i.test(paper) || !/\b(?:deletes?|removes?|lose|disappears?)\b/i.test(paper)) return false;
   const rule = text.split(/(?<=\.)\s/).find((sentence) => /\brule\b[^.]*\bkeeps? the base out\b/i.test(sentence)) || '';
   return /\bkept\b/i.test(rule) && !/\b(?:removed|rewritten|replaced|overridden)\b/i.test(rule);
@@ -591,12 +591,12 @@ const HOTFIX_OUT = '`git add -f <doc path>` commits the doc while the folder sta
 const HOTFIX_SAMPLE = `Run \`git check-ignore -q\` on the doc path first. Exit 0 — the doc is ignored here — → add to the instruction the case that applies: ${IN_WORDS} → ${HOTFIX_IN}; ${OUT_WORDS} → ${HOTFIX_OUT}. Guidance, not a gate. The check erroring (no git repo) → instruct the commit without the note.`;
 const OLD_HOTFIX =
   'Run `git check-ignore -q` on the doc path first. Exit 0 — the doc is ignored; default installs gitignore `.vibeflow/` entirely — → add to the instruction: `git add -f <doc path>`, or the durable carve-out in the Vibeflow block of `.gitignore`: switch `.vibeflow/` to `.vibeflow/*` and add `!.vibeflow/hotfixes/` (git does not re-include inside an excluded directory). Guidance, not a gate. The check erroring (no git repo) → instruct the commit without the note.';
-const HOTFIX_BEFORE_AMENDMENT =
+const HOTFIX_OLD_TWO_CASES =
   'Run `git check-ignore -q` on the doc path first. Exit 0 — the doc is ignored here — → add to the instruction the case that applies: the team uses Vibeflow → remove the line that ignores `.vibeflow/` (`git check-ignore -v <doc path>` names it), and `.vibeflow/.gitignore` versions `hotfixes/` with the knowledge base; you are on your own in a repository the team has not adopted → `git add -f <doc path>` commits the doc while the folder stays out. Guidance, not a gate. The check erroring (no git repo) → instruct the commit without the note.';
 
 const HOTFIX_MUTATIONS = {
   'the old text': () => OLD_HOTFIX,
-  'the two cases before the amendment': () => HOTFIX_BEFORE_AMENDMENT,
+  'the two cases before the amendment': () => HOTFIX_OLD_TWO_CASES,
   'the old claim back': (text) => text.replace('the doc is ignored here', 'the doc is ignored; default installs gitignore `.vibeflow/` entirely'),
   'your own repository dropped': (text) => text.replace(IN_WORDS, 'the team uses Vibeflow'),
   'out case dropped': (text) => text.replace(`; ${OUT_WORDS} → ${HOTFIX_OUT}`, ''),
@@ -738,7 +738,7 @@ for (const [skill, steps] of Object.entries(CLONE_STEPS)) {
 
 // --- a file whose real path is outside the other repository is not read ------
 
-// Conserto 2 (R1 and R2 of reaudit 1): the criterion is the file's own real path, not a list of links
+// The criterion is the file's own real path, not a list of links
 // taken out of the count afterwards. In `teach`, every count command the step writes keeps a file only
 // when its `realpath` is inside `$REPO_PATH` and prints each other one by its own path on stderr; in
 // `--satellite`, a file whose real path is outside the clone is not read, and the command the step
@@ -782,7 +782,7 @@ function noRealpath(root) {
 
 // A shallow git clone of a source whose files and links point everywhere: a regular file and a link
 // inside, a link to a file of the person's machine, one that climbs with `..`, a broken one, one whose
-// name holds a backslash (R1), and the folder links `.claude` and `.cursor` above the glob roots (R2),
+// name holds a backslash, and the folder links `.claude` and `.cursor` above the glob roots,
 // to folders of the person that hold a rule, a skill and a `.mdc`.
 const INSIDE = ['docs/architecture.md', 'docs/inside.md', 'knowledge/k.md'];
 const OUTSIDE_FILES = {
@@ -928,7 +928,7 @@ test('teach: in the review, an item with an instruction to the agent comes unche
 
 // --- the loop's outside check: why its artifact folders go to the perimeter ---
 
-// R6 of reaudit 1: the Outside check passes the loop's artifact folders to `perimeter.mjs`, and the
+// The Outside check passes the loop's artifact folders to `perimeter.mjs`, and the
 // reason it gives says what the `.vibeflow/.gitignore` of analyze does to them, not the world before it
 // ("when `.vibeflow/` is tracked"). Run with real git as `perimeter.mjs` lists new files
 // (`git ls-files --others --exclude-standard`): with the file in place the artifacts are ignored and not
@@ -942,7 +942,7 @@ test('the loop outside check says what .vibeflow/.gitignore does to its artifact
   assert.ok(reason.includes('`.vibeflow/.gitignore`') && /\bignores?\b|\bignored\b/i.test(reason) && /\buntracked\b/i.test(reason), `the reason says both cases: ${reason}`);
   const folders = ['loop', 'briefings', 'progress', 'reviews', 'audits'];
   for (const folder of folders) assert.ok(check.includes(`.vibeflow/${folder}/`), `the perimeter call names .vibeflow/${folder}/`);
-  for (const withC3 of [true, false]) {
+  for (const withGitignore of [true, false]) {
     const root = mkdtempSync(join(tmpdir(), 'vibeflow-kb-loop-'));
     try {
       const env = hermeticEnv(join(root, 'home'));
@@ -950,10 +950,10 @@ test('the loop outside check says what .vibeflow/.gitignore does to its artifact
       const repo = join(root, 'repo');
       for (const folder of folders) mkdirSync(join(repo, '.vibeflow', folder), { recursive: true });
       assert.equal(spawnSync('git', ['init', '-q'], { cwd: repo, env }).status, 0);
-      if (withC3) writeFileSync(join(repo, '.vibeflow', '.gitignore'), C3);
+      if (withGitignore) writeFileSync(join(repo, '.vibeflow', '.gitignore'), VIBEFLOW_GITIGNORE);
       for (const folder of folders) writeFileSync(join(repo, '.vibeflow', folder, 'round-1.md'), 'x\n');
       const listed = spawnSync('git', ['-c', 'core.excludesFile=', 'ls-files', '--others', '--exclude-standard'], { cwd: repo, env, encoding: 'utf8' }).stdout.split('\n').filter((path) => path.startsWith('.vibeflow/') && !path.endsWith('.gitignore'));
-      assert.deepEqual(listed.sort(), withC3 ? [] : folders.map((folder) => `.vibeflow/${folder}/round-1.md`).sort(), `C3 ${withC3}`);
+      assert.deepEqual(listed.sort(), withGitignore ? [] : folders.map((folder) => `.vibeflow/${folder}/round-1.md`).sort(), `C3 ${withGitignore}`);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

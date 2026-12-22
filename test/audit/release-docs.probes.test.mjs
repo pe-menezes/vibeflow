@@ -1,8 +1,8 @@
 // vibeflow-probe: release-docs
 // Audit probes for the v1.24.0 release branch: the workflow that publishes the
 // public mirror only after the verification passes, and the force of
-// test/core-rule-contracts.test.mjs against rewrites and inversions the audit
-// chose itself. A case marked `todo` asserts what a known open gap asks for: it
+// test/core-rule-contracts.test.mjs against rewrites and inversions it was not
+// written with. A case marked `todo` asserts what a known open gap asks for: it
 // runs and prints without failing the suite.
 
 import assert from 'node:assert/strict';

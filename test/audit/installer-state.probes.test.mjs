@@ -1,9 +1,9 @@
-// Behavior probes from an independent reaudit of the installer's .gitignore decision (interface
-// C3, third amendment): what a run without --team writes to .gitignore, read from the state of the
+// Behavior probes for the installer's .gitignore decision: what a run without --team writes to
+// .gitignore, read from the state of the
 // install, with every state made by a real install that really stopped at a write; the knowledge
 // base a team versions, seen by git in a clone after someone installs another edition alone; and
 // the options the installer takes. Each case states, as comments, the contract it protects, the
-// plausible regression that breaks it, and why the implementer's tests did not catch it. A case
+// plausible regression that breaks it, and why the other tests do not catch it. A case
 // marked `todo` asserts what a known open gap asks for: it runs and prints without failing the suite.
 // No internet: a local node:http server serves this repository as VIBEFLOW_BASE_URL. Real git runs
 // in temporary folders, with every inherited GIT_* variable dropped and an identity of its own for
@@ -45,7 +45,7 @@ const EDITIONS = Object.keys(OWN);
 const SOME_FILE = { copilot: '.github/agents/vibeflow-architect.agent.md', cursor: '.cursor/rules/vibeflow-architect.mdc', opencode: '.opencode/agents/auditor.md' };
 const BASE = ['index.md', 'conventions.md', 'patterns/api.md', 'install.json'];
 const PAPERS = ['prds/x.md', 'specs/x.md', 'audits/x-audit.md', 'reviews/x.diff'];
-const C3 = [
+const VIBEFLOW_GITIGNORE = [
   '# Vibeflow: the knowledge base is versioned; the papers of one feature are not.',
   '/*', '!/.gitignore', '!/index.md', '!/conventions.md', '!/decisions.md', '!/patterns/', '!/hotfixes/', '!/loop/', '/loop/*', '!/loop/config.md', '!/install.json', '',
 ].join('\n');
@@ -165,7 +165,7 @@ function snapshot(dir) {
 // Every state comes from real runs of the CLI: the stopped ones from an install whose write of the
 // named file failed (exit 1, pending marker left), the older ones from a finished install whose
 // record was deleted, as an installer before the record (CLI 0.18.1) leaves it.
-// `kind` says what the third amendment makes of the state: `first` (the block as a first install
+// `kind` says what the rule makes of the state: `first` (the block as a first install
 // writes it), `recorded` (no line back at all), `older` (today's rule: no first-release line back,
 // the `since` lines that are missing come back).
 const STATES = [
@@ -202,7 +202,7 @@ const CONTENTS = {
   "the user's lines glued into the block": (edition) => `node_modules/\n${BLOCK[edition].replace(`${MARKER}\n`, `${MARKER}\nsecrets.txt\n`)}dist/\n`,
 };
 
-// The oracle, written from the amendment, not from the code.
+// The oracle, written from the rule, not from the code.
 function expected(kind, content, edition, input) {
   const appended = `${input || ''}${BLOCK[edition]}`;
   const withSince = SINCE[edition].length ? `node_modules/\n${BLOCK[edition]}` : input;
@@ -221,19 +221,19 @@ function expected(kind, content, edition, input) {
   return content === 'block without its since line' ? withSince : input;
 }
 
-// Contract: interface C3, third amendment, items 1 and 2, alone (no --team): an install that did
+// Contract, alone (no --team): an install that did
 // not finish and has no record, or one with files missing, gets the block as a first install does,
 // and git then sees nothing of the edition and nothing of .vibeflow/; a recorded edition (even one
 // whose --force reinstall stopped part way) gets no line back, not even its `since` line; a
 // complete install from before the record keeps today's rule. Every state comes from a real run.
-// Breaks when: the state is read from one signal only (the marker file of the edition, as in
-// bd191f2, or the pending marker over the record), or the record stops counting under a pending
+// Breaks when: the state is read from one signal only (the marker file of the edition, as the first
+// team-mode code did, or the pending marker over the record), or the record stops counting under a pending
 // marker, or `recorded` is dropped so a recorded Copilot gets `.github/vibeflow/` back.
 // Not covered by: test/cli-install-state.test.mjs makes the stopped states by planting a pending
 // marker over a finished install (every file there, the .gitignore never reached by a real stop),
 // has no absent or empty .gitignore and no user line glued into the block, and asks git nothing.
 for (const edition of EDITIONS) {
-  test(`alone: --${edition} --force over each state of a real install × each content of .gitignore gives what the third amendment says, and git sees nothing of a first-install state`, { timeout: 600_000 }, async () => {
+  test(`alone: --${edition} --force over each state of a real install × each content of .gitignore gives what that state calls for, and git sees nothing of a first-install state`, { timeout: 600_000 }, async () => {
     await withWorkspace(async (workspace, cli) => {
       const wrong = [];
       let n = 0;
@@ -274,15 +274,15 @@ for (const edition of EDITIONS) {
 
 // ---- a record that is not this checkout's
 
-// Contract: interface C3, third amendment, item 1: "a pessoa tirou o bloco" holds for an install
-// that is there; one whose files are all missing gets the block as a first install does. The
+// Contract: "the user took the block out" holds only for an install that is there; one whose files are all missing gets the block as a first install does. The
 // record alone does not say the edition is installed here: in team mode .vibeflow/install.json is
-// versioned (C3 text, `!/install.json`), so a clone carries the entry of an edition another person
+// versioned (the `.vibeflow/.gitignore` text keeps `!/install.json`), so a clone carries the entry of an edition another person
 // installed alone, and docs/install.md tells whoever removes an edition to delete files, block and
 // entry, so a run that forgets the entry leaves it behind. In both, --force without --team must
-// keep the edition and .vibeflow/ out of git, as da027e1 did (its marker-file test wrote the block).
-// Breaks when: blockState reads a record as installed whatever files are there, which is the code
-// of 6369ae6 (blockState, `if (recorded) return 'recorded'`).
+// keep the edition and .vibeflow/ out of git, as it did when the marker file decided (that test
+// wrote the block).
+// Breaks when: blockState reads a record as installed whatever files are there
+// (`if (recorded) return 'recorded'`).
 // Not covered by: test/cli-install-state.test.mjs makes every recorded state from a finished
 // install in the same folder, so the files are always there.
 for (const edition of EDITIONS) {
@@ -307,8 +307,8 @@ for (const edition of EDITIONS) {
 // and committed; the same person installs Cursor alone and commits `.vibeflow` (the team's
 // instruction), which carries the Cursor entry of install.json but not the .gitignore change; a
 // teammate clones and installs Cursor alone with --force. The Cursor files stay out of git.
-// Breaks when: the record from another checkout counts as an install here (6369ae6).
-// Not covered by: no test of the implementer clones a repository.
+// Breaks when: the record from another checkout counts as an install here.
+// Not covered by: no other test clones a repository.
 test('team clone: a Cursor entry committed in install.json without the Cursor files does not stop a teammate\'s --cursor --force from keeping Cursor out of git', async () => {
   await withWorkspace(async (workspace, cli) => {
     const a = join(workspace.root, 'a');
@@ -331,13 +331,13 @@ test('team clone: a Cursor entry committed in install.json without the Cursor fi
 
 // ---- the knowledge base a team versions, in a clone
 
-// Contract: interface C3, third amendment, item 3: with .vibeflow/.gitignore in the project and no
+// Contract: with .vibeflow/.gitignore in the project and no
 // `.vibeflow/` line in the root block, an install without --team writes only the edition's lines and
 // says the knowledge base follows that file. Seen in a real clone of a team repository: after a
 // teammate installs Cursor (and then OpenCode) alone, git still sees a new file of the knowledge
 // base, still hides a new paper, tracks every base file it tracked, and sees no file of the editions
 // installed alone; a recorded Copilot reinstalled alone with --force leaves .gitignore as it was.
-// Breaks when: `.vibeflow/` stays in the block written alone (da027e1), or the `.vibeflow/.gitignore`
+// Breaks when: `.vibeflow/` stays in the block written alone, or the `.vibeflow/.gitignore`
 // check reads the wrong folder, or the OpenCode block (a second alone edition) brings `.vibeflow/`
 // in under the Cursor block.
 // Not covered by: test/cli-install-state.test.mjs runs one alone edition in the folder that holds
@@ -457,10 +457,11 @@ test('--team without --force over a Copilot or OpenCode install says it was not 
 });
 
 // Contract: the BOM of a CRLF .gitignore whose first line is the Vibeflow comment stays at the head
-// when --team empties the block, and the file keeps its CRLF ends (finding L1 of the audit).
+// when --team empties the block, and the file keeps its CRLF ends.
 // Breaks when: the BOM goes with the comment line as a whole chunk again, or the kept BOM takes a
 // line end of its own.
-// Not covered by: test/cli-team.test.mjs runs the pure function; the audit's probe is LF.
+// Not covered by: test/cli-team.test.mjs runs the pure function; the BOM probes of
+// test/audit/installer-team.probes.test.mjs are LF.
 test('team: a CRLF .gitignore that opens with a BOM and the Cursor block keeps the BOM and its CRLF ends when --team --force empties the block', async () => {
   await withWorkspace(async (workspace, cli) => {
     const project = join(workspace.root, 'project');
