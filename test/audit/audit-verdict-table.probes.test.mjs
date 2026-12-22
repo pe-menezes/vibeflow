@@ -1,14 +1,14 @@
 // vibeflow-probe: audit-verdict-table
 //
 // Behavior probes for the audit workflow's verdict table and stage order, in
-// its three editions. The audit text is the product:
-// each probe reads a step of each edition by meaning and, where the step names
-// a git command, runs that command in a hermetic sandbox to show what it does.
-// Each case states, as comments, the contract it protects (Contract:), the
-// plausible regression that breaks it (Breaks when:) and why the other
-// tests miss it (Not covered by:). A case marked `todo` asserts what a known
-// open gap asks for: it runs and prints without failing the suite, and the
-// fix that closes the gap removes the marker.
+// its three editions. The audit text is the product: each probe reads a step
+// of each edition by meaning and, where the step names a git command, runs
+// that command in a hermetic sandbox to show what it does. Each case states,
+// as comments, the contract it protects (Contract:), the plausible regression
+// that breaks it (Breaks when:) and why the other tests miss it (Not covered
+// by:). A case marked `todo` asserts what a known open gap asks for: it runs
+// and prints without failing the suite, and the fix that closes the gap
+// removes the marker.
 // Run with: node --test test/*.test.mjs test/audit/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -188,10 +188,9 @@ test('a finding marked low that also falls under a row of the table: the text sa
 // package of a re-audit starts at the round commit, which holds the audited
 // work, so "the package's base" of step 4 there is the audited work itself: a
 // test the audited round broke, and the fix did not repair, fails on it too.
-// Breaks when: the re-audit runs the failing test
-// again on the round commit and lists it as a failure that already existed;
-// after an audit that failed on the gate and never ran the tests, that is a
-// PASS over a broken test.
+// Breaks when: the re-audit runs the failing test again on the round commit
+// and lists it as a failure that already existed; after an audit that failed
+// on the gate and never ran the tests, that is a PASS over a broken test.
 // Not covered by: audit-verdict-contracts.test.mjs runs the worktree commands
 // with the audit's base only, and no test reads item 3 of the re-audit
 // against the base of its package.
@@ -255,10 +254,10 @@ function rerunsOnTheAuditsBase(item) {
 // failure; a base that cannot run the test at all (a dependency missing in the
 // fresh worktree, a build artifact the checkout has) has not shown it, and
 // the failure stays the change's.
-// Breaks when: the step's command, run as written
-// without linking dependencies, makes every test that imports a package fail
-// on the base with "Cannot find package", and "one that fails on the base too"
-// excuses the change's own failure.
+// Breaks when: the step's command, run as written without linking
+// dependencies, makes every test that imports a package fail on the base with
+// "Cannot find package", and "one that fails on the base too" excuses the
+// change's own failure.
 // Not covered by: audit-verdict-contracts.test.mjs runs the worktree commands
 // on a sandbox with no dependencies and checks HEAD and status, never what a
 // test does inside the new worktree.
@@ -329,10 +328,10 @@ function onlyTheSameFailureIsOld(bullet) {
 // commit right before the work. The bullet finds it from `git log -- <files
 // the spec names>`; when a named file existed before the work, that log goes
 // back past the work, and its oldest commit is not the work's first.
-// Breaks when: the auditor takes the oldest commit
-// of that log, the base lands before the file was created, and the package
-// carries every change since then: files over the budget and old operations
-// the gate flags, none of them the work's.
+// Breaks when: the auditor takes the oldest commit of that log, the base
+// lands before the file was created, and the package carries every change
+// since then: files over the budget and old operations the gate flags, none
+// of them the work's.
 // Not covered by: audit-verdict-contracts.test.mjs ("the git log the bullet
 // names leads to the commit before the work") builds only a file the work
 // itself created, where the oldest commit of the log is the work's first.

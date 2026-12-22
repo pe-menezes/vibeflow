@@ -435,11 +435,11 @@ function parseRegistry(text) {
 // 'recorded-partial' with the count missing (the entry and part of the files), 'unrecorded'
 // (every file there, or the old layout alone: an installer before the record), 'partial' with the
 // count missing (an install that stopped part way), or 'fresh'. A record counts only with the
-// edition's files in the project: an entry with none of them (a
-// clone of a repository where only the record went to git, or files deleted and the entry kept)
-// is a first install. Only a file with "vibeflow" in its path tells of an earlier install
-// (hasOwnFile): OpenCode's agents and skills carry plain names (architect.md, skills/audit/) that
-// a project may have of its own, and those are skipped without --force, as before.
+// edition's files in the project: an entry with none of them (a clone of a repository where only
+// the record went to git, or files deleted and the entry kept) is a first install. Only a file
+// with "vibeflow" in its path tells of an earlier install (hasOwnFile): OpenCode's agents and
+// skills carry plain names (architect.md, skills/audit/) that a project may have of its own, and
+// those are skipped without --force, as before.
 function installState(pending, recorded, files, present, legacy) {
   if (pending) return { state: 'unfinished' };
   const there = files.filter((dest) => present(dest));
@@ -457,12 +457,13 @@ function hasOwnFile(files, present) {
   return files.some((dest) => dest.includes('vibeflow') && present(dest));
 }
 
-// What the .gitignore block takes the edition to be, read before the first write: 'recorded' (an entry in the record with the edition's files there,
-// all or part of them, even with the pending marker: a --force reinstall of a recorded edition that
-// stopped part way), 'unrecorded' (no pending marker and every file there: an install from before
-// the record), or null (a first install, a record with none of the edition's files, one that
-// stopped part way before it was ever recorded, or one with files missing), which gets the block
-// as a first install does. Only the first two keep out the lines the user took out.
+// What the .gitignore block takes the edition to be, read before the first write: 'recorded' (an
+// entry in the record with the edition's files there, all or part of them, even with the pending
+// marker: a --force reinstall of a recorded edition that stopped part way), 'unrecorded' (no
+// pending marker and every file there: an install from before the record), or null (a first
+// install, a record with none of the edition's files, one that stopped part way before it was ever
+// recorded, or one with files missing), which gets the block as a first install does. Only the
+// first two keep out the lines the user took out.
 function blockState(pending, recorded, files, present) {
   if (recorded && hasOwnFile(files, present)) return 'recorded';
   if (!pending && files.every((dest) => present(dest))) return 'unrecorded';

@@ -146,8 +146,8 @@ test('a new git-crypt style file outside git is withheld unread, also when its .
 // withheld too, and a binary-marked file under a filter is withheld by its filter.
 // Breaks when: the attributes are read from the .gitattributes files alone, or the `binary`
 // macro (which unsets diff) is taken as "no driver" before the filter is read.
-// Not covered by: the textconv tests read .git/info/attributes only in a linked worktree with a filter,
-// and has no binary-marked file.
+// Not covered by: the textconv tests read .git/info/attributes only in a linked worktree with
+// a filter, and has no binary-marked file.
 test('a new file is withheld under a textconv from .git/info/attributes and under a filter on a binary-marked path', () => {
   withSandbox((box) => {
     addPrograms(box);
