@@ -8,6 +8,10 @@ agent: 'vibeflow-architect'
 
 > format-agnostic, repo-local prompt asset
 
+Generate a spec for a feature or task. Includes objective, DoD,
+scope, anti-scope, technical decisions, and risks. Grounded in
+the project's real patterns from `.vibeflow/`.
+
 **Usage:** Provide the feature description or path to a PRD file as input.
 
 ---
@@ -240,6 +244,8 @@ objective, DoD of 3–7 checks, scope, anti-scope, and a `Dependencies` field
 naming what must come first. Name them `<feature>-part-1.md`,
 `<feature>-part-2.md`, and so on; each part has to be implementable and
 auditable on its own. Save every part and present the execution order.
+
+The split is the architect's call.
 
 Save the spec to `.vibeflow/specs/<feature-slug>.md` (create the directory if
 it doesn't exist).

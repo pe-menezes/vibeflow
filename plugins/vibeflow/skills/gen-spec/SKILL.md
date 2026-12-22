@@ -11,6 +11,8 @@ allowed-tools: Read, Grep, Glob, WebSearch, WebFetch
 
 ## Description and examples
 
+**What it does:** Produces a technical spec in `.vibeflow/specs/<slug>.md` with objective, Definition of Done (3–7 binary checks), scope, anti-scope, technical decisions, and applicable patterns. Reads `.vibeflow/` to ground the spec in your project. Can take a PRD path (from discover) or a short feature description.
+
 **Examples:**
 - `gen-spec .vibeflow/prds/login-flow.md` — Generate spec from an existing PRD.
 - `gen-spec adicionar endpoint POST /auth/login que retorna JWT` — Generate spec from a one-line description (uses .vibeflow/ patterns).
@@ -258,6 +260,8 @@ objective, DoD of 3–7 checks, scope, anti-scope, and a `Dependencies` field
 naming what must come first. Name them `<feature>-part-1.md`,
 `<feature>-part-2.md`, and so on; each part has to be implementable and
 auditable on its own. Save every part and present the execution order.
+
+The split is the architect's call.
 
 Save the spec to `.vibeflow/specs/<feature-slug>.md` (create the directory if
 it doesn't exist).

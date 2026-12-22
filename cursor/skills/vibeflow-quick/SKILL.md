@@ -5,9 +5,8 @@ description: "Fast-tracks small tasks into a prompt pack in one command. Skips d
 
 # Vibeflow: Quick
 
-Fast-track the prompt pack requested by the user: a minimal spec in memory and
-one pack file for a coding agent to run. The pack is the whole output; this
-command changes no source file and no test.
+Fast-track: generate a prompt pack for small tasks in one command.
+Skips discover, generates ephemeral spec, outputs ready-to-use prompt pack.
 
 **Usage:** Provide the task description as input.
 

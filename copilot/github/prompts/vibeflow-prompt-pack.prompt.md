@@ -8,6 +8,9 @@ agent: 'vibeflow-architect'
 
 > format-agnostic, repo-local prompt asset
 
+Build a self-contained prompt pack from a spec, for a coding agent that has no
+context beyond the prompt itself. Real patterns from `.vibeflow/` go in it.
+
 **Usage:** Provide the spec file path or feature name as input.
 
 ---

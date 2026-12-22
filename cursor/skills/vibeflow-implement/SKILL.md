@@ -5,6 +5,12 @@ description: "Implements a feature from its spec with guardrails: budget, DoD, a
 
 # Vibeflow: Implement
 
+Reads a spec from `.vibeflow/specs/`, loads applicable patterns and conventions
+from `.vibeflow/`, and implements the feature following all spec guardrails
+(DoD, budget, anti-scope, pattern compliance). Runs tests and self-verifies
+each DoD check before finishing. This puts the agent in **Coding Agent mode**
+— it follows the spec, it does not make architectural decisions.
+
 **Usage:** Provide the spec file path or feature name as input.
 
 ---
@@ -312,5 +318,7 @@ With gaps →
 "Implementation complete with gaps. DoD: N/M checks passing. Tests:
 PASS/FAIL. Gaps: [list]. The audit will likely return PARTIAL or FAIL —
 consider fixing the gaps above, then use the vibeflow-audit skill."
+
+Audit is always the next step.
 
 The read receipt from Phase 2 follows the message and ends the reply.

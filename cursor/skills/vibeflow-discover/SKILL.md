@@ -5,6 +5,10 @@ description: "Runs an interactive discovery dialogue (1-5 rounds) to turn a vagu
 
 # Vibeflow: Discover
 
+Interactive discovery dialogue to turn a vague idea into a clear,
+actionable PRD (Product Requirements Document). Use before gen-spec
+when the idea is not yet well defined.
+
 **Usage:** Provide your idea or area as input.
 
 ---

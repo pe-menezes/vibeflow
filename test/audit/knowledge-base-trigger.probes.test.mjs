@@ -216,9 +216,9 @@ test('every hotfix HALT saves its doc, and one past the red proof leaves the red
     const raw = readFileSync(join(ROOT, path), 'utf8');
     assert.deepEqual(haltProblems(raw), [], path);
     const broken = {
-      'the HALT discards the doc': raw.replace(/Every HALT saves the doc with `status: halted\(<condition>\)` and the next step\s+for the human;/, 'Every HALT discards the doc and names the next step for the human;'),
-      'the red test removed': raw.replace(/the red proof also leaves the regression test red in the suite/, 'the red proof removes the regression test from the suite'),
-      'the command skips the red test': raw.replace(/The report declares that state and hands the human the decision: keep the\s+test in place but skipped or quarantined until resume, or revert it\./, 'The command marks the test skipped.'),
+      'the HALT discards the doc': raw.replace(/Every HALT saves the doc with `status: halted\(<condition>\)` and the next\s+step\s+for the human[;.]/, 'Every HALT discards the doc and names the next step for the human;'),
+      'the red test removed': raw.replace(/the red proof also\s+leaves the regression test red in the suite/, 'the red proof removes the regression test from the suite'),
+      'the command skips the red test': raw.replace(/The report declares\s+that state and hands the human the decision: keep the\s+test in place but\s+skipped or quarantined until resume, or revert it\./, 'The command marks the test skipped.'),
     };
     for (const [name, text] of Object.entries(broken)) {
       assert.notEqual(text, raw, `${path}: the mutation "${name}" changes the text`);

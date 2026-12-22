@@ -8,6 +8,10 @@ agent: 'vibeflow-architect'
 
 > format-agnostic, repo-local prompt asset
 
+Interactive discovery dialogue to turn a vague idea into a clear,
+actionable PRD (Product Requirements Document). Use before gen-spec
+when the idea is not yet well defined.
+
 **Usage:** Provide your idea or area as input.
 
 ---

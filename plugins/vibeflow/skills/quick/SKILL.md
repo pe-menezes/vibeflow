@@ -9,6 +9,8 @@ allowed-tools: Read, Grep, Glob, WebSearch, WebFetch
 
 ## Description and examples
 
+**What it does:** For small, well-defined tasks (e.g. tiny feature, small planned change), skips PRD and full spec: generates a minimal spec in memory and a prompt pack you can hand to the coding agent. Task should fit in ≤4 files.
+
 **Examples:**
 - `quick corrigir formatação de data no dashboard` — One command; you get a prompt pack and can paste it to the agent.
 - `quick adicionar botão de exportar CSV na tela de relatórios` — Same; use when scope is clear and small.
@@ -26,9 +28,7 @@ Technical terms in English are acceptable regardless of the detected language.
 Use WebSearch and WebFetch only when local context (`.vibeflow/`, codebase,
 git history) is insufficient — an unfamiliar framework or API. Local first.
 
-Fast-track the prompt pack requested by the user: a minimal spec in memory and
-one pack file for a coding agent to run. The pack is the whole output; this
-command changes no source file and no test.
+Fast-track the prompt pack requested by the user.
 
 ## When to use
 

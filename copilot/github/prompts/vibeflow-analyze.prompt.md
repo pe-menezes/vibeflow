@@ -8,10 +8,13 @@ agent: 'vibeflow-architect'
 
 > format-agnostic, repo-local prompt asset
 
-Deep-analyze the current codebase into `.vibeflow/`; when it already exists,
-update only the modules changed since the last run.
+Deep-analyze the current codebase. Discovers stack, architecture,
+patterns, conventions, key components, and pitfalls. Creates curated
+documentation in `.vibeflow/` that persists and can be committed to git.
+Supports incremental analysis: if `.vibeflow/` already exists, detects
+changes via git and updates only affected modules.
 
-**Usage:** Run this prompt from the project root. Pass `--fresh` as input to force a complete rebuild, except what `teach --from` imported. Pass `--scope <path>` to deep-dive into a specific module/directory. Pass `--interactive` to validate and enrich patterns with human feedback before saving. Pass `--satellite <url>` to analyze a dependency repo and merge only used patterns. Pass `--measure` to run the full-suite and affected-tests commands once each and record their time.
+**Usage:** Run this prompt from the project root. Pass `--fresh` as input to force a complete rebuild, except what `teach --from` imported. Pass `--scope <path>` to deep-dive into a specific module/directory. Pass `--interactive` to validate and enrich patterns with human feedback before saving. Pass `--satellite <url>` to analyze a dependency repo and merge only used patterns. Pass `--measure` to run the full-suite and affected-tests commands once each and record their time; without it they are recorded but not run, because a project's suite can start containers, call services or take many minutes.
 
 ---
 
@@ -91,7 +94,9 @@ and `git check-ignore -q --no-index .vibeflow` exits 1.
 
 **Incremental mode.** Read `Analyzed: <date>` from `index.md`, then
 `git log --since="<date> 00:00" --name-only --pretty=format:""` to find what
-changed.
+changed. The explicit time matters: with a date alone, git counts from the
+current time of day on that date, so commits made earlier that day would be
+missed.
 Filter out tests, docs, and config that doesn't affect source structure
 (tests by the project's own naming, such as `*.test.*`, `*.spec.*`, `*_test.go`, `test_*.py`, `*Test.java` or a `Tests/` folder; `docs/`, `README.md`, `.env.*`), then map what's left to
 modules — those are the affected structural units. The Tests and Pitfalls block
@@ -165,7 +170,9 @@ docs/ARCHITECTURE.md") and the list of modules the rules name. The map guides
 sampling in Phase 2 and the deep-dive scope in Phase 3.
 
 Rules are privileged input, not absolute truth: validate them against the code
-and flag conflicts as "Conflict: .cursorrules says X, but code does Y".
+and flag conflicts as "Conflict: .cursorrules says X, but code does Y". Keep the
+sources distinct — `.cursorrules` and `CLAUDE.md` are project-level,
+`.cursor/rules/*.mdc` is domain-specific, `/docs/` is reference.
 
 ## Phase 2: Convention mining (adaptive sampling)
 
@@ -284,10 +291,18 @@ Mark them so future work doesn't replicate mistakes.
 - **`applies_to`** — the artifact types the pattern governs, as generic names: `components`, `routes`, `handlers`, `middleware`, `hooks`, `models`, `services`, `screens`, `tests`, `configs`, `migrations`, `commands`, `interceptors`, `guards`, `resolvers`, `controllers`.
 - **`confidence`** — `inferred` on creation (found by automated analysis), `validated` once a human confirms it via `--interactive` or the vibeflow-teach prompt.
 
+**Marker placement rule:** the markers wrap `## What`, `## Where`,
+`## The Pattern`, `## Rules`, and `## Examples from this codebase`.
+`## Anti-patterns` stays outside — it's where manual additions and evolution
+land. The YAML frontmatter also stays outside, so tag edits made via
+the vibeflow-teach prompt survive incremental updates.
+
+Include real code snippets from real files — not pseudocode, not "something like
+this". Actual code is what makes a pattern doc actionable for a coding agent.
+
 **`## Rationale` section:** when a rationale is provided (via `--interactive`
 Phase 3.5 or the vibeflow-teach prompt), it goes between `<!-- vibeflow:auto:end -->`
-and `## Anti-patterns` — outside the markers, so it survives, like the
-frontmatter and `## Anti-patterns`. Create it only
+and `## Anti-patterns` — outside the markers, so it survives. Create it only
 when there is a rationale; no empty placeholders.
 
 ## Phase 3.5: Review and enrich (interactive only)
@@ -326,6 +341,17 @@ Incremental specifics, on top of the general rule in Phase 0:
 - **conventions.md** — update only inside the `<!-- vibeflow:auto:start/end -->` markers. A legacy file without markers gets rewritten with them added.
 - **decisions.md** — never modified in incremental mode.
 - **patterns/** — as stated in Phase 3.
+
+### The `.vibeflow/` structure
+
+```
+.vibeflow/
+├── index.md              # Overview: stack, structure, Pattern Registry, imported sources
+├── conventions.md        # Coding conventions (naming, style, organization)
+├── patterns/
+│   └── <whatever>.md     # One file per discovered pattern (varies by repo)
+└── decisions.md          # Empty for now, grows with use
+```
 
 ### index.md format (~80-120 lines max)
 
@@ -400,8 +426,7 @@ stay factual.
 - *Tests* — from the manifests, scripts and CI configuration, the command that
   runs the full suite and the narrowest command that runs only the tests
   affected by a change: by file, package or tag, as the stack allows. Record
-  both commands without running them. A project's suite can start containers,
-  call services or take many minutes. Only with `--measure`, run each one once
+  both commands without running them. Only with `--measure`, run each one once
   and record the measured time and the date. Without it, keep the measured time
   and date already recorded; a command never measured is marked `unmeasured`.
   A recorded time holds only for the command it was measured with: when that
@@ -437,8 +462,9 @@ Wrap the auto-generated convention sections in `<!-- vibeflow:auto:start -->` /
 outside the markers and survive incremental runs.
 
 Conventions extracted in Phase 1.5 carry their source: "(via .cursorrules)",
-"(via .cursor/rules/design-system.mdc)", "(via docs/ARCHITECTURE.md)"; the
-conflicts Phase 1.5 flagged go in as flagged there.
+"(via .cursor/rules/design-system.mdc)", "(via docs/ARCHITECTURE.md)". Where a
+rule contradicts the code, say so: "Conflict: .cursorrules says X, but the code
+does Y".
 
 **Don'ts section.** conventions.md needs a `## Don'ts` section with the explicit
 prohibitions found during analysis — as important as the prescriptive rules,
@@ -482,8 +508,8 @@ substance, without filler sections, redundant summaries, or boilerplate.
 
 ## Disk check against the index
 
-The check runs last, once `index.md` is final: after
-Phase 5 in a full or incremental run, right after the block in the
+**Disk check against the index.** It runs last, once `index.md` is final:
+after Phase 5 in a full or incremental run, right after the block in the
 incremental path that refreshes only Tests and Pitfalls, at the end of Step 5
 in `--scope`, and at the end of Step 5 in `--satellite`. Its result goes in
 the report. List the disk with `find .vibeflow/patterns -name '*.md'` or `ls`
@@ -493,7 +519,8 @@ the disk with the index: every `patterns/*.md` at the root and every
 `patterns/satellite-*/*.md` has an entry in the Pattern Registry; every
 `patterns/external-*/` folder has a line in the `vibeflow:sources` block; and
 every `.md` in it except `registry.md` has an entry in that source's
-registry. Report each divergence with the file, without fixing what
+registry. The first check also catches a local doc that an earlier run created
+and never indexed. Report each divergence with the file, without fixing what
 belongs to `teach`: the imported folders, their registries and the sources
 block change only through `teach --from`. No divergence → "Disk check: index
 matches the disk."

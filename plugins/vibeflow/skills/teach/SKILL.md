@@ -11,6 +11,8 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 
 ## Description and examples
 
+**What it does:** Updates `.vibeflow/` from natural language: corrects a pattern doc, adds a convention, records a decision, or documents a new pattern. Also imports patterns and conventions from an external reference repo via `--from`. Prefer corrections outside the auto-generated markers so they survive the next analyze.
+
 **Examples:**
 - `teach sempre usar camelCase para variáveis de estado` — Adds or updates a convention.
 - `teach o padrão de API mudou, agora validamos com zod` — Updates the relevant pattern or conventions.
