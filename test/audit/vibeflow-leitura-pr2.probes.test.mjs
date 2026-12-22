@@ -45,9 +45,9 @@ function sections(path) {
 // The 5B sentence that says which files are under review: from "touch" up to
 // the sentence that ties them to the report line.
 function fileSet(review, label) {
-  const start = review.indexOf('files under review touch');
+  const start = review.indexOf('the changed files touch');
   assert.notEqual(start, -1, `${label}: 5B names the files under review`);
-  const end = review.indexOf('For each rule', start);
+  const end = review.indexOf('Is the rule followed', start);
   assert.notEqual(end, -1, `${label}: 5B goes on to the rules`);
   return review.slice(start, end);
 }
@@ -101,15 +101,15 @@ test('5B: with no kit or no Node, the files under review are the diff step 1 com
   for (const [edition, path] of Object.entries(EDITIONS)) {
     const label = `audit ${edition}`;
     const { step1, review } = sections(path);
-    const handCase = step1.match(/Kit not installed, or `node --version` shows no Node 18 or newer: compute the diff[^]*?(?= - )/);
+    // Step 1 names its case "compute the diff by hand", with both triggers, and
+    // 5B points at it by the same words, so neither can drift from the other.
+    const handCase = step1.match(/Kit not installed, or `node --version` shows no Node 18 or newer: compute the diff by hand[^]*?(?= - )/);
     assert.ok(handCase, `${label}: step 1 computes the diff by hand when the kit or Node 18 is missing`);
     assert.match(handCase[0], /git diff/, `${label}: the hand-computed case runs git diff`);
     const set = fileSet(review, label);
     const diffClause = clauses(set).find((c) => /diff/.test(c) && /by hand|computed/.test(c));
     assert.ok(diffClause, `${label}: 5B has a clause for the hand-computed diff: "${set}"`);
-    const near = clauses(set).slice(clauses(set).indexOf(diffClause), clauses(set).indexOf(diffClause) + 2).join(', ');
-    assert.match(near, /kit/, `${label}: the hand-diff clause names the missing kit: "${near}"`);
-    assert.match(near, /Node(\.js)? 18/, `${label}: the hand-diff clause names the missing Node 18: "${near}"`);
+    assert.match(diffClause, /the diff computed by hand/, `${label}: the hand-diff clause names step 1's case by its words: "${diffClause}"`);
   }
 });
 

@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AUDIT_EDITIONS, referenceSource } from './audit-text.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const KIT = 'plugins/vibeflow/skills/implement/loop';
@@ -84,9 +85,17 @@ function forEachEdition(workflow, fn) {
 }
 
 // The guard is one `## Knowledge base` section, from its heading to the next
-// heading of the same level.
+// heading of the same level. The audit's section points at the kit file that
+// holds the rest of the guard, read when `.vibeflow/index.md` is not at the
+// root: its guard is the section, with the edition's kit path written as
+// `<kit>`, then that file.
 function guardOf(raw, label) {
-  return between(raw, '\n## Knowledge base\n', '\n## ', `${label} guard`);
+  const own = between(raw, '\n## Knowledge base\n', '\n## ', `${label} guard`);
+  const [workflow, edition] = label.split(' ');
+  if (workflow !== 'audit') return own;
+  const kit = referenceSource('knowledgeBase');
+  assert.ok(kit, `${label}: the kit's knowledge-base.md`);
+  return `${own.split(AUDIT_EDITIONS[edition].kit).join('<kit>')}\n${kit}`;
 }
 
 // ------------------------------------------------------------------ the guard
@@ -220,7 +229,7 @@ test('the none state keeps today\'s warn-and-go-on, in the place each workflow l
   });
   forEachEdition('audit', (raw, label) => {
     const step2 = flat(between(raw, '2. **Spec** (`2/7 spec`)', '3. **Critical Gate — destructive-op safety scan** (`3/7 critical-gate`)', label));
-    assert.match(step2, /In the `none` state there is no `\.vibeflow\/conventions\.md` and no pattern doc to read:/, `${label}: none reads no base`);
+    assert.match(step2, /In the `none` state the receipt reads `Read in full: 0 of 0` and step 5's pattern compliance is skipped/, `${label}: none reads no base`);
   });
 });
 
@@ -253,11 +262,13 @@ test('audit: the text says when each form of the line comes out, and that no ver
 // Since the scripts leave a new, untracked knowledge base out of the review
 // package, the audit's step 1 says so: a tracked base that changed comes in, an
 // untracked one stays out, counted, and the audit reads it on disk.
-const PACKAGE_BASE = 'Neither does the rest of `.vibeflow/` (specs, PRDs, the knowledge base): specs, PRDs and a tracked knowledge base that changed come in as context when something changed outside it, and a new, untracked knowledge base (the main checkout\'s, brought into a worktree) stays out, counted by the package\'s `Knowledge base left out:` line; step 2 reads it on disk, as the Knowledge base section says.';
+const PACKAGE_RULE = 'Nothing under `.vibeflow/` counts as a change';
+const PACKAGE_BASE = 'Step 2 reads on disk a knowledge base that the package\'s `Knowledge base left out:` line counts.';
 
 test('audit: the review package step says an untracked knowledge base stays out, counted, and is read on disk', () => {
   forEachEdition('audit', (raw, label) => {
     const step1 = flat(between(raw, '1. **Review package**', '2. **Spec** (`2/7 spec`)', label));
+    assert.ok(step1.includes(PACKAGE_RULE), `${label}: no part of .vibeflow/ is a change`);
     assert.ok(step1.includes(PACKAGE_BASE), `${label}: the package sentence on the knowledge base`);
     assert.ok(!step1.includes('the knowledge base), which the package shows as context'), `${label}: no longer says the package shows the base as context`);
   });

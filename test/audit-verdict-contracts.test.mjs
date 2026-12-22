@@ -35,6 +35,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withSandbox } from './loop-helpers.mjs';
+import { AUDIT_EDITIONS, reauditMode } from './audit-text.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -44,13 +45,12 @@ const EDITIONS = {
   copilot: 'copilot/github/prompts/vibeflow-audit.prompt.md',
 };
 
-// The ceiling this change works under (`wc -w`): v1.23.1 had 8,550, 8,233 and
-// 8,216 words; finding the base of committed work and barring the project's
-// code before the gate raised it to 8,620, 8,310 and 8,300, and the rules
-// that followed (the severities of the scope rows, the base of a re-audit,
-// the same failure on the base, the work's first commit in the log) to these.
-// What comes in leaves repetition that was already there.
-const WORD_CEILING = { shared: 8660, cursor: 8350, copilot: 8340 };
+// The word ceiling of each edition (`wc -w`): the words of the delivered text,
+// rounded up to the next ten, after the steps that only a loop part, `--probes`,
+// a re-audit, a consolidation or a missing knowledge base read moved to the kit
+// (8,660, 8,350 and 8,340 before). To raise one, a new line takes another out,
+// or the PR says why it cannot.
+const WORD_CEILING = { shared: 5830, cursor: 5670, copilot: 5660 };
 
 const BYTE_LIMIT = 12000;
 
@@ -337,8 +337,15 @@ test('after an unresolved CRITICAL or HIGH finding nothing that runs the change 
   });
 });
 
+// The re-audit mode lives in the kit file the edition points at for it.
+function reauditText(edition) {
+  const text = reauditMode(edition);
+  assert.ok(text, `${edition}: the kit's re-audit mode`);
+  return text;
+}
+
 // The re-audit scans the fix diff before it runs a test.
-const reauditRun = (raw, edition) => fold(between(mustSection(raw, '## Re-audit mode — `--reaudit <round-commit>`', edition).text, '\n3. ', '\n4. ', edition));
+const reauditRun = (raw, edition) => fold(between(reauditText(edition), '\n3. ', '\n4. ', edition));
 function scansBeforeTests(text) {
   const gate = text.search(/\bCritical Gate\b/);
   const suite = text.search(/\b(run|runs) the suite\b/i);
@@ -625,8 +632,10 @@ test('the git command that reads a file the package left out ignores textconv an
 
 // ------------------------------------------------------------ the editions
 
-// The parts this contract adds, with each edition's kit path left as it is.
+// The parts this contract adds. The opening of the steps names the kit files
+// by the edition's kit path, written here as `<kit>`.
 function newParts(raw, edition) {
+  const opening = stepsOpening(raw, edition).split(AUDIT_EDITIONS[edition].kit).join('<kit>');
   return {
     table: fold(mustSection(raw, '## Verdict table', edition).text),
     tests: fold(testsStep(raw, edition)),
@@ -635,7 +644,7 @@ function newParts(raw, edition) {
     reaudit: reauditRun(raw, edition),
     rules: fold(mustSection(raw, '## Verdict rules', edition).text.split('\nReport the verdict')[0]),
     committed: committedBullet(raw, edition),
-    order: stepsOpening(raw, edition),
+    order: opening,
   };
 }
 
@@ -745,7 +754,7 @@ test('nothing that runs the project\'s code runs before the Critical Gate ends',
 // The re-audit names the Critical Gate as a stage of its own, before its tests,
 // so a partial report says whether the scan has ended.
 function reauditStages(raw, edition) {
-  const text = fold(mustSection(raw, '## Re-audit mode — `--reaudit <round-commit>`', edition).text);
+  const text = fold(reauditText(edition));
   const list = /\bstages? \(([^)]*)\)/.exec(text)?.[1] ?? '';
   return [...list.matchAll(/`(\d)\/(\d) ([a-z -]+)`/g)].map((m) => ({ k: Number(m[1]), of: Number(m[2]), name: m[3] }));
 }
@@ -834,7 +843,7 @@ test('the incremental prompt pack takes the failures first', () => {
 // and the re-audit's fix round.
 function noKitCommands(raw, edition) {
   const step1 = fold(between(raw, '1. **Review package**', '2. **Spec**', edition));
-  const reaudit = fold(mustSection(raw, '## Re-audit mode — `--reaudit <round-commit>`', edition).text);
+  const reaudit = fold(reauditText(edition));
   return {
     uncommitted: /`(git diff [^`]*HEAD)` for uncommitted work/.exec(step1)?.[1],
     branch: /`(git diff [^`]*<base>\.\.\.HEAD)` for a branch/.exec(step1)?.[1],
@@ -949,7 +958,7 @@ function rerunsOnTheFirstAuditsBase(item) {
 
 test('a re-audit in any round runs a failing test again on the first audit\'s base, never on a round commit', () => {
   forEachEdition((raw, edition) => {
-    const item = fold(between(mustSection(raw, '## Re-audit mode — `--reaudit <round-commit>`', edition).text, '\n3. ', '\n4. ', edition));
+    const item = fold(between(reauditText(edition), '\n3. ', '\n4. ', edition));
     assert.ok(rerunsOnTheFirstAuditsBase(item), `${edition}: ${item}`);
     const named = /the first audit's `Base:`, never a round commit/;
     assert.match(item, named, `${edition}: the mutations below change the text`);

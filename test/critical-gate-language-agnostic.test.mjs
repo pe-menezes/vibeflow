@@ -38,7 +38,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildPrompt, extractOutputFormat, extractStep } from './fixtures/gate-languages/gate-prompt.mjs';
+import { buildPrompt, extractOutputFormat, stepWithCatalog } from './fixtures/gate-languages/gate-prompt.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -60,7 +60,7 @@ function forEachEdition(check) {
 }
 
 function gateStep(raw, edition) {
-  const step = extractStep(raw);
+  const step = stepWithCatalog(raw);
   assert.ok(step, `${edition}: the Critical Gate step is found`);
   return step;
 }
@@ -89,7 +89,7 @@ function catalog(step) {
   const domains = [];
   let current = null;
   for (const line of step) {
-    const domain = line.match(/^\s+_([^_]+)_\s+—\s+(.*)$/);
+    const domain = line.match(/^\s*_([^_]+)_\s+—\s+(.*)$/);
     if (domain) {
       current = { name: domain[1], description: domain[2], header: null, rules: [] };
       domains.push(current);
@@ -531,7 +531,7 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // One domain of the catalog: its "where" line and its table, up to the blank
 // line that closes it, each line trimmed.
 function domainBlock(step, name, edition) {
-  const from = step.findIndex((line) => new RegExp(`^\\s+_${escapeRegExp(name)}_\\s+—`).test(line));
+  const from = step.findIndex((line) => new RegExp(`^\\s*_${escapeRegExp(name)}_\\s+—`).test(line));
   assert.ok(from >= 0, `${edition}: domain ${name} is in the catalog`);
   const end = step.findIndex((line, i) => i > from && line.trim() === '');
   return step.slice(from, end > from ? end : step.length).map((line) => line.trim());

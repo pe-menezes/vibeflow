@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { SCRIPTS_DIR, makeSandbox, runScript, withSandbox } from './loop-helpers.mjs';
+import { auditAsRead } from './audit-text.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const MARK = ['vibeflow', 'probe:'].join('-');
@@ -42,8 +43,11 @@ const isSuffix = (span) => /^[_.-]\w/.test(span) || /<feature>-<part>[._]/.test(
 // fixes no folder either.
 function step7Problems(text) {
   const body = flat(text);
-  const step = /7\. \*\*Probes\*\*.*? 8\. When/.exec(body)?.[0];
-  if (!step) return ['no step 7'];
+  // Step 7 as the model reads it: the SKILL.md's part, then the step in full
+  // from the kit file the SKILL.md points at.
+  const parts = [...body.matchAll(/7\. \*\*Probes\*\*.*?(?= 8\. When| ## |$)/g)].map((match) => match[0]);
+  if (parts.length === 0) return ['no step 7'];
+  const step = parts.join(' ');
   const problems = [];
   if (!step.includes(MEASURED_LOCATION)) problems.push('measured paragraph');
   if (!step.includes(MEASURED_MARKER)) problems.push('marker in a comment');
@@ -63,7 +67,7 @@ function step7Problems(text) {
 
 test('step 7 in every audit edition asks for the folder, name and framework of the project\'s tests and the marker, and fixes no folder or suffix', () => {
   for (const [edition, path] of Object.entries(EDITIONS)) {
-    assert.deepEqual(step7Problems(readFileSync(join(ROOT, path), 'utf8')), [], edition);
+    assert.deepEqual(step7Problems(auditAsRead(edition)), [], edition);
   }
 });
 
@@ -90,7 +94,7 @@ const MUTATIONS = [
 for (const [name, mutate, expected] of MUTATIONS) {
   test(`step 7 property: ${name} is caught in every edition`, () => {
     for (const [edition, path] of Object.entries(EDITIONS)) {
-      const text = flat(readFileSync(join(ROOT, path), 'utf8'));
+      const text = flat(auditAsRead(edition));
       const mutated = mutate(text);
       assert.notEqual(mutated, text, `${edition}: the mutation applies`);
       for (const problem of [expected].flat()) assert.ok(step7Problems(mutated).includes(problem), `${edition}: ${problem}? ${step7Problems(mutated).join(', ')}`);

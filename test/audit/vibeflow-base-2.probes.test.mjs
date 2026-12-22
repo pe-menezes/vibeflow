@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AUDIT_EDITIONS, knowledgeBaseGuard } from '../audit-text.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const KIT = join(ROOT, 'plugins/vibeflow/skills/implement/loop');
@@ -36,11 +37,15 @@ function flat(text) {
   return text.replace(/\s+/g, ' ');
 }
 
-function guardOf(raw) {
+// The guard of a workflow file: its `## Knowledge base` section; for an audit
+// edition, also the kit file that section points at, which holds the rest.
+function guardOf(raw, path) {
   const start = raw.indexOf('\n## Knowledge base\n');
   assert.notEqual(start, -1, 'the guard section');
   const end = raw.indexOf('\n## ', start + 5);
-  return raw.slice(start, end === -1 ? undefined : end);
+  const own = raw.slice(start, end === -1 ? undefined : end);
+  const audit = Object.keys(AUDIT_EDITIONS).find((name) => AUDIT_EDITIONS[name].path === path);
+  return audit ? `${own}\n${knowledgeBaseGuard(audit)}` : own;
 }
 
 function cleanEnv() {
@@ -118,7 +123,7 @@ function settleByFile(root) {
 test('the guard\'s git rule: a linked worktree is linked, the main checkout is not, from the root and a subfolder', () => {
   for (const w of WORKFLOWS) {
     for (const path of EDITIONS(w)) {
-      const g = flat(guardOf(read(path)));
+      const g = flat(guardOf(read(path), path));
       assert.ok(g.includes('first `worktree <path>` line of `git worktree list --porcelain`'), `${path}: the main checkout rule`);
       assert.ok(g.includes('`git rev-parse --show-toplevel` run here, both resolved with `realpath`'), `${path}: the linked rule`);
     }
@@ -150,7 +155,7 @@ test('the guard\'s git rule: a linked worktree is linked, the main checkout is n
 test('the guard\'s no-shell rule: the .git file of a linked worktree names the main checkout, absolute or relative', () => {
   for (const w of WORKFLOWS) {
     for (const path of EDITIONS(w)) {
-      assert.ok(flat(guardOf(read(path))).includes('a file that says `gitdir: <path>/.git/worktrees/<name>` makes this checkout a linked worktree whose main checkout is `<path>`'), `${path}: the .git file rule`);
+      assert.ok(flat(guardOf(read(path), path)).includes('a file that says `gitdir: <path>/.git/worktrees/<name>` makes this checkout a linked worktree whose main checkout is `<path>`'), `${path}: the .git file rule`);
     }
   }
   scratch((dir) => {
@@ -203,7 +208,7 @@ function examplesOfGuard() {
   const out = [];
   for (const w of WORKFLOWS) {
     for (const path of EDITIONS(w)) {
-      const example = guardOf(read(path)).split('\n').find((l) => l.startsWith('mkdir -p .vibeflow && cp -RL '));
+      const example = guardOf(read(path), path).split('\n').find((l) => l.startsWith('mkdir -p .vibeflow && cp -RL '));
       assert.ok(example, `${path}: the example command`);
       out.push([path, example]);
     }

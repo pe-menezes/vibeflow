@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AUDIT_EDITIONS, auditAsRead } from './audit-text.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const KIT = 'plugins/vibeflow/skills/implement/loop';
@@ -21,8 +22,7 @@ const EDITIONS = {
 };
 
 // Where each edition reaches the kit, and what it tells the user when the kit
-// is missing. The file editions name the minimum installer version, because an
-// older setup-vibeflow fetches these prompts but does not install the kit.
+// is missing: `@latest` always fetches an installer that installs the kit.
 const KIT_PATH = {
   shared: '${CLAUDE_SKILL_DIR}/../implement/loop/',
   cursor: '.cursor/skills/vibeflow-implement/loop/',
@@ -32,9 +32,9 @@ const INSTALL_HINT = {
   // In OpenCode the shared skill is installed by the CLI, not by a plugin: the
   // hint names the folder the reader's SKILL.md sits in and the command that
   // reinstalls it there.
-  shared: /updating the Vibeflow plugin installs it, and where\s+this SKILL\.md sits in\s+`\.opencode\/skills\/`,\s+`npx setup-vibeflow@latest --opencode --force`\s+\(setup-vibeflow 0\.18\.0 or newer\)\s+installs it/,
-  cursor: /`npx setup-vibeflow@latest --cursor --force` \(setup-vibeflow 0\.17\.0 or newer\)/,
-  copilot: /`npx setup-vibeflow@latest --copilot --force` \(setup-vibeflow 0\.17\.0 or newer\)/,
+  shared: /When the folder is missing, the kit is not installed: updating the Vibeflow plugin installs it, and where this SKILL\.md sits in `\.opencode\/skills\/`, `npx setup-vibeflow@latest --opencode --force` installs it\./,
+  cursor: /When the folder is missing, the kit is not installed: `npx setup-vibeflow@latest --cursor --force` installs it\./,
+  copilot: /When the folder is missing, the kit is not installed: `npx setup-vibeflow@latest --copilot --force` installs it\./,
 };
 
 const FINDING_LINE =
@@ -66,9 +66,12 @@ function fenceAfter(content, heading) {
   return match ? match[1] : '';
 }
 
+// An edition as the model reads it: the SKILL.md, then the kit files it points
+// at (knowledge base, steps 6 and 7, re-audit, consolidation), each with the
+// kit written as the edition's path.
 function forEachEdition(run) {
-  for (const [edition, path] of Object.entries(EDITIONS)) {
-    const raw = read(path);
+  for (const edition of Object.keys(EDITIONS)) {
+    const raw = auditAsRead(edition);
     run(flat(raw), edition, raw);
   }
 }
@@ -87,9 +90,9 @@ test('audit builds or reads a review package and refuses to pass over an empty o
     assert.equal(count(content, '"nothing to audit"'), 1, `${edition}: the empty-package rule is stated once`);
     assert.match(content, /exits 1[^.]*empty/i, `${edition}: exit 1 of review-package reads as empty`);
     assert.match(content, /`Review package: none \(kit not installed\)`/, `${edition}: fallback header value`);
-    assert.match(content, INSTALL_HINT[edition], `${edition}: install hint for the host, with the minimum installer version on the file editions`);
-    assert.match(content, /kit not installed[^.]*computes? the diff as (before|today)|computes? the diff as (before|today)[^.]*kit not installed/i,
-      `${edition}: without the kit, the diff is computed as before`);
+    assert.match(content, INSTALL_HINT[edition], `${edition}: install hint for the host`);
+    assert.match(content, /- Kit not installed, or `node --version` shows no Node 18 or newer: compute the diff by hand, `git diff/,
+      `${edition}: without the kit, the diff is computed by hand`);
   });
 });
 
@@ -112,8 +115,9 @@ test('--base names the base, and a standalone audit over committed work runs as 
 test('the package is built before the first write and the loop artifacts never count as a change', () => {
   forEachEdition((content, edition) => {
     assert.match(content, /before the report's first write/i, `${edition}: package before the first write`);
-    assert.match(content, /`loop\/`, `briefings\/`, `progress\/`, `reviews\/`, `audits\/`/, `${edition}: the artifact folders`);
-    assert.match(content, /never count as a change/i, `${edition}: artifacts never count as a change`);
+    // The artifact folders all sit under .vibeflow/, which never counts as a change.
+    assert.match(content, /Nothing under `\.vibeflow\/` counts as a change/, `${edition}: the artifact folders`);
+    assert.match(content, /with nothing under `\.vibeflow\/` counted as a change/, `${edition}: artifacts never count as a change, in the diff computed by hand too`);
   });
 });
 
@@ -127,21 +131,20 @@ test('Node.js 18+ is checked before the kit, and exit 1 is empty only with the E
   });
 });
 
-// The step 1 sentence that says what of `.vibeflow/` the package reads, from
-// the artifact folders to the case it sends a lone spec to.
-const VIBEFLOW_RULE = /The script leaves the loop's own artifact folders[\s\S]*?committed-work case below\./;
+// The step 1 sentence that says what of `.vibeflow/` the package reads, up to
+// the case it sends a lone spec to.
+const VIBEFLOW_RULE = /Nothing under `\.vibeflow\/` counts as a change:[\s\S]*?committed-work case below\./;
 
-test('nothing under .vibeflow/ counts as a change: the rest of it is context, and a change only there is an empty package', () => {
+test('nothing under .vibeflow/ counts as a change, and a change only there is an empty package', () => {
   const rules = {};
   forEachEdition((content, edition) => {
     const step1 = /1\. \*\*Review package\*\*[\s\S]*?2\. \*\*Spec\*\*/.exec(content)?.[0] ?? '';
     const rule = VIBEFLOW_RULE.exec(step1)?.[0] ?? '';
-    assert.match(rule, /the rest of `\.vibeflow\/` \(specs, PRDs, the knowledge base\)[^.]*context when something changed outside it/,
-      `${edition}: the rest of .vibeflow/ is context`);
-    assert.match(rule, /A change only under `\.vibeflow\/` is an EMPTY PACKAGE/, `${edition}: .vibeflow/ alone is empty`);
+    assert.ok(rule, `${edition}: the .vibeflow/ rule`);
+    assert.match(rule, /a change only there is an EMPTY PACKAGE/, `${edition}: .vibeflow/ alone is empty`);
     assert.match(rule, /work committed on the default branch plus a new spec left untracked takes the committed-work case below/,
       `${edition}: a lone spec over committed work takes the committed-work case`);
-    assert.match(step1, /leaving the same artifact folders out and reading a change only under `\.vibeflow\/` as no change/,
+    assert.match(step1, /compute the diff by hand, `git diff[^;]*?with nothing under `\.vibeflow\/` counted as a change/,
       `${edition}: the diff computed without the kit follows the same rule`);
     rules[edition] = rule;
   });
@@ -152,24 +155,25 @@ test('nothing under .vibeflow/ counts as a change: the rest of it is context, an
 // Claude Code substitutes from 2.1.69 on; the file editions use fixed paths.
 test('the plugin edition reads an unsubstituted ${CLAUDE_SKILL_DIR} as the kit not installed, and any other exit 1 without the marker as an error', () => {
   const content = flat(read(EDITIONS.shared));
-  const bullet = /- A command that still shows `\$\{CLAUDE_SKILL_DIR\}` literally[\s\S]*?stays an error\./.exec(content)?.[0] ?? '';
-  // The two signs of the unsubstituted variable and what they mean, up to the
-  // sentence on a missing kit: `node` says "Cannot find module" for both cases.
-  const unsubstituted = /^[\s\S]*?the next case says\./.exec(bullet)?.[0] ?? '';
-  assert.match(unsubstituted, /^- A command that still shows `\$\{CLAUDE_SKILL_DIR\}` literally, or a kit path that starts at `\/\.\.\/`, means the variable was not substituted/,
+  // The bullet on the unsubstituted variable: its two signs, then when the kit
+  // counts as not installed. The next bullet records that header; the sentence
+  // before them makes every other failure an error.
+  const bullet = /- A command that still shows `\$\{CLAUDE_SKILL_DIR\}` literally[\s\S]*?at the resolved path\./.exec(content)?.[0] ?? '';
+  const signs = /^[\s\S]*?means the variable was not substituted\./.exec(bullet)?.[0] ?? '';
+  assert.match(signs, /^- A command that still shows `\$\{CLAUDE_SKILL_DIR\}` literally, or a kit path that starts at `\/\.\.\/`, means the variable was not substituted/,
     'the literal variable and a path that starts at /../ are the two signs');
-  assert.doesNotMatch(unsubstituted, /Cannot find module/, '"Cannot find module" alone is not a sign of the unsubstituted variable');
-  assert.match(unsubstituted, /the kit counts as not installed, not as an error to fix/, 'kit not installed, not an error');
-  assert.match(unsubstituted, /`Review package: none \(kit not installed\)` with the hint to update Claude Code to 2\.1\.69 or newer/,
+  assert.doesNotMatch(signs, /Cannot find module/, '"Cannot find module" alone is not a sign of the unsubstituted variable');
+  assert.match(content, /is an error, not a verdict: quote it and fix the base, the path or the install, except for the unsubstituted variable of the next case\./, 'kit not installed, not an error');
+  assert.match(bullet, /The kit counts as not installed in Claude Code before 2\.1\.69 \(the hint is to update it\)/,
     'the header value with the Claude Code hint');
-  const missing = bullet.slice(unsubstituted.length);
-  assert.match(missing, /With the path resolved, `node` answering "Cannot find module" for the kit's script means the kit folder is missing/,
+  assert.match(bullet, /and when `node` answers "Cannot find module" for the script at the resolved path\.$/,
     'Cannot find module with a resolved path is a missing kit');
-  assert.match(missing, /`Review package: none \(kit not installed\)`, with the install hint above/, 'with the plugin install hint');
+  const missing = /- Kit not installed, or `node --version` shows no Node 18 or newer:[\s\S]*?- A standalone audit/.exec(content)?.[0] ?? '';
+  assert.match(missing, /`Review package: none \(kit not installed\)` with the install hint above/, 'with the plugin install hint');
   assert.doesNotMatch(missing, /Claude Code/, 'and not the Claude Code hint');
-  assert.match(bullet, /Any other exit 1 without the marker stays an error\.$/, 'every other exit 1 without the marker is still an error');
+  assert.match(content, /any other failure \(exit 2, exit 1 without the marker, 127 when `node` is missing\) is an error/, 'every other exit 1 without the marker is still an error');
   const step1 = /1\. \*\*Review package\*\*[\s\S]*?2\. \*\*Spec\*\*/.exec(content)?.[0] ?? '';
-  assert.ok(step1.includes(bullet), 'the bullet sits in step 1');
+  assert.ok(bullet && step1.includes(bullet), 'the bullet sits in step 1');
 });
 
 // The same plugin serves OpenCode, Codex and Hermes, which never substitute the
@@ -177,15 +181,15 @@ test('the plugin edition reads an unsubstituted ${CLAUDE_SKILL_DIR} as the kit n
 // literal variable means "resolve the path and run again", not a missing kit.
 test('in OpenCode, Codex and Hermes the unsubstituted variable means resolving the kit path from the skill folder and running again, not a missing kit', () => {
   const content = flat(read(EDITIONS.shared));
-  const bullet = /- A command that still shows `\$\{CLAUDE_SKILL_DIR\}` literally[\s\S]*?stays an error\./.exec(content)?.[0] ?? '';
-  const unsubstituted = /^[\s\S]*?the next case says\./.exec(bullet)?.[0] ?? '';
+  const unsubstituted = /- A command that still shows `\$\{CLAUDE_SKILL_DIR\}` literally[\s\S]*?at the resolved path\./.exec(content)?.[0] ?? '';
   const codex = unsubstituted.indexOf(
-    'In OpenCode, Codex and Hermes the variable is never substituted: resolve the kit path relative to the directory of this SKILL.md and run the command again.');
+    'In OpenCode, Codex and Hermes it never is: resolve the kit path relative to the directory of this SKILL.md and run the command again.');
   assert.ok(codex !== -1, 'OpenCode, Codex and Hermes resolve the path relative to this SKILL.md and run the command again');
-  const notInstalled = unsubstituted.indexOf('the kit counts as not installed');
+  const notInstalled = unsubstituted.indexOf('The kit counts as not installed');
   assert.ok(notInstalled > codex, 'the OpenCode, Codex and Hermes rule comes before the kit is counted as not installed');
-  assert.match(unsubstituted.slice(codex, notInstalled), /run the command again\. In Claude Code before 2\.1\.69, or a host that does not know the variable, $/,
-    'only an old Claude Code or a host without the variable counts as the kit not installed');
+  assert.match(unsubstituted.slice(codex, notInstalled), /run the command again\. $/, 'nothing stands between the two sentences');
+  assert.match(unsubstituted.slice(notInstalled), /^The kit counts as not installed in Claude Code before 2\.1\.69 \(the hint is to update it\), in a host that does not know the variable, and when `node` answers "Cannot find module" for the script at the resolved path\.$/,
+    'only an old Claude Code, a host without the variable or a resolved path node cannot find counts as the kit not installed');
   assert.match(content, /\(in OpenCode, Codex and Hermes, the same path relative to the directory of this SKILL\.md\)/, 'the kit paragraph names the same OpenCode, Codex and Hermes path');
 });
 
@@ -201,7 +205,7 @@ test('the Critical Gate reads with git every file the package left out, and the 
     assert.ok(from !== -1 && to !== -1, `${edition}: step 3a`);
     steps[edition] = raw.slice(from, to);
     const step = flat(steps[edition]);
-    assert.match(step, /a `TRUNCATED` or `WITHHELD` list at its top/, `${edition}: both lists the package writes at its top`);
+    assert.match(step, /A `TRUNCATED` or `WITHHELD` list at the package's top names the file diffs it left out/, `${edition}: both lists the package writes at its top`);
     assert.match(step, /read each listed file with git before matching the catalog/, `${edition}: read before matching`);
     assert.match(step, /`git diff --no-textconv --no-ext-diff <base> -- <path>` \(`<base>` is the package's base\) for a tracked file/,`${edition}: a tracked file through git diff, without textconv or an external diff`);
     assert.match(step, /the file itself for an untracked one/, `${edition}: an untracked file read as it is`);
@@ -215,64 +219,50 @@ test('the Critical Gate reads with git every file the package left out, and the 
   assert.deepEqual(parityGaps(steps), [], 'step 3a reads the same in the three editions');
 });
 
-// A file under WITHHELD holds a line that looks like a secret, and the report
-// lands in `.vibeflow/audits/`, which a project may commit: the line is cited
-// by where it is and what matched, never by what it says.
-const WITHHELD_CITE =
-  'A line from a file listed under `WITHHELD` is cited, in the report and in its prompt pack, by its path, its line number and the rule it matched, never by its text: the report lives in `.vibeflow/audits/`, a folder the project may commit.';
+// A file under WITHHELD holds a line that looks like a secret, the package
+// takes out of its header a commit subject or a path that looks like one, and
+// the report and its prompt pack may be committed: step 3a says, in one
+// sentence, how each of these is cited, never by what it says. The sentence
+// names the report and its prompt pack itself, which is where findings are
+// written.
+const CITE_OPENING = 'What the package held back is cited, never quoted, in the report and its prompt pack, which the project may commit:';
+const WITHHELD_CITE = "a `WITHHELD` file's line by its path, line number and the rule it matched, never by its text;";
+const HEADER_CITE = 'a commit shown without a subject by its short hash, never by its subject; a path the package took out by the package section where its note appears, never by its name,';
+const PATHLESS_LINE_CITE = 'and a line of that file by that section and its line number, never by its path.';
+const CITE = `${CITE_OPENING} ${WITHHELD_CITE} ${HEADER_CITE} ${PATHLESS_LINE_CITE}`;
+const gateRead = (raw) => {
+  const from = raw.indexOf(GATE_READ[0]);
+  const to = raw.indexOf(GATE_READ[1], from);
+  return from === -1 || to === -1 ? '' : flat(raw.slice(from, to));
+};
 
-// The citing rules are said once, in step 3a, and the findings rules send the
-// writer of a finding line there.
-const CITE_POINTER = /What the package withheld or took out is cited as step 3a says\./;
-
-test('a withheld line is cited by path, line and rule, never by its text, in step 3a, and where findings are written points there', () => {
+test('a withheld line is cited by path, line and rule, never by its text, in step 3a, which names the report and its prompt pack', () => {
   forEachEdition((content, edition, raw) => {
-    const from = raw.indexOf(GATE_READ[0]);
-    const to = raw.indexOf(GATE_READ[1], from);
-    assert.ok(flat(raw.slice(from, to)).includes(WITHHELD_CITE), `${edition}: step 3a says how to cite a withheld line`);
-    const findings = /## Findings\n([\s\S]*?)\n## Output format/.exec(raw)?.[1] ?? '';
-    assert.ok(findings, `${edition}: the findings section`);
-    assert.match(flat(findings), CITE_POINTER, `${edition}: the findings rules point at step 3a`);
-    assert.equal(count(content, WITHHELD_CITE), 1, `${edition}: the sentence, word for word, in step 3a only`);
+    const step = gateRead(raw);
+    assert.ok(step.includes(`${CITE_OPENING} ${WITHHELD_CITE}`), `${edition}: step 3a says how to cite a withheld line`);
+    assert.match(CITE_OPENING, /in the report and its prompt pack/, 'the rule covers where findings are written');
+    assert.equal(count(content, CITE), 1, `${edition}: the sentence, word for word, in step 3a only`);
   });
 });
 
-// The package also takes out of its header a commit subject or a path that
-// looks like a secret, leaving a note in its place. An auditor who reads that
-// commit with git sees the subject, so the report names the commit by its
-// short hash and the path by the package section that carries the note.
-const HEADER_CITE =
-  'The same goes for what the package took out of its header: a commit it shows without a subject is cited by its short hash, never by its subject, and a path it took out is cited by the package section where the note in its place appears, never by its name.';
-
-test('a commit shown without its subject is cited by its short hash, and a path taken out by the package section of its note, in step 3a, and where findings are written points there', () => {
+test('a commit shown without its subject is cited by its short hash, and a path taken out by the package section of its note, in step 3a', () => {
   forEachEdition((content, edition, raw) => {
-    const from = raw.indexOf(GATE_READ[0]);
-    const to = raw.indexOf(GATE_READ[1], from);
-    const step = flat(raw.slice(from, to));
-    const findings = flat(/## Findings\n([\s\S]*?)\n## Output format/.exec(raw)?.[1] ?? '');
-    assert.match(step, /a commit it shows without a subject is cited by its short hash, never by its subject/, `${edition}: step 3a cites a commit by its short hash`);
-    assert.match(step, /a path it took out is cited by the package section where the note in its place appears, never by its name/, `${edition}: step 3a cites a path by the section of its note`);
+    const step = gateRead(raw);
+    assert.match(step, /a commit shown without a subject by its short hash, never by its subject/, `${edition}: step 3a cites a commit by its short hash`);
+    assert.match(step, /a path the package took out by the package section where its note appears, never by its name/, `${edition}: step 3a cites a path by the section of its note`);
     assert.ok(step.includes(`${WITHHELD_CITE} ${HEADER_CITE}`), `${edition}: step 3a follows the withheld-line rule with the header rule, word for word`);
-    assert.match(findings, CITE_POINTER, `${edition}: the findings rules point at step 3a`);
-    assert.equal(count(content, HEADER_CITE), 1, `${edition}: the sentence, word for word, in step 3a only`);
+    assert.ok(step.includes(CITE), `${edition}: under the opening that names the report and its prompt pack`);
   });
 });
 
 // A file whose path the package took out falls under both rules: the
 // withheld-line rule cites a line by its path, the header rule never names
 // that path. Its lines are cited by the section of the note and the line.
-const PATHLESS_LINE_CITE =
-  'A line of a file whose path the package took out is cited by the package section where the note on that path appears and by its line number, never by its path.';
-
 test('a line of a file whose path the package took out is cited by the section of the note and its line number, never by its path', () => {
   forEachEdition((content, edition, raw) => {
-    const from = raw.indexOf(GATE_READ[0]);
-    const to = raw.indexOf(GATE_READ[1], from);
-    const step = flat(raw.slice(from, to));
-    const findings = flat(/## Findings\n([\s\S]*?)\n## Output format/.exec(raw)?.[1] ?? '');
+    const step = gateRead(raw);
     assert.ok(step.includes(`${HEADER_CITE} ${PATHLESS_LINE_CITE}`), `${edition}: step 3a follows the header rule with the rule for a line of such a file, word for word`);
-    assert.match(findings, CITE_POINTER, `${edition}: the findings rules point at step 3a`);
-    assert.equal(count(content, PATHLESS_LINE_CITE), 1, `${edition}: the sentence, word for word, in step 3a only`);
+    assert.equal(count(content, PATHLESS_LINE_CITE), 1, `${edition}: the clause, word for word, in step 3a only`);
   });
 });
 
@@ -303,7 +293,7 @@ test('the report carries the loop header, a pending verdict until the last stage
     assert.match(content, /last write sets `Stage: final`/, `${edition}: the last write sets Stage: final`);
     assert.match(content, /stay literally in English[^.]*`watch-round\.mjs`[^.]*`stats`/i,
       `${edition}: header labels stay literal in English, with the reason`);
-    assert.match(content, /`Independence: same session`[^.]*instead of refusing/i, `${edition}: same session is recorded, not refused`);
+    assert.match(content, /`Independence: same session`[^.]*never refused/i, `${edition}: same session is recorded, not refused`);
   });
 });
 
@@ -365,19 +355,28 @@ test('a sabotage is recorded before it is applied, a retry restores it first, an
 // A file the package lists under WITHHELD holds a line that looks like a
 // secret. A sabotage copy inside the project would bring that whole file back
 // into a folder a project may commit, so the copy lives outside the project.
-const SABOTAGE_STEP = /6\. \*\*Sabotage, only in risk code\*\*[\s\S]*?7\. \*\*Probes\*\*/;
-const RETRY_RULE = /When a report that a dead\s+attempt left is already at that path[\s\S]*?\n\n/;
+// Steps 6 and 7, and the retry rule, live in two places: a part in the SKILL.md
+// and the rest in the kit file it points at. Each is read as every occurrence
+// joined, the SKILL.md's first; the kit path is written as `<kit>` for parity.
+const SABOTAGE_STEP = /6\. \*\*Sabotage, only in risk code\*\*[\s\S]*?(?=7\. \*\*Probes\*\*)/g;
+const PROBES_STEP = /7\. \*\*Probes\*\*[\s\S]*?(?=8\. When|## Report lines|$)/g;
+const RETRY_RULE = /When a report that a dead\s+attempt left is already at (?:that|the report's) path[\s\S]*?\n\n/g;
+const every = (text, pattern) => [...text.matchAll(pattern)].map((m) => m[0]).join('\n');
+const kitless = (text, edition) => text.split(AUDIT_EDITIONS[edition].kit).join('<kit>');
+// The report template: the SKILL.md's, then the lines only steps 6 and 7 write.
+const templateSection = (raw, pattern) => [fenceAfter(raw, '## Output format'), fenceAfter(raw, '## Report lines')]
+  .map((fence) => pattern.exec(fence)?.[1]).filter(Boolean).join('\n');
 
 test('the sabotage copy lives in a temporary folder outside the project, is deleted once restored, and a retry without it restores from git by the same hash', () => {
   const steps = {};
   const retries = {};
   forEachEdition((content, edition, raw) => {
-    const step6 = SABOTAGE_STEP.exec(content)?.[0] ?? '';
+    const step6 = every(content, SABOTAGE_STEP);
     assert.match(step6, /The copy goes to a temporary folder created for this audit outside the project \(`mktemp -d` on macOS and Linux, a new folder under the user's `TEMP` folder on Windows\), never to `\.vibeflow\/` or any other folder of the project, so no `git add` reaches it/,
       `${edition}: the copy goes to a temporary folder outside the project`);
     assert.match(step6, /once the restored file matches the hash, mark it restored and delete its copy; after the last restore, delete the temporary folder, and the report says both were deleted/i,
       `${edition}: the copy and its folder are deleted after the checked restore, and the report says so`);
-    const retry = flat(RETRY_RULE.exec(raw)?.[0] ?? '');
+    const retry = flat(every(raw, RETRY_RULE));
     assert.match(retry, /restore every sabotage it records as in progress \(step 6\) before anything else, from its copy, comparing the hash/,
       `${edition}: a retry restores from the copy first`);
     assert.match(retry, /When the copy is gone \(a restart empties the temporary folder\), read the file's version in git with `git show HEAD:<path>` and compare its hash with the hash the report recorded before writing anything: only when they match, write that version over the file\./,
@@ -394,16 +393,15 @@ test('the sabotage copy lives in a temporary folder outside the project, is dele
       .filter((sentence) => /\bcop(y|ies)\b/i.test(sentence) && /\.vibeflow\//.test(sentence))
       .filter((sentence) => !/never to `\.vibeflow\/` or any other folder of the project/.test(sentence));
     assert.deepEqual(intoProject, [], `${edition}: no sentence puts a sabotage copy under .vibeflow/`);
-    const template = fenceAfter(raw, '## Output format');
-    const sabotage = /### Sabotage\n([\s\S]*?)\n### Probes/.exec(template)?.[1] ?? '';
+    const sabotage = templateSection(raw, /### Sabotage\n([\s\S]*?)\n### Probes/);
     assert.ok(sabotage.split('\n').some((line) => line.includes('copy: <temporary folder>/<copy>')),
       `${edition}: the template records the copy in the temporary folder`);
     assert.deepEqual(sabotage.split('\n').filter((line) => line.includes('— in progress —')),
       ['- <file:line> — in progress — <the wrong change> — copy: <temporary folder>/<copy> — sha256 <hash> (until restored)'],
       `${edition}: the template's in-progress line records the place and the wrong change before the copy and the hash`);
     assert.ok(!/\.vibeflow\//.test(sabotage), `${edition}: the template puts no copy under .vibeflow/`);
-    steps[edition] = SABOTAGE_STEP.exec(raw)?.[0] ?? '';
-    retries[edition] = RETRY_RULE.exec(raw)?.[0] ?? '';
+    steps[edition] = kitless(every(raw, SABOTAGE_STEP), edition);
+    retries[edition] = kitless(every(raw, RETRY_RULE), edition);
   });
   assert.deepEqual(parityGaps(steps), [], 'the sabotage step reads the same in the three editions');
   assert.deepEqual(parityGaps(retries), [], 'the retry rule reads the same in the three editions');
@@ -421,13 +419,13 @@ test('a standalone audit writes the probe file and sabotages only with --probes;
     assert.match(content, /standalone audit \(no loop briefing\)[^.]*writes the probe file and sabotages only with `--probes`/i,
       `${edition}: the rule, with what makes an audit standalone`);
     assert.match(content, /loop part \(briefing present\) runs both/i, `${edition}: a loop part runs both as written`);
-    const step6 = /6\. \*\*Sabotage, only in risk code\*\*[\s\S]*?7\. \*\*Probes\*\*/.exec(content)?.[0] ?? '';
+    const step6 = every(content, SABOTAGE_STEP);
     assert.match(step6, /standalone audit without `--probes`[^.]*records? `Sabotage: skipped \(standalone audit; --probes runs it\)`[^.]*skips? the stage/i,
       `${edition}: without --probes, sabotage is skipped and recorded`);
     assert.match(step6, /With `--probes`, a standalone audit sabotages only files without uncommitted changes/,
       `${edition}: the uncommitted-files rule holds inside --probes`);
-    const step7 = /7\. \*\*Probes\*\*[\s\S]*?8\. When/.exec(content)?.[0] ?? '';
-    assert.match(step7, /standalone audit without `--probes` writes no probe file[^.]*lists? under `### Probes` the probe cases it would write, as code/i,
+    const step7 = every(content, PROBES_STEP);
+    assert.match(step7, /standalone audit without `--probes`, or an audit without that file, writes no probe file[^.]*lists? under `### Probes` the probe cases it would write, as code/i,
       `${edition}: without --probes, the probe cases are listed as code instead of written`);
     const template = fenceAfter(raw, '## Output format');
     const sabotage = /### Sabotage\n([\s\S]*?)\n### Probes/.exec(template)?.[1] ?? '';
@@ -435,7 +433,7 @@ test('a standalone audit writes the probe file and sabotages only with --probes;
       `${edition}: the template carries the skipped line`);
     const probes = /### Probes\n([\s\S]*?)\n### Follow-ups/.exec(template)?.[1] ?? '';
     assert.match(probes, /would write \(standalone, no `--probes`\)/, `${edition}: the template carries the listed probe case`);
-    const reaudit = /## Re-audit mode[\s\S]*?## Consolidation mode/.exec(content)?.[0] ?? '';
+    const reaudit = /# Re-audit mode[\s\S]*?# Consolidation mode/.exec(content)?.[0] ?? '';
     assert.match(reaudit, /standalone re-audit follows the `--probes` rule/i, `${edition}: the re-audit follows the same rule`);
   });
 });
@@ -535,7 +533,7 @@ const assertAffirmative = (sentence, edition) => {
 // fails. Step 7 has the auditor run it once without the marker, before marking
 // it, and carry that failure into the report.
 function checkSkipRun(content, edition) {
-  const step7 = /7\. \*\*Probes\*\*[\s\S]*?8\. When/.exec(content)?.[0] ?? '';
+  const step7 = every(content, PROBES_STEP);
   const sentence = step7.split(/(?<=\.)\s+/).find((s) => /\bskip marker\b/i.test(s) && /\bwithout (the|its) marker\b/i.test(s));
   assert.ok(sentence, `${edition}: step 7 has no sentence that runs a probe under a skip marker without it`);
   assert.match(sentence, /\brun\b[^.]*\bwithout (the|its) marker\b/i, `${edition}: the probe runs without the marker`);
@@ -559,7 +557,7 @@ test('a probe under a skip marker runs once without it before it is marked, and 
 // expected-failure probe reports through its marker. So the finding closes only
 // when the probe passes without the marker.
 function checkReauditClose(content, edition) {
-  const reaudit = /## Re-audit mode[\s\S]*?## Consolidation mode/.exec(content)?.[0] ?? '';
+  const reaudit = /# Re-audit mode[\s\S]*?# Consolidation mode/.exec(content)?.[0] ?? '';
   const sentence = reaudit.split(/(?<=\.)\s+/).find((s) => /\bmarker\b/i.test(s) && /\bproof\b/i.test(s));
   assert.ok(sentence, `${edition}: the re-audit says nothing of a probe still under its marker`);
   assert.match(sentence, /\bskip\b/i, `${edition}: the skip marker is named`);
@@ -625,7 +623,7 @@ test('the B3a and B3b cases turn down every generated negation, withdrawal or pe
 
 test('the re-audit number is the fix round, and new probes go to the audit\'s probe file', () => {
   forEachEdition((content, edition) => {
-    const reaudit = /## Re-audit mode[\s\S]*?## Consolidation mode/.exec(content)?.[0] ?? '';
+    const reaudit = /# Re-audit mode[\s\S]*?# Consolidation mode/.exec(content)?.[0] ?? '';
     assert.match(reaudit, /`<n>` is the fix round \(the briefing's number; standalone, one more than the re-audit reports already there\)/,
       `${edition}: where <n> comes from`);
     assert.match(reaudit, /appends? its new probes to the audit's probe file/i, `${edition}: new probes go to the audit's probe file`);
@@ -634,7 +632,7 @@ test('the re-audit number is the fix round, and new probes go to the audit\'s pr
 
 test('audit --reaudit audits the fix diff only and writes its own report', () => {
   forEachEdition((content, edition) => {
-    const reaudit = /## Re-audit mode[\s\S]*?## Consolidation mode/.exec(content)?.[0] ?? '';
+    const reaudit = /# Re-audit mode[\s\S]*?# Consolidation mode/.exec(content)?.[0] ?? '';
     assert.match(reaudit, /`--reaudit <round-commit>`/, `${edition}: --reaudit flag`);
     assert.match(reaudit, /review-package\.mjs <project root> <round-commit>/, `${edition}: the package starts at the round commit`);
     assert.match(reaudit, /the fix diff only/i, `${edition}: fix diff only`);
@@ -723,19 +721,25 @@ test('the existing audit contracts still match in every edition', () => {
 // first marker to the end of its last. Four of them carry no host path and
 // read the same in the three editions, byte for byte; the hotfix docs line
 // names each host's paths, so only its structure is checked.
+// The Rules Catalog closes the SKILL.md, apart from items b to d of step 3, and
+// the consolidation mode lives in the kit file the steps' opening points at;
+// blocks are read with the kit path written as `<kit>`.
 const PROTECTED = {
-  'consolidate-hotfixes intro': ['With `--consolidate-hotfixes` in the input', 'jump to Consolidation mode below.'],
-  'Critical Gate catalog, overrides and verdict mapping': ['b. **Match each changed line', 'treat it as an override.'],
+  'consolidate-hotfixes intro': ['With `--consolidate-hotfixes`, read', 'instead of the steps below.'],
+  'Critical Gate matching, overrides and verdict mapping': ['b. **Match each changed line', '| INFO | a note |'],
+  'Critical Gate catalog': ['## Rules Catalog', 'treat it as an override.'],
   'verdict table': ['## Verdict table', 'outside this table changes it.'],
   'hotfix docs line': ['When `.vibeflow/hotfixes/` holds hotfix docs', 'no line.'],
-  'consolidation mode': ['## Consolidation mode — `--consolidate-hotfixes`', 'Sections with nothing to list are omitted.'],
+  'consolidation mode': ['# Consolidation mode: `--consolidate-hotfixes`', 'Sections with nothing to list are omitted.'],
 };
 const SAME_IN_ALL = [
   'consolidate-hotfixes intro',
-  'Critical Gate catalog, overrides and verdict mapping',
+  'Critical Gate matching, overrides and verdict mapping',
+  'Critical Gate catalog',
   'verdict table',
   'consolidation mode',
 ];
+const protectedText = (edition) => kitless(auditAsRead(edition), edition);
 
 // The block's text, or the reason the file has no single well-formed block.
 function protectedBlock(raw, [start, end]) {
@@ -762,7 +766,7 @@ function parityGaps(texts) {
 }
 
 test('protected blocks: the parity check catches a one-byte change in one edition', () => {
-  const raw = read(EDITIONS.shared);
+  const raw = protectedText('shared');
   for (const name of SAME_IN_ALL) {
     const { text } = protectedBlock(raw, PROTECTED[name]);
     assert.ok(text, `sample: shared block "${name}" found`);
@@ -780,7 +784,8 @@ test('protected blocks: the parity check catches a one-byte change in one editio
 });
 
 test('protected blocks: each one starts once and ends in every edition', () => {
-  forEachEdition((content, edition, raw) => {
+  forEachEdition((content, edition) => {
+    const raw = protectedText(edition);
     for (const [name, markers] of Object.entries(PROTECTED)) {
       const { problem } = protectedBlock(raw, markers);
       assert.equal(problem, undefined, `${edition}: block "${name}" ${problem}`);
@@ -790,7 +795,7 @@ test('protected blocks: each one starts once and ends in every edition', () => {
 
 test('protected blocks: the Critical Gate and --consolidate-hotfixes read byte for byte the same in the three editions', () => {
   for (const name of SAME_IN_ALL) {
-    const texts = Object.fromEntries(Object.entries(EDITIONS).map(([edition, path]) => [edition, protectedBlock(read(path), PROTECTED[name]).text]));
+    const texts = Object.fromEntries(Object.keys(EDITIONS).map((edition) => [edition, protectedBlock(protectedText(edition), PROTECTED[name]).text]));
     assert.deepEqual(parityGaps(texts), [], `block "${name}" drifted between editions`);
   }
 });
