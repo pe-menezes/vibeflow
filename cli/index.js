@@ -470,6 +470,17 @@ function blockState(pending, recorded, files, present) {
   return null;
 }
 
+// What the pending marker says the run that stopped decided, read as data and never run: `block`
+// is the state of the block it read (its line `block: first`, null as blockState gives it, or
+// `block: recorded`, `block: unrecorded`), `team` whether its line is `mode: team`. Only those
+// whole lines count: a marker with none of them (empty, cut, written by hand, CRLF line ends)
+// leaves `block` undefined, and the state of the block is read from the signals, as before.
+function pendingNote(text) {
+  const lines = text.split('\n');
+  const block = ['first', 'recorded', 'unrecorded'].find((state) => lines.includes(`block: ${state}`));
+  return { block: block === 'first' ? null : block, team: lines.includes('mode: team') };
+}
+
 // The kit's files, or null when the base has no manifest (404): a base published before the
 // kit, or a mirror without it, still installs the edition. A manifest that is there but
 // malformed throws, so nothing is written from a list nobody can trust.
@@ -667,7 +678,8 @@ function upsertDelimitedBlock(existing, newBlock, legacyMarker) {
 // arguments (the suite runs it alone, test/cli-gitignore-reinstall.test.mjs): `marker` is the
 // marker line, `shared` and `since` the edition's entries of GITIGNORE_UPDATES, `installed` says
 // whether the edition was installed when the install began (recorded, or an install from before
-// the record with every file there: blockState), and `recorded` whether it was recorded. Marker line
+// the record with every file there: blockState, or what the pending marker of a run that stopped
+// says: pendingNote), and `recorded` whether it was recorded. Marker line
 // absent → the whole block is appended, after a line end when the file's last line has none,
 // with the file's line end (CRLF when its first line ends so), and every byte before it stays.
 // Marker line present → only the candidates the file does not have yet (anywhere, as a whole
@@ -899,14 +911,25 @@ async function main() {
     }
   }
 
+  // A stopped install's marker holds the state of the block its run read, which the run that
+  // finishes it keeps: the files that run wrote say nothing of what was there before it.
   const pending = pendingOf(editionKey);
-  const gitignoreState = blockState(existsSync(join(cwd, pending)), Boolean(registry[editionKey]), edition.files.map((file) => file.dest), (dest) => existsSync(join(cwd, dest)));
+  let note = { block: undefined, team: false };
+  if (existsSync(join(cwd, pending))) {
+    try {
+      note = pendingNote(readFileSync(join(cwd, pending), 'utf-8'));
+    } catch {
+      // A marker that cannot be read says nothing: the signals decide.
+    }
+  }
+  const gitignoreState = note.block !== undefined ? note.block : blockState(existsSync(join(cwd, pending)), Boolean(registry[editionKey]), edition.files.map((file) => file.dest), (dest) => existsSync(join(cwd, dest)));
   if (!force) {
+    const teamFlag = team ? ' --team' : '';
     const teamNotApplied = `--team was not applied: an install that is there changes only with --force. For a team that uses Vibeflow, run npx setup-vibeflow@latest --${editionKey} --team --force.`;
     const recorded = registry[editionKey];
     const found = installState(existsSync(join(cwd, pending)), recorded, edition.files.map((file) => file.dest), (dest) => existsSync(join(cwd, dest)), Boolean(markerLegacyPath && existsSync(markerLegacyPath)));
     if (found.state === 'unfinished') {
-      log(pc.red('x'), `An earlier install of Vibeflow for ${edition.name} stopped part way: ${pending} is still there, and it goes only once the install is recorded. Run the installer again with --force to finish it.`);
+      log(pc.red('x'), `An earlier install of Vibeflow for ${edition.name} stopped part way: ${pending} is still there, and it goes only once the install is recorded. Run npx setup-vibeflow@latest --${editionKey}${team || note.team ? ' --team' : ''} --force to finish it.`);
       console.log('');
       process.exit(1);
     }
@@ -920,7 +943,7 @@ async function main() {
     }
     if (found.state === 'recorded-partial') {
       const version = recorded.version || 'unknown';
-      log(pc.red('x'), `${found.missing} of ${found.total} files of the ${edition.name} edition are missing, though ${REGISTRY} records Vibeflow ${version} for it. Run npx setup-vibeflow@latest --${editionKey} --force to bring them back.`);
+      log(pc.red('x'), `${found.missing} of ${found.total} files of the ${edition.name} edition are missing, though ${REGISTRY} records Vibeflow ${version} for it. Run npx setup-vibeflow@latest --${editionKey}${teamFlag} --force to bring them back.`);
       console.log('');
       process.exit(1);
     }
@@ -931,7 +954,7 @@ async function main() {
       process.exit(0);
     }
     if (found.state === 'partial') {
-      log(pc.red('x'), `${found.missing} of ${found.total} files of the ${edition.name} edition are missing and there is no record of the install: an older version of Vibeflow, which installed fewer files, or an install that stopped part way. Run npx setup-vibeflow@latest --${editionKey} --force to bring it up to date.`);
+      log(pc.red('x'), `${found.missing} of ${found.total} files of the ${edition.name} edition are missing and there is no record of the install: an older version of Vibeflow, which installed fewer files, or an install that stopped part way. Run npx setup-vibeflow@latest --${editionKey}${teamFlag} --force to bring it up to date.`);
       console.log('');
       process.exit(1);
     }
@@ -1146,9 +1169,11 @@ async function main() {
 
   // The writes. The pending marker goes first, so the first one after it that fails ends the
   // install with exit 1, no record and the marker left, and the next run without --force sees an
-  // install that stopped part way. The marker itself failing leaves no file written.
+  // install that stopped part way. The marker itself failing leaves no file written. Under its
+  // first line, for the run that finishes the install: the state of the block this run read
+  // (pendingNote) and the mode asked.
   try {
-    writeInside(root, cwd, pending, `An install of Vibeflow for ${edition.name} started here and has not finished. Run the installer again with --force to finish it.\n`);
+    writeInside(root, cwd, pending, `An install of Vibeflow for ${edition.name} started here and has not finished. Run the installer again with --force to finish it.\nblock: ${gitignoreState || 'first'}\nmode: ${team ? 'team' : 'alone'}\n`);
   } catch (err) {
     log(pc.red('x'), `${pending} — ${err.message}`);
     log(pc.red('x'), 'No file was written. Fix what the line above names, then run the installer again.');

@@ -191,10 +191,15 @@ OpenCode. Its npm page is [`cli/README.md`](../cli/README.md).
   entry kept) is a first install: the installer installs without `--force`
   and, without `--team`, writes the `.gitignore` block.
 - **An unfinished install.** While it writes, the installer keeps
-  `.vibeflow/install.<edition>.pending`, and removes it once the install is
+  `.vibeflow/install.<edition>.pending`, which holds what the run found of the
+  `.gitignore` block and the mode asked, and removes it once the install is
   recorded. If a write fails, the install exits 1 and the file stays, so the
-  next run without `--force` says the install stopped part way and exits 1.
-  `--force` finishes it.
+  next run without `--force` says the install stopped part way, exits 1 and
+  names the command that finishes it, with `--team` when the run that stopped
+  had it. `--force` finishes it and treats the block as the run that stopped
+  found it: a first install that stopped in a clone that carries the record
+  still gets the block. A pending file without those lines, as an older
+  installer left it, is read from what is in the project.
 - **`--force`.** It reinstalls the edition from the latest release,
   overwriting the files it installs, and finishes an install that stopped part
   way.
