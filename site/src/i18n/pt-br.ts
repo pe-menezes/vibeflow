@@ -57,7 +57,7 @@ export default {
   oracleHomeSubtitle: 'Revise o que o código faz sem ler linha por linha.',
   oracleHomeSpec: 'Aprove as regras na spec, que descreve o que o código deve fazer. Cada regra é uma frase com fonte e limites.',
   oracleHomeTest: 'O agente prova cada regra com um teste.',
-  oracleHomeAudit: 'A auditoria quebra o código de propósito e confere se o teste pega a alteração.',
+  oracleHomeAudit: 'No loop, ou com --probes, a auditoria quebra o código de propósito e confere se um teste pega a alteração.',
   oracleHomeReport: 'O relatório mostra a prova de cada regra.',
   oracleHomeLink: 'Acompanhe uma regra do carrinho da spec ao relatório',
 
@@ -132,7 +132,7 @@ export default {
   loopStep3Title: 'Audit',
   loopStep3Desc: 'Confere em outra sessão nova.',
   loopStep4Title: 'Consertos',
-  loopStep4Desc: 'No máximo duas rodadas.',
+  loopStep4Desc: 'Até duas rodadas. A terceira pede o seu OK.',
   loopStep5Title: 'Pull request',
   loopStep5Desc: 'Abre com a evidência. O merge é seu.',
   loopOnTitle: 'Como liga',
@@ -346,7 +346,7 @@ export default {
   claudeCliLabel: 'Terminal (CLI)',
   editionsLoopKit: 'O `--loop` usa o kit do loop, um conjunto de scripts. No Codex, no Claude Code e no Hermes ele já vem no plugin. No Cursor, no Copilot e no OpenCode o instalador copia o kit para o projeto. Quem instalou no Cursor ou no Copilot antes do instalador 0.17.0 roda de novo com `--force`.',
   editionsHermesScan: 'No Hermes, a instalação pode parar com um aviso de segredo. É alarme falso. O verificador do Hermes lê, no README do kit, o trecho que descreve o detector de segredos do Vibeflow e o toma por um segredo de verdade. `--force` conclui a instalação.',
-  editionsGitDisclaimer: 'Por padrão o instalador adiciona os arquivos instalados e a pasta `.vibeflow/` ao `.gitignore`, então não entram no commit. Remova o bloco "Vibeflow" do `.gitignore` se quiser versionar no git. Se versionar a `.vibeflow/`, deixe a `.vibeflow/reviews/` de fora, porque ela guarda material de trabalho: os pacotes de revisão, refeitos a cada auditoria, e o corpo do PR.',
+  editionsGitDisclaimer: 'Por padrão o instalador acrescenta ao `.gitignore` um bloco que deixa os arquivos instalados e a `.vibeflow/` fora do git. Se o repositório é seu, ou o seu time usa o Vibeflow, instale com `--team` (`--team --force` sobre uma instalação que já existe): a edição e a base de conhecimento vão para o git, e o `.vibeflow/.gitignore` deixa de fora os PRDs, as specs, as auditorias e os pacotes de revisão de cada feature.',
   copied: 'Copiado!',
   copyLabel: 'Copiar',
 
@@ -444,7 +444,7 @@ export default {
   cmdImplementLoopStop: 'Sem o kit, ou sem Node.js 18 ou mais novo, o loop para antes da fase 0, diz o que instalar e lembra que o implement sem --loop continua rodando.',
   cmdImplementLoopLink: 'Como funciona o loop de execução →',
   cmdImplementOutput: 'Alterações de código dentro do escopo e budget, com relatório de verificação do DoD.',
-  cmdImplementNote: 'Budget é limite rígido. Anti-escopo é sagrado.',
+  cmdImplementNote: 'O implement para antes de passar do budget ou de entrar no anti-escopo. Ir além de qualquer um pede uma aprovação registrada; sem ela, a auditoria dá no máximo PARTIAL.',
 
   // prompt-pack
   cmdPromptPackDesc: 'Gera um prompt auto-contido para um coding agent em sessão separada. O agent recebe tudo que precisa: padrões, convenções, caminhos de arquivos, comandos de teste. Quando o DoD traz Rules:, o prompt leva as regras como estão e explica ao agente como prová-las com um oracle. Zero contexto externo.',
@@ -457,11 +457,11 @@ export default {
   // audit
   cmdAuditDesc: 'Audita a implementação contra a spec em duas dimensões: compliance de DoD (cada check pass/fail com evidência) e compliance de padrões (convenções seguidas ou desvios anotados). Lê a mudança de um pacote de revisão e testa os cenários. Confere a prova de cada regra em Rules: e registra o resultado em ### Rules. Funciona melhor numa sessão separada da implementação.',
   cmdAuditUsage: '/vibeflow:audit <arquivo de spec ou feature> [--package <path>] [--base <ref>] [--reaudit <round-commit>] [--probes] | --consolidate-hotfixes',
-  cmdAuditVerdictPass: 'PASS: todos os DoD checks passam, padrões seguidos, testes passam, gate limpo e nenhum defect ou risk-gap aberto.',
-  cmdAuditVerdictPartial: 'PARTIAL: alguns checks passam, gaps identificados com detalhes específicos.',
-  cmdAuditVerdictFail: 'FAIL: DoD não atendido, testes falhando, finding CRITICAL/HIGH do Critical Gate sem justificativa, ou pacote vazio onde se esperava mudança. Testes falhando = FAIL automático independente dos outros checks.',
+  cmdAuditVerdictPass: 'PASS: nenhum dos casos de FAIL ou PARTIAL se aplica. DoD atendido, padrões seguidos ou desvios justificados, nenhum teste falhando que não tenha sido mostrado com a mesma falha na base, nenhum finding do gate acima de INFO sem override, nada além do budget ou do anti-escopo sem aprovação e nenhum defect ou risk-gap aberto.',
+  cmdAuditVerdictPartial: 'PARTIAL: WARNING do gate sem override, mais arquivos que o budget ou item do anti-escopo feito sem aprovação registrada, desvio de padrão ou convenção sem justificativa, ou defect ou risk-gap aberto.',
+  cmdAuditVerdictFail: 'FAIL: nada a auditar onde se esperava mudança, finding CRITICAL ou HIGH do Critical Gate sem override, teste que falha agora e não foi mostrado com a mesma falha na base, check do DoD não atendido, ou check do DoD ou padrão que não dá para verificar. Quando FAIL e PARTIAL se aplicam juntos, vale FAIL.',
   cmdAuditPackage: 'O audit lê a mudança de um arquivo só, para que a revisão e o Critical Gate julguem o mesmo diff. Com --package <path>, lê esse pacote; sem ele, monta um em .vibeflow/reviews/<feature-slug>-round-0.md a partir de --base <ref> quando dado, senão do merge-base com a branch padrão (ou de HEAD, para trabalho não commitado na branch padrão). O diff vai dessa base até a árvore de trabalho, então os commits da branch e o que não foi commitado são julgados juntos. Com --package, --base ou --reaudit, ou numa parte do loop, pacote vazio termina em FAIL ("nothing to audit"). No audit rodado à mão sem diff para empacotar, ou sem o kit ou sem Node.js 18+, não há pacote, e o relatório grava Review package: none (<motivo>).',
-  cmdAuditReaudit: 'Confere uma rodada de conserto só no diff dela: roda a suíte e as sondas do audit, fecha ou mantém cada finding aberto e procura defeito novo só no diff do conserto.',
+  cmdAuditReaudit: 'Confere uma rodada de conserto só no diff dela: passa o Critical Gate no diff do conserto primeiro, depois roda a suíte e as sondas do audit, fecha ou mantém cada finding aberto e procura defeito novo só no diff do conserto.',
   cmdAuditProbes: 'Escreve testes de comportamento no padrão do projeto, com a mesma pasta, a mesma forma de nomear arquivos e a mesma ferramenta de testes. Roda a etapa de sabotage no código de risco e faz testes de mutation no código coberto pelas regras da spec. Depois de cada mudança proposital, restaura o original a partir de uma cópia conferida por hash e registra o resultado de cada regra em ### Rules. Numa auditoria avulsa, os testes extras de comportamento, a etapa de sabotage e os testes de mutation só rodam com --probes. Sem essa opção, o relatório lista os testes propostos como código e registra Sabotage: skipped. Se a spec não tem Rules:, a etapa de sabotage cobre só o código de risco.',
   cmdAuditSeverity: 'Todo finding tem severidade (defect, risk-gap, low), causa e confiança. Um defect ou risk-gap aberto segura o veredicto abaixo de PASS seja qual for a confiança, então espere PARTIAL onde a 1.15 dava PASS. Um finding low vai para ### Follow-ups e não bloqueia.',
   cmdAuditConsolidate: 'O alvo vira .vibeflow/hotfixes/ em vez de uma spec: re-executa os checks do DoD e o teste de regressão de cada doc contra o código atual e classifica como still-holds, promote ou regressed. Sem veredicto PASS/PARTIAL/FAIL.',
@@ -559,7 +559,7 @@ export default {
   anatomyLoopBriefings: 'um briefing por rodada do loop.',
   anatomyLoopProgress: 'o progresso do executor e de cada rodada de conserto.',
   anatomyLoopReviews: 'os pacotes de revisão e o corpo do PR.',
-  anatomyLoopGit: 'Commite a `.vibeflow/` no git, menos `reviews/`, que guarda material de trabalho: os pacotes de revisão, refeitos a cada auditoria, e o corpo do PR. Acrescente `.vibeflow/reviews/` ao `.gitignore`. (Nas instalações do Cursor, do Copilot e do OpenCode, o instalador já põe a `.vibeflow/` inteira no `.gitignore`.)',
+  anatomyLoopGit: 'Num repositório seu, ou de um time que usa o Vibeflow, commite a base de conhecimento e deixe estas pastas de fora, menos o `loop/config.md`: o `.vibeflow/.gitignore` que o `analyze` grava faz isso. Se o seu time não adotou o Vibeflow, deixe a `.vibeflow/` inteira de fora com `echo \'.vibeflow/\' >> .git/info/exclude`.',
 
   // Anatomy — patterns vs conventions
   anatomyVsTitle: 'Patterns vs conventions: qual a diferença?',
