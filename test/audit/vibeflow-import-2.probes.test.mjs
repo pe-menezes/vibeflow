@@ -9,6 +9,7 @@ import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { teachImport } from '../analyze-teach-text.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 
@@ -34,10 +35,14 @@ function section(content, heading) {
 const flat = (text) => text.replace(/\s+/g, ' ');
 const outsideFences = (text) => text.replace(/```[^\n]*\n[\s\S]*?\n\s*```/g, '');
 
+// The import as the model reads it with `--from`: the SKILL.md section, which
+// points at the loop kit, followed by the kit file it says to read whole, whose
+// steps are `## ` sections.
 function forEachEdition(run) {
   for (const [edition, path] of Object.entries(EDITIONS)) {
-    const raw = section(readFileSync(join(ROOT, path), 'utf8'), '## Import from external repo');
-    assert.ok(raw.length > 0, `${edition}: import section`);
+    const own = section(readFileSync(join(ROOT, path), 'utf8'), '## Import from external repo');
+    assert.ok(own.length > 0, `${edition}: import section`);
+    const raw = `${own}\n\n${teachImport()}`;
     run(raw, edition);
   }
 }
@@ -131,7 +136,7 @@ test('entry name: no source the table can find lands on a hidden file', () => {
 test('entry name: every example the teach prints follows the rule it states', () => {
   forEachEdition((raw, edition) => {
     const at = raw.indexOf('`<entry-name>`');
-    const rule = flat(raw.slice(at, raw.indexOf('### Step 4', at)));
+    const rule = flat(raw.slice(at, raw.indexOf('## Step 4', at)));
     const examples = [...rule.matchAll(/`([^`]+)` → `([^`]+)`/g)];
     assert.ok(examples.length >= 5, `${edition}: entry-name examples`);
     for (const [, from, to] of examples) {

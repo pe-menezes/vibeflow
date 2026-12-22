@@ -11,6 +11,7 @@ import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, wr
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { teachImport } from './analyze-teach-text.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -53,9 +54,16 @@ function outsideFences(text) {
 
 const flat = (text) => text.replace(/\s+/g, ' ');
 
+// The import as the model reads it with `--from`: the SKILL.md section, which
+// points at the loop kit, followed by the kit file it says to read whole. The
+// steps are `## ` sections of that file.
+function importText(path) {
+  return `${section(read(path), '## Import from external repo')}\n\n${teachImport()}`;
+}
+
 function forEachEdition(run) {
   for (const [edition, path] of Object.entries(EDITIONS)) {
-    const raw = section(read(path), '## Import from external repo');
+    const raw = importText(path);
     run(flat(raw), `${edition}/teach`, raw);
   }
 }
@@ -185,7 +193,7 @@ test('teach import: the templates are identical across editions', () => {
   const blocks = Object.fromEntries(
     Object.entries(EDITIONS).map(([edition, path]) => [
       edition,
-      fences(section(read(path), '## Import from external repo')),
+      fences(importText(path)),
     ]),
   );
   assert.deepEqual(blocks.cursor, blocks.shared, 'cursor fences match shared');
@@ -430,14 +438,14 @@ test('teach import: a document already on disk from another source file stops th
 // version wrote under that name; Step 6 never writes over it.
 test('teach import: a registry.md without the imported marker is an earlier document, never written over (M2)', () => {
   forEachEdition((content, label, raw) => {
-    const step6 = flat(section(raw, '### Step 6: Index the source'));
+    const step6 = flat(section(raw, '## Step 6: Index the source'));
     assert.match(step6, /`registry\.md` without the `<!-- vibeflow:imported:start -->` marker/,
       `${label}: names the earlier registry.md by the missing marker`);
     assert.match(step6, /Step 6 never writes over it/, `${label}: never written over`);
     assert.match(step6, /asks whether to remove it/, `${label}: asks before removing`);
     assert.match(step6, /[Ww]ithout a yes, Step 6 stops before writing anything/, `${label}: stops before writing without a yes`);
     assert.match(step6, /the registry was not written and why/, `${label}: the report says the registry was not written and why`);
-    const report = flat(section(raw, '### Step 8: Report'));
+    const report = flat(section(raw, '## Step 8: Report'));
     assert.match(report, /`registry\.md` without the `<!-- vibeflow:imported:start -->` marker/,
       `${label}: the report lists the earlier registry.md`);
     assert.match(content, /No name is `registry`/, `${label}: no entry is named registry`);
@@ -470,7 +478,7 @@ test('teach import: a .mdc keeps its globs as they came, in a field of its own, 
     assert.ok(registry && /^\s+globs: /m.test(registry), `${label}: a registry entry carries globs`);
     assert.match(content, /`globs`[^.]*as it came/, `${label}: globs kept as it came`);
     assert.match(content, /`globs` never becomes `paths`/, `${label}: globs is never converted into paths`);
-    assert.match(flat(section(raw, '### Step 6: Index the source')), /carries `alwaysApply` and `globs` when its document has them/,
+    assert.match(flat(section(raw, '## Step 6: Index the source')), /carries `alwaysApply` and `globs` when its document has them/,
       `${label}: the registry entry carries globs`);
   });
 });
