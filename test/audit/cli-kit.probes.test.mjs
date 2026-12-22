@@ -324,8 +324,9 @@ for (const edition of ['copilot', 'cursor']) {
   // Breaks when: a reinstall adds back any block line the file lacks, such as ".vibeflow/".
   // Not covered by: test/cli-kit.test.mjs, where every block is an older subset of the current one, never a block the user edited.
   test(`.gitignore: --${edition} --force keeps the hotfix carve-out the product documents inside the Vibeflow block`, async () => {
-    // hotfix SKILL.md and MANUAL.md: "the durable carve-out in the Vibeflow block of .gitignore:
-    // switch .vibeflow/ to .vibeflow/* and add !.vibeflow/hotfixes/"
+    // Until 1.23.1, the hotfix SKILL.md and MANUAL.md documented this carve-out ("switch
+    // .vibeflow/ to .vibeflow/* and add !.vibeflow/hotfixes/"); they no longer do, since analyze's
+    // .vibeflow/.gitignore versions hotfixes/, but projects that followed them still carry it.
     const server = await startServer();
     const ws = makeWorkspace();
     try {

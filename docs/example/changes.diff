@@ -1,0 +1,201 @@
+diff --git a/src/services/createTask.js b/src/services/createTask.js
+index e772deb..2d47614 100644
+--- a/src/services/createTask.js
++++ b/src/services/createTask.js
+@@ -1,10 +1,10 @@
+ import { ok, fail } from '../result.js';
+-import { assertShape, ValidationError } from '../validate.js';
++import { assertShape, isCalendarDay, ValidationError } from '../validate.js';
+ import { nextId, put } from '../store.js';
+ 
+ export function createTask(input) {
+   try {
+-    assertShape(input, { title: 'string', notes: 'string?' });
++    assertShape(input, { title: 'string', notes: 'string?', dueDate: 'string?' });
+   } catch (error) {
+     if (error instanceof ValidationError) {
+       return fail('INVALID_INPUT', error.message);
+@@ -16,11 +16,16 @@ export function createTask(input) {
+     return fail('INVALID_INPUT', 'title must not be empty');
+   }
+ 
++  if (input.dueDate !== undefined && !isCalendarDay(input.dueDate)) {
++    return fail('INVALID_INPUT', 'dueDate must be an existing day written as YYYY-MM-DD');
++  }
++
+   const task = put({
+     id: nextId(),
+     title: input.title,
+     notes: input.notes ?? '',
+     done: false,
++    dueDate: input.dueDate ?? null,
+   });
+ 
+   return ok(task);
+diff --git a/src/validate.js b/src/validate.js
+index 8f8cd94..0917b3e 100644
+--- a/src/validate.js
++++ b/src/validate.js
+@@ -26,3 +26,13 @@ export function assertShape(input, schema) {
+     }
+   }
+ }
++
++// Date rolls a day that does not exist over to the next month, so the day must
++// read back as the same string. UTC keeps the machine's time zone out of it.
++export function isCalendarDay(value) {
++  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
++    return false;
++  }
++  const date = new Date(`${value}T00:00:00.000Z`);
++  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
++}
+diff --git a/test/createTask.test.js b/test/createTask.test.js
+index c62a49a..2614f0d 100644
+--- a/test/createTask.test.js
++++ b/test/createTask.test.js
+@@ -1,6 +1,7 @@
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { createTask } from '../src/services/createTask.js';
++import { listTasks } from '../src/services/listTasks.js';
+ import { reset } from '../src/store.js';
+ 
+ test('createTask returns an envelope with the stored task', () => {
+@@ -24,3 +25,116 @@ test('createTask rejects an empty title', () => {
+   assert.equal(result.ok, false);
+   assert.equal(result.error.code, 'INVALID_INPUT');
+ });
++
++test('createTask stores the due date as given', () => {
++  reset();
++  const result = createTask({ title: 'ship it', dueDate: '2026-03-10' });
++  assert.equal(result.ok, true);
++  assert.equal(result.data.dueDate, '2026-03-10');
++});
++
++test('createTask rejects a due date that is not a string', () => {
++  reset();
++  for (const dueDate of [null, 20260310, true, {}, ['2026-03-10'], new Date('2026-03-10')]) {
++    const result = createTask({ title: 'ship it', dueDate });
++    assert.equal(result.ok, false, String(dueDate));
++    assert.equal(result.error.code, 'INVALID_INPUT');
++  }
++});
++
++test('createTask accepts a due date only when the day exists (R1)', () => {
++  reset();
++  // Expected answers come from this table, not from Date, so the test cannot
++  // share a rollover bug with the implementation.
++  const monthLengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
++  const leapYears = { '0001': false, '0004': true, '0099': false, 1900: false, 2000: true, 2023: false, 2024: true, 2026: false, 2100: false, 2400: true, 9999: false };
++  for (const [year, isLeap] of Object.entries(leapYears)) {
++    for (let month = 0; month <= 13; month += 1) {
++      const length = month === 2 && isLeap ? 29 : monthLengths[month - 1] ?? 0;
++      for (let day = 0; day <= 32; day += 1) {
++        const dueDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
++        const result = createTask({ title: 'ship it', dueDate });
++        assert.equal(result.ok, day >= 1 && day <= length, dueDate);
++        if (!result.ok) assert.equal(result.error.code, 'INVALID_INPUT');
++      }
++    }
++  }
++});
++
++test('createTask rejects a due date in any other written form (R1)', () => {
++  reset();
++  const malformed = [
++    '',
++    ' ',
++    ' 2026-03-10',
++    '2026-03-10 ',
++    '2026-03-10\n',
++    '\n2026-03-10',
++    '2026-03-10T00:00:00Z',
++    '2026-03-10 12:00',
++    '2026-3-10',
++    '2026-03-1',
++    '26-03-10',
++    '12026-03-10',
++    '+002026-03-10',
++    '+012026-03-10',
++    '-002026-03-10',
++    '-2026-03-10',
++    '10/03/2026',
++    '2026/03/10',
++    '20260310',
++    '2026-03',
++    '２０２６-03-10',
++    'tomorrow',
++  ];
++  for (const dueDate of malformed) {
++    const result = createTask({ title: 'ship it', dueDate });
++    assert.equal(result.ok, false, JSON.stringify(dueDate));
++    assert.equal(result.error.code, 'INVALID_INPUT');
++  }
++});
++
++test('createTask accepts the same days in any time zone (R1)', () => {
++  reset();
++  const original = process.env.TZ;
++  try {
++    for (const zone of ['UTC', 'Asia/Tokyo', 'America/Sao_Paulo']) {
++      process.env.TZ = zone;
++      const valid = createTask({ title: 'ship it', dueDate: '2026-03-10' });
++      assert.equal(valid.ok, true, zone);
++      const invalid = createTask({ title: 'ship it', dueDate: '2026-02-30' });
++      assert.equal(invalid.ok, false, zone);
++      assert.equal(invalid.error.code, 'INVALID_INPUT');
++    }
++  } finally {
++    if (original === undefined) delete process.env.TZ;
++    else process.env.TZ = original;
++  }
++});
++
++test('createTask saves nothing when the due date is refused (R2)', () => {
++  reset();
++  // The first pass starts from an empty store; the task it creates at the end
++  // is what the second pass finds there.
++  for (const held of [0, 1]) {
++    // Cloned because listTasks returns the stored objects themselves.
++    const before = structuredClone(listTasks().data);
++    assert.equal(before.length, held);
++    for (const dueDate of ['2026-02-30', '2026-13-01', '', 'tomorrow', null, 20260310]) {
++      const result = createTask({ title: 'ship it', dueDate });
++      assert.equal(result.ok, false, String(dueDate));
++      assert.deepEqual(listTasks().data, before);
++    }
++    const next = createTask({ title: 'ship it' });
++    assert.equal(next.data.id, `task-${held + 1}`);
++  }
++});
++
++test('createTask stores a null due date when none is given', () => {
++  reset();
++  for (const input of [{ title: 'ship it' }, { title: 'ship it', dueDate: undefined }]) {
++    const result = createTask(input);
++    assert.equal(result.ok, true);
++    assert.equal(result.data.dueDate, null);
++  }
++});
+diff --git a/test/updateTask.test.js b/test/updateTask.test.js
+index 93d0622..9b56295 100644
+--- a/test/updateTask.test.js
++++ b/test/updateTask.test.js
+@@ -18,3 +18,15 @@ test('updateTask reports a missing task', () => {
+   assert.equal(result.ok, false);
+   assert.equal(result.error.code, 'NOT_FOUND');
+ });
++
++test('updateTask keeps the due date', () => {
++  reset();
++  const created = createTask({ title: 'ship it', dueDate: '2026-03-10' });
++  const done = updateTask({ id: created.data.id, done: true });
++  assert.equal(done.ok, true);
++  assert.equal(done.data.dueDate, '2026-03-10');
++  const renamed = updateTask({ id: created.data.id, title: 'shipped', done: true });
++  assert.equal(renamed.ok, true);
++  assert.equal(renamed.data.title, 'shipped');
++  assert.equal(renamed.data.dueDate, '2026-03-10');
++});

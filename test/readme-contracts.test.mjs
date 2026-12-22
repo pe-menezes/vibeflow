@@ -200,6 +200,7 @@ test('the README\'s command table names exactly the shared skills', () => {
 });
 
 const EDITION_README = {
+  'Claude Code': 'plugins/vibeflow/README.md',
   Codex: 'plugins/vibeflow/README.md',
   'Hermes Agent': 'plugins/vibeflow/README.md',
   Cursor: 'cursor/README.md',
@@ -263,4 +264,81 @@ test('no document teaches discover before analyze', () => {
   }
   assert.deepEqual(offenders, []);
   assert.ok(chains >= 6, `expected the pipeline lines of the editions, found ${chains}`);
+});
+
+// The README's "What you get" section quotes the example run in docs/example/:
+// a block from the spec and a block from the first audit. A line that is only
+// "..." stands for the lines left out; every run of lines between those marks
+// must be in the quoted file word for word, as consecutive lines, in the order
+// the block gives. The section comes right after "Your first feature" and links
+// to the example.
+// The README's level-2 headings and the body of one of them, read outside
+// fenced blocks, since a quoted spec carries "## " lines of its own.
+function topSections(text) {
+  const out = [];
+  let fence = null;
+  for (const line of text.split('\n')) {
+    const mark = /^(```|~~~)/.exec(line);
+    if (mark && (fence === null || mark[1] === fence)) fence = fence === null ? mark[1] : null;
+    else if (fence === null && /^## /.test(line)) { out.push({ heading: line.trim(), lines: [] }); continue; }
+    out.at(-1)?.lines.push(line);
+  }
+  return out;
+}
+
+function quotedRuns(block) {
+  const runs = [[]];
+  for (const line of block.split('\n')) {
+    if (line.trim() === '...') runs.push([]);
+    else runs.at(-1).push(line);
+  }
+  return runs.filter((run) => run.length > 0);
+}
+
+// Where each run of the block starts in the file's lines, or -1 when a run is
+// missing or out of order.
+function quotedIn(block, file) {
+  const lines = file.split('\n');
+  let from = 0;
+  for (const run of quotedRuns(block)) {
+    let at = -1;
+    for (let i = from; i + run.length <= lines.length; i++) {
+      if (run.every((line, k) => lines[i + k] === line)) { at = i; break; }
+    }
+    if (at < 0) return false;
+    from = at + run.length;
+  }
+  return true;
+}
+
+test('the README\'s "What you get" section quotes the spec and the first audit of docs/example/ word for word', () => {
+  const sections = topSections(read('README.md'));
+  const headings = sections.map((s) => s.heading);
+  const at = headings.indexOf('## Your first feature');
+  assert.ok(at >= 0, 'the README has "## Your first feature"');
+  assert.equal(headings[at + 1], '## What you get', 'the section right after "Your first feature" is "What you get"');
+  const body = sections[at + 1].lines.join('\n');
+  assert.ok(links(body).some((target) => /^docs\/example\/?$/.test(target)), 'the section links to docs/example/');
+
+  const spec = read('docs/example/spec.md');
+  const audit = read('docs/example/audit-1.md');
+  const blocks = [...body.matchAll(/^(```|~~~)[^\n]*\n([\s\S]*?)\n\1[^\n]*$/gm)].map((match) => match[2]);
+  assert.ok(blocks.length >= 2, `two quoted blocks, found ${blocks.length}`);
+  const fromSpec = blocks.filter((block) => quotedIn(block, spec));
+  const fromAudit = blocks.filter((block) => quotedIn(block, audit));
+  const neither = blocks.filter((block) => !quotedIn(block, spec) && !quotedIn(block, audit));
+  assert.deepEqual(neither, [], 'every quoted block is in docs/example/spec.md or docs/example/audit-1.md as written');
+  assert.ok(fromSpec.some((block) => /^## Objective$/m.test(block) && /^\s+Source: /m.test(block) && /^\s+Limits: /m.test(block)),
+    'a block of the spec with its objective and a rule with its source and limits');
+  assert.ok(fromAudit.some((block) => /^\*\*Verdict: (PASS|PARTIAL|FAIL)\*\*$/m.test(block) && /^Rows applied: /m.test(block)),
+    'a block of the first audit with its verdict and the rows applied');
+
+  // The check bites: one changed word in a quoted line, a run moved out of its
+  // order, and a block of text the example does not hold are each refused.
+  const specBlock = fromSpec[0];
+  assert.equal(quotedIn(specBlock.replace('Source: ', 'Source:  '), spec), false, 'a changed line went unnoticed');
+  const runs = quotedRuns(specBlock);
+  assert.ok(runs.length >= 2, 'the spec block leaves lines out between its runs');
+  assert.equal(quotedIn([...runs].reverse().map((run) => run.join('\n')).join('\n...\n'), spec), false, 'runs out of order went unnoticed');
+  assert.equal(quotedIn('**Verdict: PASS**\nRows applied: none', audit), false, 'a verdict the first audit does not give went unnoticed');
 });
