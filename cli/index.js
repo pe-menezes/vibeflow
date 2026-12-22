@@ -1161,7 +1161,7 @@ async function main() {
       log(pc.dim('-'), `${pc.dim('.gitignore')} ${pc.dim(`(the ${edition.name} lines were taken out of the Vibeflow block, so they stay out)`)}`);
     } else {
       const note = result.action === 'appended'
-        ? `.gitignore ${pc.dim('(Vibeflow paths added — remove that block to track in git)')}`
+        ? `.gitignore ${pc.dim('(Vibeflow paths added)')}`
         : `.gitignore ${pc.dim(`(Vibeflow block gained ${result.added.join(', ')})`)}`;
       edits.push({ dest: '.gitignore', content: result.content, icon: pc.green('+'), note });
     }
@@ -1173,7 +1173,7 @@ async function main() {
   // first line, for the run that finishes the install: the state of the block this run read
   // (pendingNote) and the mode asked.
   try {
-    writeInside(root, cwd, pending, `An install of Vibeflow for ${edition.name} started here and has not finished. Run the installer again with --force to finish it.\nblock: ${gitignoreState || 'first'}\nmode: ${team ? 'team' : 'alone'}\n`);
+    writeInside(root, cwd, pending, `An install of Vibeflow for ${edition.name} started here and has not finished. Run npx setup-vibeflow@latest --${editionKey}${team ? ' --team' : ''} --force to finish it.\nblock: ${gitignoreState || 'first'}\nmode: ${team ? 'team' : 'alone'}\n`);
   } catch (err) {
     log(pc.red('x'), `${pending} — ${err.message}`);
     log(pc.red('x'), 'No file was written. Fix what the line above names, then run the installer again.');
@@ -1194,7 +1194,7 @@ async function main() {
     } catch (err) {
       log(pc.red('x'), `${step.dest} — ${err.message}`);
       console.log('');
-      log(pc.red('x'), `The install stopped part way: ${written} of ${steps.length} writes were done, and ${REGISTRY} does not record it. Fix what the line above names, then run the installer again with --force.`);
+      log(pc.red('x'), `The install stopped part way: ${written} of ${steps.length} writes were done, and ${REGISTRY} does not record it. Fix what the line above names, then run npx setup-vibeflow@latest --${editionKey}${team ? ' --team' : ''} --force.`);
       console.log('');
       process.exit(1);
     }

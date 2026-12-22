@@ -379,10 +379,10 @@ for (const edition of ['copilot', 'cursor']) {
   });
 }
 
-// Contract: docs/install.md's "a reinstall of a finished install does not put it back" holds for a block taken out whole.
+// Contract: docs/install.md's "a reinstall of an install that `.vibeflow/install.json` records, with its files in the project, does not put it back" holds for a block taken out whole.
 // Breaks when: with the marker gone, --force appends the whole block again.
 // Not covered by: test/cli-kit.test.mjs never removes a block.
-test('.gitignore: a --force reinstall respects a block the user removed, as docs/install.md says ("a reinstall of a finished install does not put it back")', async () => {
+test('.gitignore: a --force reinstall respects a block the user removed, as docs/install.md says ("a reinstall of an install that .vibeflow/install.json records does not put it back")', async () => {
   const server = await startServer();
   const ws = makeWorkspace();
   try {
