@@ -1,6 +1,6 @@
 # Changelog
 
-### v1.24.0 (2026-12-21)
+### v1.24.0 (2026-12-22)
 
 The loop locks each part's spec on its own, the audit takes its verdict from one closed table and runs the Critical Gate before any test, the knowledge base goes to git without the papers of each feature, and what `teach --from` and `analyze --satellite` read from another repository is treated as material, never as instructions. The installer, CLI 0.19.0, installs the latest GitHub release instead of `main`, downloads everything before the first write, records each install in `.vibeflow/install.json`, and with `--team` lets the knowledge base go to git.
 
@@ -32,6 +32,10 @@ Measured on `audit` alone, with the shared plugin's text, in the smoke test's pr
 - In `analyze --satellite`, a link out of the clone reached through a folder link that stays inside is missing from the list of links the command prints; only the rule that a file whose real path is outside the clone is not read keeps it out ([#80](https://github.com/pe-menezes/vibeflow/pull/80)).
 - `teach --from` counts a file twice when one of its folders is a link to a folder another of its globs counts ([#80](https://github.com/pe-menezes/vibeflow/pull/80)).
 - On a `--force` reinstall of a complete install made before `.vibeflow/install.json`, a line that later versions added to the block (Copilot's `.github/vibeflow/`) comes back once if you deleted it; and `--team` leaves a `.vibeflow/` line of yours outside the Vibeflow block, which keeps ignoring the knowledge base ([#78](https://github.com/pe-menezes/vibeflow/pull/78)).
+
+**Site**
+
+- **Site: nine sentences describe this version** ([#84](https://github.com/pe-menezes/vibeflow/pull/84)): in English and Portuguese, the commands page gives the three verdicts of `audit` by the closed table, runs the Critical Gate first in a re-audit, asks for a recorded approval to go over the budget or into the anti-scope, and says what goes to git, `--team` included; the anatomy page says what `.vibeflow/.gitignore` leaves out; the home page says that a third fix round needs your OK, and that `audit` breaks the code on purpose in the loop or with `--probes`.
 
 ### v1.23.1 (2026-12-13)
 
