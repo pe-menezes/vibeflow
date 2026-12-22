@@ -1,9 +1,9 @@
-// Where an install comes from and what it leaves behind. Without
-// VIBEFLOW_BASE_URL the CLI installs the tag of the latest GitHub release, never `main`; every
-// download ends before the first write, so a network failure at any point leaves the project as
-// it was; a file of the user's that is not UTF-8 stops the install before anything is written;
-// `.vibeflow/install.json` records each edition last; a rerun without --force says what is there;
-// and a write that fails ends with exit 1, no "Done!" and no record.
+// Where an install comes from and what it leaves behind. Without VIBEFLOW_BASE_URL the CLI
+// installs the tag of the latest GitHub release, never `main`; every download ends before the
+// first write, so a network failure at any point leaves the project as it was; a file of the
+// user's that is not UTF-8 stops the install before anything is written; `.vibeflow/install.json`
+// records each edition last; a rerun without --force says what is there; and a write that fails
+// ends with exit 1, no "Done!" and no record.
 //
 // No internet: a local node:http server serves this repository, and a module loaded before the
 // CLI (NODE_OPTIONS=--import) maps github.com and raw.githubusercontent.com to it, refusing any

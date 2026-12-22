@@ -98,8 +98,8 @@ function runCli(workspace, args, extraEnv = {}) {
 }
 
 // Every file of the Cursor edition (CURSOR_FILES of cli/index.js), planted as an install leaves them:
-// a record counts only with the edition's files there,
-// and a record with part of them asks for --force with exit 1.
+// a record counts only with the edition's files there, and a record with part of them asks for
+// --force with exit 1.
 const CURSOR_DESTS = ['.cursor/rules/vibeflow.mdc', '.cursor/rules/vibeflow-architect.mdc', ...['analyze', 'audit', 'discover', 'gen-spec', 'hotfix', 'implement', 'prompt-pack', 'quick', 'teach', 'stats'].map((name) => `.cursor/skills/vibeflow-${name}/SKILL.md`)];
 function plantCursor(project, body) {
   for (const dest of CURSOR_DESTS) {
