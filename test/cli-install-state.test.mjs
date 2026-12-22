@@ -23,7 +23,7 @@ import { createServer } from 'node:http';
 import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { hermeticEnv } from './loop-helpers.mjs';
 
@@ -51,6 +51,8 @@ const OTHER = { copilot: 'cursor', cursor: 'copilot', opencode: 'cursor' };
 const SOME_FILE = { copilot: '.github/agents/vibeflow-architect.agent.md', cursor: '.cursor/rules/vibeflow-architect.mdc', opencode: '.opencode/agents/auditor.md' };
 const EDITION_DIR = { copilot: '.github', cursor: '.cursor', opencode: '.opencode' };
 const NAME = { copilot: 'Copilot', cursor: 'Cursor', opencode: 'OpenCode' };
+// The first line of the pending marker, the one a person reads.
+const PENDING = Object.fromEntries(Object.entries(NAME).map(([edition, name]) => [edition, `An install of Vibeflow for ${name} started here and has not finished. Run the installer again with --force to finish it.\n`]));
 
 async function startServer() {
   const server = createServer((req, res) => {
@@ -85,11 +87,11 @@ function makeWorkspace() {
   return { root, home, cliPath: join(cli, 'index.js'), cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }
 
-function runCli(workspace, project, server, args) {
+function runCli(workspace, project, server, args, denyWrites = null) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [workspace.cliPath, ...args], {
       cwd: project,
-      env: hermeticEnv(workspace.home, { [BASE_ENV]: server ? server.url : undefined }),
+      env: hermeticEnv(workspace.home, { [BASE_ENV]: server ? server.url : undefined, NODE_OPTIONS: denyWrites ? failingWrites(workspace, denyWrites) : undefined }),
     });
     let out = '';
     child.stdout.on('data', (chunk) => { out += chunk; });
@@ -100,6 +102,25 @@ function runCli(workspace, project, server, args) {
       resolve({ status, out });
     });
   });
+}
+
+// A module loaded before the CLI: a write to a path ending in one of `denyWrites` fails with
+// EACCES, as a read-only file does, so the install stops at that write.
+function failingWrites(workspace, denyWrites) {
+  const file = join(workspace.root, 'deny-writes.mjs');
+  writeFileSync(file, [
+    "import fs from 'node:fs';",
+    "import { syncBuiltinESMExports } from 'node:module';",
+    `const denyWrites = ${JSON.stringify(denyWrites)};`,
+    'const write = fs.writeFileSync;',
+    'fs.writeFileSync = function (p, ...rest) {',
+    "  if (denyWrites.some((end) => String(p).endsWith(end))) throw Object.assign(new Error(`EACCES: permission denied, open '${p}'`), { code: 'EACCES', path: String(p) });",
+    '  return write.call(this, p, ...rest);',
+    '};',
+    'syncBuiltinESMExports();',
+    '',
+  ].join('\n'));
+  return `--import=${pathToFileURL(file).href}`;
 }
 
 function writeIn(project, path, body) {
@@ -143,6 +164,10 @@ const STATES = {
   // it is a first install; with part of them, it is still a recorded install.
   'recorded, no file of the edition': (project, edition) => rmSync(join(project, EDITION_DIR[edition]), { recursive: true, force: true }),
   'recorded, part of the files': (project, edition) => rmSync(join(project, SOME_FILE[edition])),
+  // A clone that carries the record and none of the files, whose first install stopped at a write
+  // after the edition's files: the record and the files are there, and the pending marker says
+  // the run that stopped was a first install, so the block is written as a first install does.
+  'recorded, the pending marker of a first install': (project, edition) => writeIn(project, `.vibeflow/install.${edition}.pending`, `${PENDING[edition]}block: first\nmode: alone\n`),
 };
 
 const without = (block, lines) => block.split('\n').filter((line) => !lines.includes(line)).join('\n');
@@ -174,6 +199,7 @@ const TABLE = {
   'older install, files missing':          ['block', 'same', 'since', 'own'],
   'recorded, no file of the edition':      ['block', 'same', 'since', 'own'],
   'recorded, part of the files':           ['same', 'same', 'same', 'same'],
+  'recorded, the pending marker of a first install': ['block', 'same', 'since', 'own'],
 };
 
 for (const edition of Object.keys(OWN)) {
@@ -203,7 +229,7 @@ for (const edition of Object.keys(OWN)) {
           rmSync(project, { recursive: true, force: true });
         }
       }
-      assert.equal(n, 32);
+      assert.equal(n, 36);
       assert.deepEqual(wrong, []);
     } finally {
       workspace.cleanup();
@@ -428,5 +454,152 @@ test('a lone -- (npx passes it on) is taken and ignored, as CLI 0.18.1 did; an o
       assert.ok(bad.out.includes(args[1]), bad.out);
       assert.equal(server.requests(), asked);
     }
+  });
+});
+
+// --- the pending marker: what the run that stopped decided ---
+
+// A run that starts writing puts in the pending marker what it decided: the state of the block
+// (`block: first`, or `recorded` / `unrecorded` for an install whose block the user may have
+// changed) and the mode asked (`mode: team` or `mode: alone`). The run that finishes a stopped
+// install takes the state of the block from there, and writes the same state again if it stops
+// too; its mode is the one asked in it. A marker without those lines (empty, cut, written by
+// hand, or with CRLF line ends) is read from the signals, as before.
+
+const pendingOf = (edition) => `.vibeflow/install.${edition}.pending`;
+
+// What a clone keeps when only `.vibeflow/` and .gitignore went to git: the record, no file of the
+// edition, no AGENTS.md, and the .gitignore without the block.
+async function cloneWithRecord(project, cli, edition) {
+  assert.equal((await cli([`--${edition}`])).status, 0);
+  rmSync(join(project, EDITION_DIR[edition]), { recursive: true, force: true });
+  rmSync(join(project, 'AGENTS.md'), { force: true });
+  writeFileSync(join(project, '.gitignore'), 'node_modules/\n');
+}
+
+test('clone with the record: a first install that stops at a write, and the --force that finishes it writes the block, git seeing nothing of the edition, in each edition', async () => {
+  for (const edition of Object.keys(OWN)) {
+    for (const stopAt of [SOME_FILE[edition], 'AGENTS.md']) {
+      await withProject(async (project, cli, workspace, server) => {
+        await cloneWithRecord(project, cli, edition);
+        const stopped = await runCli(workspace, project, server, [`--${edition}`], [stopAt]);
+        assert.equal(stopped.status, 1, `${edition} / ${stopAt}\n${stopped.out}`);
+        const forced = await cli([`--${edition}`, '--force']);
+        assert.equal(forced.status, 0, forced.out);
+        assert.ok(!/taken out/.test(forced.out), `${edition} / ${stopAt}\n${forced.out}`);
+        assert.equal(gitignoreOf(project), `node_modules/\n${BLOCK[edition]}`, `${edition} / ${stopAt}\n${forced.out}`);
+        git(workspace, project, 'init', '-q');
+        const seen = git(workspace, project, 'status', '--porcelain', '-uall').split('\n').filter(Boolean).map((line) => line.slice(3));
+        assert.deepEqual(seen.filter((path) => path.startsWith(`${EDITION_DIR[edition]}/`) || path.startsWith('.vibeflow/')), [], `${edition} / ${stopAt}`);
+      });
+    }
+  }
+});
+
+test('a --force that finishes a stopped install and stops too keeps what the first run decided, and a third run that reaches the end follows it', async () => {
+  for (const edition of Object.keys(OWN)) {
+    // The clone's first install: the block is written in the end.
+    await withProject(async (project, cli, workspace, server) => {
+      await cloneWithRecord(project, cli, edition);
+      assert.equal((await runCli(workspace, project, server, [`--${edition}`], [SOME_FILE[edition]])).status, 1);
+      assert.equal((await runCli(workspace, project, server, [`--${edition}`, '--force'], ['AGENTS.md'])).status, 1);
+      const third = await cli([`--${edition}`, '--force']);
+      assert.equal(third.status, 0, third.out);
+      assert.equal(gitignoreOf(project), `node_modules/\n${BLOCK[edition]}`, `${edition}\n${third.out}`);
+    });
+    // A recorded install whose block the user took out: it stays out through both stops.
+    await withProject(async (project, cli, workspace, server) => {
+      assert.equal((await cli([`--${edition}`])).status, 0);
+      writeFileSync(join(project, '.gitignore'), 'node_modules/\n');
+      assert.equal((await runCli(workspace, project, server, [`--${edition}`, '--force'], ['AGENTS.md'])).status, 1);
+      assert.equal((await runCli(workspace, project, server, [`--${edition}`, '--force'], ['.vibeflow/install.json'])).status, 1);
+      const third = await cli([`--${edition}`, '--force']);
+      assert.equal(third.status, 0, third.out);
+      assert.equal(gitignoreOf(project), 'node_modules/\n', `${edition}\n${third.out}`);
+    });
+  }
+});
+
+test('--team that stops: the next run names the whole command with --team, and following it finishes in team mode; a run that stopped alone names it without --team', async () => {
+  await withProject(async (project, cli, workspace, server) => {
+    writeIn(project, '.gitignore', 'node_modules/\n');
+    assert.equal((await runCli(workspace, project, server, ['--cursor', '--team'], ['AGENTS.md'])).status, 1);
+    const again = await cli(['--cursor']);
+    assert.equal(again.status, 1, again.out);
+    assert.ok(again.out.includes('Run npx setup-vibeflow@latest --cursor --team --force to finish it.'), again.out);
+    const finished = await cli(['--cursor', '--team', '--force']);
+    assert.equal(finished.status, 0, finished.out);
+    assert.match(finished.out, /Mode: team/, finished.out);
+    assert.equal(gitignoreOf(project), 'node_modules/\n');
+    assert.ok(existsSync(join(project, '.vibeflow/.gitignore')));
+  });
+  await withProject(async (project, cli, workspace, server) => {
+    assert.equal((await runCli(workspace, project, server, ['--copilot'], ['AGENTS.md'])).status, 1);
+    const again = await cli(['--copilot']);
+    assert.equal(again.status, 1, again.out);
+    assert.ok(again.out.includes('Run npx setup-vibeflow@latest --copilot --force to finish it.'), again.out);
+    assert.ok(!again.out.includes('--team'), again.out);
+    const asked = await cli(['--copilot', '--team']);
+    assert.equal(asked.status, 1, asked.out);
+    assert.ok(asked.out.includes('Run npx setup-vibeflow@latest --copilot --team --force to finish it.'), asked.out);
+  });
+});
+
+test('the two messages for files missing repeat --team when it was asked, exit 1, nothing written', async () => {
+  for (const edition of Object.keys(OWN)) {
+    await withProject(async (project, cli) => {
+      assert.equal((await cli([`--${edition}`])).status, 0);
+      rmSync(join(project, SOME_FILE[edition]));
+      const before = snapshot(project);
+      const recorded = await cli([`--${edition}`, '--team']);
+      assert.equal(recorded.status, 1, recorded.out);
+      assert.ok(recorded.out.includes(`Run npx setup-vibeflow@latest --${edition} --team --force to bring them back.`), recorded.out);
+      rmSync(join(project, '.vibeflow/install.json'));
+      const unrecorded = await cli([`--${edition}`, '--team']);
+      assert.equal(unrecorded.status, 1, unrecorded.out);
+      assert.ok(unrecorded.out.includes(`Run npx setup-vibeflow@latest --${edition} --team --force to bring it up to date.`), unrecorded.out);
+      const plain = await cli([`--${edition}`]);
+      assert.ok(plain.out.includes(`Run npx setup-vibeflow@latest --${edition} --force to bring it up to date.`), plain.out);
+      delete before[join('.vibeflow', 'install.json')];
+      assert.deepEqual(snapshot(project), before);
+    });
+  }
+});
+
+test('a pending marker that is empty, cut in the middle of a line, or with CRLF line ends is read from the signals, as before', async () => {
+  for (const edition of Object.keys(OWN)) {
+    const real = `${PENDING[edition]}block: first\nmode: alone\n`;
+    for (const [name, body] of [['empty', ''], ['cut', real.slice(0, real.indexOf('block: first') + 'block: fi'.length)], ['CRLF', real.replace(/\n/g, '\r\n')]]) {
+      await withProject(async (project, cli) => {
+        // A clone's first install stopped after the edition's files: by the signals, the record
+        // and the files make a recorded edition, so the block is not written.
+        assert.equal((await cli([`--${edition}`])).status, 0);
+        writeFileSync(join(project, '.gitignore'), 'node_modules/\n');
+        writeIn(project, pendingOf(edition), body);
+        const forced = await cli([`--${edition}`, '--force']);
+        assert.equal(forced.status, 0, forced.out);
+        assert.equal(gitignoreOf(project), 'node_modules/\n', `${edition} / ${name}\n${forced.out}`);
+      });
+    }
+  }
+});
+
+test('a strange line in the pending marker becomes no option, path or command: the message names only the command of the edition', async () => {
+  const strange = [
+    'mode: team --force', 'mode: Team', ' mode: team', 'mode: team;rm -rf .', '--team', 'block: ../../outside',
+    'block: first $(touch pwned)', 'block: `touch pwned`', '--force', 'mode:team',
+  ].join('\n');
+  await withProject(async (project, cli) => {
+    writeIn(project, '.gitignore', 'node_modules/\n');
+    writeIn(project, pendingOf('cursor'), `${PENDING.cursor}${strange}\n`);
+    const again = await cli(['--cursor']);
+    assert.equal(again.status, 1, again.out);
+    assert.ok(again.out.includes('Run npx setup-vibeflow@latest --cursor --force to finish it.'), again.out);
+    assert.ok(!/--team|pwned|outside|rm -rf/.test(again.out), again.out);
+    const forced = await cli(['--cursor', '--force']);
+    assert.equal(forced.status, 0, forced.out);
+    assert.match(forced.out, /Mode: alone/, forced.out);
+    assert.equal(gitignoreOf(project), `node_modules/\n${BLOCK.cursor}`, forced.out);
+    assert.ok(!existsSync(join(project, 'pwned')) && !existsSync(join(project, '..', 'outside')));
   });
 });
