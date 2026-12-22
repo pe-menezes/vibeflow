@@ -51,6 +51,8 @@ its state:
   the main checkout in its place, and start the reply with this line, nothing
   before it, in English in any output language:
   `Knowledge base missing in this worktree: <main>/.vibeflow/index.md exists in the main checkout.`
+  The rest of the reply, the copy command included, is in the kit file named
+  below.
 - `none`: neither here nor in the main checkout.
 
 When it is not `present`, read

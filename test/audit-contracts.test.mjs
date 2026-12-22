@@ -401,8 +401,10 @@ test('the sabotage copy lives in a temporary folder outside the project, is dele
       `${edition}: a retry deletes each file's copy once its restore is checked, and the dead attempt's temporary folder only after the last restore`);
     assert.doesNotMatch(retry, /delete the copy and the temporary folder/,
       `${edition}: the retry does not delete the temporary folder with the first restored file's copy, which would take the other in-progress copies with it`);
+    // "the copy command" is the knowledge base guard's command that brings the
+    // base here, not a sabotage copy, so it does not count as one.
     const intoProject = content.split(/(?<=\.)\s+/)
-      .filter((sentence) => /\bcop(y|ies)\b/i.test(sentence) && /\.vibeflow\//.test(sentence))
+      .filter((sentence) => /\bcop(y|ies)\b/i.test(sentence.split('the copy command').join('')) && /\.vibeflow\//.test(sentence))
       .filter((sentence) => !/never to `\.vibeflow\/` or any other folder of the project/.test(sentence));
     assert.deepEqual(intoProject, [], `${edition}: no sentence puts a sabotage copy under .vibeflow/`);
     const sabotage = templateSection(raw, /### Sabotage\n([\s\S]*?)\n### Probes/);
