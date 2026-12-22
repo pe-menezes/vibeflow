@@ -5,11 +5,6 @@ description: "Compiles statistics from audit reports: PASS/PARTIAL/FAIL rates, m
 
 # Vibeflow: Stats
 
-Show statistics from audit reports. Reads all audits and compiles
-pass/fail rates, most violated patterns, and common DoD gaps; with loop
-ledgers in `.vibeflow/loop/`, also the loop's rounds, fix rounds,
-first-audit PASS and clock from dispatch to PASS.
-
 **Usage:** Run this skill with no input. It reads `.vibeflow/audits/`.
 
 ---

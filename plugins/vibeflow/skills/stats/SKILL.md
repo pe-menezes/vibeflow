@@ -10,8 +10,6 @@ allowed-tools: Read, Grep, Glob, Bash(node:*)
 
 ## Description and examples
 
-**What it does:** Scans `.vibeflow/audits/`, aggregates verdicts (PASS/PARTIAL/FAIL), which patterns are most often violated, and which DoD checks fail most. When `.vibeflow/loop/` holds loop ledgers, it adds the loop's own numbers: rounds, fix rounds, first-audit PASS, the clock from dispatch to PASS, and findings by severity and cause. Output is in the chat only (no file). Use after you have at least a few audits.
-
 **Examples:**
 - `stats` — No arguments; reports summary of all audits in `.vibeflow/audits/`.
 

@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AUDIT_EDITIONS, referenceSource } from './audit-text.mjs';
+import { guardAsRead, guardForComparison, guardSection } from './knowledge-base-text.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const KIT = 'plugins/vibeflow/skills/implement/loop';
@@ -85,17 +85,13 @@ function forEachEdition(workflow, fn) {
 }
 
 // The guard is one `## Knowledge base` section, from its heading to the next
-// heading of the same level. The audit's section points at the kit file that
-// holds the rest of the guard, read when `.vibeflow/index.md` is not at the
-// root: its guard is the section, with the edition's kit path written as
-// `<kit>`, then that file.
+// heading of the same level, which points at the kit file that holds the rest
+// of the guard, read when `.vibeflow/index.md` is not at the root: the guard is
+// the section, with the edition's kit path written as `<kit>`, then that file.
 function guardOf(raw, label) {
-  const own = between(raw, '\n## Knowledge base\n', '\n## ', `${label} guard`);
+  between(raw, '\n## Knowledge base\n', '\n## ', `${label} guard`);
   const [workflow, edition] = label.split(' ');
-  if (workflow !== 'audit') return own;
-  const kit = referenceSource('knowledgeBase');
-  assert.ok(kit, `${label}: the kit's knowledge-base.md`);
-  return `${own.split(AUDIT_EDITIONS[edition].kit).join('<kit>')}\n${kit}`;
+  return guardAsRead(raw, workflow, edition);
 }
 
 // ------------------------------------------------------------------ the guard
@@ -171,12 +167,14 @@ test('the guard comes before any write or dispatch', () => {
   }
 });
 
+// The loop rule is implement's own and holds in every run, so it sits in the
+// workflow's section, not in the kit file the section sends to.
 test('implement: the guard holds with and without --loop, and the loop stops at the preflight line', () => {
   forEachEdition('implement', (raw, label) => {
-    const text = flat(guardOf(raw, label));
+    const text = flat(guardSection(raw));
     assert.match(text, /with or without `--loop`/, `${label}: both modes`);
     assert.match(text, /`\[stop\] knowledge base:` line stops it before any dispatch/, `${label}: the loop stops at the preflight`);
-    assert.match(text, /With `--loop`, or with `loop: true` in `\.vibeflow\/loop\/config\.md`, that word does not open the loop/, `${label}: both ways the loop opens`);
+    assert.match(text, /With `--loop`, or with `loop: true` in `\.vibeflow\/loop\/config\.md`, the person's word that lets this command go on without the base does not open the loop/, `${label}: both ways the loop opens`);
   });
 });
 
@@ -321,7 +319,7 @@ test('orchestrator.md: the preflight line stops the loop, and the perimeter leav
 // text, so the Cursor and Copilot copies cannot drift from the shared one.
 test('the guard is the same text in the three editions of each workflow', () => {
   for (const workflow of WORKFLOWS) {
-    const texts = Object.entries(editions(workflow)).map(([edition, path]) => [edition, flat(guardOf(read(path), `${workflow} ${edition}`))]);
+    const texts = Object.entries(editions(workflow)).map(([edition, path]) => [edition, guardForComparison(read(path), workflow, edition)]);
     for (const [edition, text] of texts.slice(1)) {
       assert.equal(text, texts[0][1], `${workflow} ${edition}: the guard as in the shared edition`);
     }
