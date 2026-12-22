@@ -46,14 +46,14 @@ installs it.
   With `--satellite <url>`, read
   `.cursor/skills/vibeflow-implement/loop/analyze/satellite.md` whole and
   follow it. Without the file, the loop kit is not installed: say so with the
-  install hint and stop.
+  install hint and stop, writing nothing.
 - `--scope <path>` → scoped mode; phases 1–5 don't run. Without an
   existing `.vibeflow/index.md`, stop: "Run `analyze` first to establish project
   context, then use `--scope` to deep-dive into specific modules."
   With `--scope <path>`, read
   `.cursor/skills/vibeflow-implement/loop/analyze/scope.md` whole and follow it.
   Without the file, the loop kit is not installed: say so with the install hint
-  and stop.
+  and stop, writing nothing.
 - No `.vibeflow/`, or `--fresh` present → full analysis, phases 1–5.
 - `.vibeflow/` exists and no `--fresh` → incremental analysis.
 - `--interactive` composes with every mode: it adds Phase 3.5 before saving and

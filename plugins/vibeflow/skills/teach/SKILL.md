@@ -56,15 +56,19 @@ Codex and Hermes, the same path relative to the directory of this SKILL.md).
 When the folder is missing, the kit is not installed: updating the Vibeflow
 plugin installs it, and where this SKILL.md sits in `.opencode/skills/`,
 `npx setup-vibeflow@latest --opencode --force` (setup-vibeflow 0.18.0 or
-newer) installs it.
+newer) installs it. In Claude Code, a path that still shows
+`${CLAUDE_SKILL_DIR}` means a version older than 2.1.69, and the install hint
+is to update Claude Code, not the plugin.
 
 With `--from`, read `${CLAUDE_SKILL_DIR}/../implement/loop/teach/import.md`
 whole and follow it: it imports a reference repo's patterns, conventions and
 team workflows as documents under `.vibeflow/patterns/external-<repo-name>/`. The import never deletes a local
 pattern and never writes to `.vibeflow/conventions.md`; the only write it can
 make there is removing the `## External Conventions: <repo-name>` section an
-earlier import left, when the person approves it. Without the file, the loop
-kit is not installed: say so with the install hint and stop.
+earlier import left, when the person approves it.
+
+Without the file, the loop kit is not installed: say so with the install hint
+and stop, writing nothing.
 
 ---
 

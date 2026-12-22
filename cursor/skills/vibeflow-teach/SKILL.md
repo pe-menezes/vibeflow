@@ -52,8 +52,10 @@ whole and follow it: it imports a reference repo's patterns, conventions and
 team workflows as documents under `.vibeflow/patterns/external-<repo-name>/`. The import never deletes a local
 pattern and never writes to `.vibeflow/conventions.md`; the only write it can
 make there is removing the `## External Conventions: <repo-name>` section an
-earlier import left, when the person approves it. Without the file, the loop
-kit is not installed: say so with the install hint and stop.
+earlier import left, when the person approves it.
+
+Without the file, the loop kit is not installed: say so with the install hint
+and stop, writing nothing.
 
 ---
 
