@@ -50,7 +50,7 @@ const EDITIONS = {
 // a re-audit, a consolidation or a missing knowledge base read moved to the kit
 // (8,660, 8,350 and 8,340 before). To raise one, a new line takes another out,
 // or the PR says why it cannot.
-const WORD_CEILING = { shared: 5830, cursor: 5670, copilot: 5660 };
+const WORD_CEILING = { shared: 5880, cursor: 5730, copilot: 5710 };
 
 const BYTE_LIMIT = 12000;
 

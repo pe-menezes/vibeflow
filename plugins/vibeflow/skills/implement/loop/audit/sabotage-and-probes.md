@@ -23,11 +23,8 @@ restore.
 ## The two steps
 
 6. **Sabotage, only in risk code**, and the mutation check on the code a
-   rule covers (`6/7 sabotage`). Sabotage the paths on the spec's `Risk code:` line; with
-   no `Risk code:` line, classify the changed code under the four categories
-   yourself and say so in the report. A `Risk code: none` line is accepted but
-   checked: when the diff touches code in the four categories, report a
-   `spec`-cause finding for the missed risk code and sabotage there anyway.
+   rule covers (`6/7 sabotage`). Sabotage the risk code that step 6 of the
+   audit workflow names, the code a `Risk code: none` line missed included.
    Where the project has a mutation tool (such as Stryker, mutmut, cargo-mutants or PIT, or the equivalent in the project's stack), it
    runs first on the changed lines, and hand sabotage covers what it cannot
    express (SQL inside a string, a constant from another file, a domain rule).
