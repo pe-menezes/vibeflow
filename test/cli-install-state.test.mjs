@@ -52,7 +52,7 @@ const SOME_FILE = { copilot: '.github/agents/vibeflow-architect.agent.md', curso
 const EDITION_DIR = { copilot: '.github', cursor: '.cursor', opencode: '.opencode' };
 const NAME = { copilot: 'Copilot', cursor: 'Cursor', opencode: 'OpenCode' };
 // The first line of the pending marker, the one a person reads.
-const PENDING = Object.fromEntries(Object.entries(NAME).map(([edition, name]) => [edition, `An install of Vibeflow for ${name} started here and has not finished. Run the installer again with --force to finish it.\n`]));
+const PENDING = Object.fromEntries(Object.entries(NAME).map(([edition, name]) => [edition, `An install of Vibeflow for ${name} started here and has not finished. Run npx setup-vibeflow@latest --${edition} --force to finish it.\n`]));
 
 async function startServer() {
   const server = createServer((req, res) => {

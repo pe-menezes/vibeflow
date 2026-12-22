@@ -198,8 +198,8 @@ OpenCode. Its npm page is [`cli/README.md`](../cli/README.md).
   names the command that finishes it, with `--team` when the run that stopped
   had it. `--force` finishes it and treats the block as the run that stopped
   found it: a first install that stopped in a clone that carries the record
-  still gets the block. A pending file without those lines, as an older
-  installer left it, is read from what is in the project.
+  still gets the block. A pending file without those lines, because it is
+  empty, cut short or edited by hand, is read from what is in the project.
 - **`--force`.** It reinstalls the edition from the latest release,
   overwriting the files it installs, and finishes an install that stopped part
   way.
@@ -281,9 +281,9 @@ and leaves out `prds/`, `specs/`, `prompt-packs/`, `audits/`, the rest of
   Without `--team`, the installer adds the installed files and the
   `.vibeflow/` folder to `.gitignore`. For OpenCode the block lists each
   installed path, never `.opencode/` as a whole, which also holds your own
-  files. Once you take a line out of that block, a reinstall of a finished
-  install does not put it back ([the `.gitignore`
-  block](#what-the-installer-does)).
+  files. Once you take a line out of that block, a reinstall of an install
+  that `.vibeflow/install.json` records, with its files in the project, does
+  not put it back ([the `.gitignore` block](#what-the-installer-does)).
 
 With `.vibeflow/` out of git, a new `git worktree` starts without the
 knowledge base `analyze` wrote in the main checkout: there `gen-spec`,

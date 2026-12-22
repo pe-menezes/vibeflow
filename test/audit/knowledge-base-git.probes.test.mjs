@@ -823,7 +823,7 @@ test('a glob root that is a link is followed, its files outside named and its fi
 // command has not changed since the link list was added.
 // Breaks when (today): always; it passes once every path the clone exposes that resolves outside is at or
 // under a listed one (a walk that follows inside folder links, as the teach filter judges each file).
-test('reaudit: a link out reached through a folder link that stays inside is at or under a path the --satellite command lists, in the three editions', { todo: 'low R11: an inside folder link aliases a link out the list names only by its other path' }, () => {
+test('a link out reached through a folder link that stays inside is at or under a path the --satellite command lists, in the three editions', { todo: 'known gap: a folder link that stays inside gives a second path to a link out, and the list names it only by its other path' }, () => {
   forEachEdition('analyze', (raw, edition) => {
     const command = satelliteCommand(raw);
     withLinks(TMP, { 'docs/guide': '../shelf', 'shelf/x.md': ({ home }) => join(home, 'secret.md') }, ({ root, clone }) => {

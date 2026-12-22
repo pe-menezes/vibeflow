@@ -472,6 +472,27 @@ for (const [edition, failing] of [['cursor', 'AGENTS.md'], ['copilot', '.github/
   });
 }
 
+// The line that ends a failed write, and the first line of the pending marker it leaves, give the
+// whole command that finishes the install: the edition, --team when it was asked, and --force.
+for (const [edition, args] of [['cursor', ['--cursor']], ['cursor', ['--cursor', '--team']], ['copilot', ['--copilot', '--team']]]) {
+  test(`${args.join(' ')}: a write that fails, and its pending marker, name the whole command that finishes the install`, async () => {
+    const server = await startServer();
+    const workspace = makeWorkspace();
+    try {
+      seedUser(workspace.project, edition);
+      const command = `npx setup-vibeflow@latest ${args.join(' ')} --force`;
+      const result = await runBase(workspace, server, args, { denyWrites: ['scripts/check-briefing.mjs'] });
+      assert.equal(result.status, 1, result.out);
+      assert.ok(result.out.includes(`Fix what the line above names, then run ${command}.`), result.out);
+      const marker = readFileSync(join(workspace.project, `.vibeflow/install.${edition}.pending`), 'utf-8').split('\n')[0];
+      assert.ok(marker.endsWith(`Run ${command} to finish it.`), marker);
+    } finally {
+      workspace.cleanup();
+      await server.close();
+    }
+  });
+}
+
 // --- a rerun after a failed write ---
 
 // An install this installer left unfinished, at any write, is told apart from one an older
