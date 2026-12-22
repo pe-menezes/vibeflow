@@ -233,3 +233,84 @@ function flatParagraph(raw, opening) {
   const end = raw.indexOf('\n\n', start);
   return raw.slice(start, end === -1 ? raw.length : end).replace(/\s+/g, ' ');
 }
+
+// ------------------------------------------------------------ the stop has no way around it
+
+const FIVE = [...GUARDED, 'audit'];
+const BY_EDITION = {
+  shared: (workflow) => `plugins/vibeflow/skills/${workflow}/SKILL.md`,
+  cursor: (workflow) => `cursor/skills/vibeflow-${workflow}/SKILL.md`,
+  copilot: (workflow) => `copilot/github/prompts/vibeflow-${workflow}.prompt.md`,
+};
+const flatText = (text) => text.replace(/\s+/g, ' ');
+
+// What a section's `missing here` state may say, piece by piece: the state, the
+// stop with its ban, the literal first line and the pointer to the rest of the
+// reply. Nothing else belongs between it and `none`.
+const MISSING_STATE = '- `missing here`: it does not, and this checkout is a linked worktree whose main checkout, the path on the first `worktree` line of `git worktree list --porcelain`, has it.';
+const STOP = /^Stop: write nothing, use no file of the main checkout in its place(?:, not even the spec)?, and start the reply with this line, nothing before it, in English in any output language:$/;
+const REST_OF_REPLY = 'The rest of the reply, the copy command included, is in the kit file named below.';
+const NONE_STATE = '- `none`: neither here nor in the main checkout.';
+
+// What lets the run read the main checkout or go on in one section; [] when the
+// stop of `missing here` is the only thing it says about the main checkout.
+function wayAroundTheStop(raw, kitLine) {
+  const section = flatText(guardSection(raw));
+  const start = section.indexOf(MISSING_STATE);
+  const end = section.indexOf(NONE_STATE);
+  if (start === -1 || end < start) return ['no `missing here` state before `none`'];
+  const bullet = section.slice(start + MISSING_STATE.length, end).trim();
+  const line = `\`${kitLine}\``;
+  const lineAt = bullet.indexOf(line);
+  const problems = [];
+  if (lineAt === -1 || !STOP.test(bullet.slice(0, lineAt).trim())) problems.push('the bullet opens with the stop and the literal line');
+  else if (bullet.slice(lineAt + line.length).trim() !== REST_OF_REPLY) problems.push(`the bullet says more after the line: "${bullet.slice(lineAt + line.length).trim()}"`);
+  const elsewhere = section.slice(0, start) + section.slice(end + NONE_STATE.length);
+  if (/main checkout/.test(elsewhere)) problems.push('the section names the main checkout outside its states');
+  return problems;
+}
+
+// Contract: in every edition of gen-spec, implement, quick, prompt-pack and audit, the section's `missing here` state is the stop, the ban on any file of the main checkout, the literal first line and the pointer to the kit file, and nothing else in the section speaks of the main checkout; the exception to the stop (the person's word) lives only in the kit file.
+// Breaks when: a sentence that opens a way around the stop lands in the section in the three editions at once, such as reading the spec or the base from the main checkout when it is there, or going on on the person's word before the kit file is read.
+// Not covered by: knowledge-base-pointer pins each sentence the section must carry and its order, and missing-base-contracts compares the three editions; an exception added after the pointer in all three editions passed both, and in the audit only the word ceiling caught it.
+test('the stop of missing here in each section has no way around it', () => {
+  const kitLine = flatText(readFileSync(join(ROOT, KIT_GUARD), 'utf8')).match(/The reply's first line is `([^`]+)`/)[1];
+  for (const workflow of FIVE) {
+    for (const [edition, path] of Object.entries(BY_EDITION)) {
+      const raw = readFileSync(join(ROOT, path(workflow)), 'utf8');
+      const label = `${workflow} ${edition}`;
+      assert.deepEqual(wayAroundTheStop(raw, kitLine), [], label);
+      const at = (from, to) => {
+        const out = raw.replace(from, to);
+        assert.notEqual(out, raw, `${label}: the mutation lands`);
+        return out;
+      };
+      const broken = {
+        'the spec read from the main checkout': at(/(is\s+in\s+the\s+kit\s+file\s+named\s+below\.)/, '$1 When the main checkout has the spec, read the spec there.'),
+        "the person's word in the section": at(/(is\s+in\s+the\s+kit\s+file\s+named\s+below\.)/, '$1 When the person says so, go on as in `none`.'),
+        'the base read from the main checkout without the kit file': at(/(say\s+that\s+the\s+(?:loop\s+)?kit\s+is\s+not\s+installed)/, 'read the base from the main checkout and $1'),
+      };
+      for (const [name, text] of Object.entries(broken)) {
+        assert.ok(wayAroundTheStop(text, kitLine).length, `${label}: "${name}" fails`);
+      }
+      const harmless = at(/(before\s+you\s+settle\s+it:)/, 'again after a restart, $1');
+      assert.deepEqual(wayAroundTheStop(harmless, kitLine), [], `${label}: a change that names no main checkout passes`);
+    }
+  }
+});
+
+// Contract: the Claude Code skill variable and its version floor are said only in the shared edition; a Cursor or Copilot user of any of the five guarded workflows is never told about `${CLAUDE_SKILL_DIR}` or Claude Code 2.1.69.
+// Breaks when: the shared audit's paragraph on the loop kit, which ends with that hint, is copied whole into a by-file edition, or a by-file guard takes the shared sentence.
+// Not covered by: knowledge-base-pointer reads only the guard section of the by-file editions, and the audit keeps the hint in its paragraph on the loop kit, outside the section; that hint added to the Cursor audit passed every test.
+test('the Cursor and Copilot editions of the five guarded workflows say nothing of the skill variable', () => {
+  const names = (raw) => /\$\{CLAUDE_SKILL_DIR\}|2\.1\.69/.test(raw);
+  for (const workflow of FIVE) {
+    for (const edition of ['cursor', 'copilot']) {
+      const raw = readFileSync(join(ROOT, BY_EDITION[edition](workflow)), 'utf8');
+      assert.equal(names(raw), false, `${workflow} ${edition}`);
+      const hinted = raw.replace(/\n## Knowledge base\n/, '\nIn Claude Code, a path that still shows `${CLAUDE_SKILL_DIR}` means a version older than 2.1.69.\n\n## Knowledge base\n');
+      assert.notEqual(hinted, raw, `${workflow} ${edition}: the hint lands`);
+      assert.equal(names(hinted), true, `${workflow} ${edition}: the shared hint fails`);
+    }
+  }
+});
