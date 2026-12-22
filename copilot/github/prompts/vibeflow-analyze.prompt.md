@@ -520,10 +520,13 @@ the disk with the index: every `patterns/*.md` at the root and every
 `patterns/external-*/` folder has a line in the `vibeflow:sources` block; and
 every `.md` in it except `registry.md` has an entry in that source's
 registry. The first check also catches a local doc that an earlier run created
-and never indexed. Report each divergence with the file, without fixing what
-belongs to `teach`: the imported folders, their registries and the sources
-block change only through `teach --from`. No divergence → "Disk check: index
-matches the disk."
+and never indexed. Then check the markers with
+`grep -nE 'vibeflow:auto|^## ' .vibeflow/patterns/*.md`: each doc this run wrote
+has one start marker, one end marker, and `## Anti-patterns`, when it has one,
+after the end. Fix the docs that do not. Report each divergence with the file,
+without fixing what belongs to `teach`: the imported folders, their registries
+and the sources block change only through `teach --from`. No divergence → "Disk
+check: index matches the disk."
 
 ---
 

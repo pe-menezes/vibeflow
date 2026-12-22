@@ -270,7 +270,7 @@ Words per skill (`wc -w`), v1.24.0 and after the cut:
 | Skill | Shared, before | Shared, after | Cursor, before | Cursor, after | Copilot, before | Copilot, after |
 |---|---:|---:|---:|---:|---:|---:|
 | `audit` | 8,660 | 6,038 | 8,349 | 5,854 | 8,332 | 5,837 |
-| `analyze` | 5,240 | 4,246 | 4,976 | 4,075 | 4,965 | 4,064 |
+| `analyze` | 5,240 | 4,284 | 4,976 | 4,113 | 4,965 | 4,102 |
 | `teach` | 3,111 | 880 | 2,985 | 693 | 2,975 | 683 |
 | `gen-spec` | 2,866 | 2,706 | 2,760 | 2,547 | 2,742 | 2,529 |
 | `implement` | 2,687 | 2,538 | 2,580 | 2,381 | 2,551 | 2,352 |
@@ -279,7 +279,7 @@ Words per skill (`wc -w`), v1.24.0 and after the cut:
 | `quick` | 1,442 | 1,282 | 1,347 | 1,134 | 1,330 | 1,117 |
 | `discover` | 946 | 946 | 836 | 836 | 826 | 826 |
 | `stats` | 920 | 920 | 738 | 738 | 730 | 730 |
-| **Total** | **29,340** | **22,868** | **27,862** | **21,340** | **27,693** | **21,171** |
+| **Total** | **29,340** | **22,906** | **27,862** | **21,378** | **27,693** | **21,209** |
 
 The first version of this cut also took out, in all ten skills, sentences that
 repeat a rule said elsewhere. Outside `audit` they went back, because the runs
@@ -289,10 +289,11 @@ is always the next step." and in 40 of 40 with it, and `hotfix` closed a
 reproduced defect as `verified` in 21 of 40 runs with the shorter text and in
 32 of 40 with the v1.24.0 text. A third difference was chance: 2 of 10 runs of
 the shorter `analyze` wrote a pattern doc with a marker out of place, against 0
-of 6 on v1.24.0, and then v1.24.0 itself did it in 8 of 30. `audit` keeps its
-cut: the 21 runs of its battery held on both models, and so did the sections of
-its report. So seven skills are shorter, and `hotfix`, `discover` and `stats`
-are the same as in v1.24.0.
+of 6 on v1.24.0, and then v1.24.0 itself did it in 8 of 30. A check at the end
+of `analyze` now fixes them: 0 of 30. `audit` keeps its cut: the 21 runs of its
+battery held on both models, and so did the sections of its report. So seven
+skills are shorter, and `hotfix`, `discover` and `stats` are the same as in
+v1.24.0.
 
 For the next cut: what only one mode reads can move to the kit, because the run
 that needs it still reads it whole. A repeated sentence comes out only after

@@ -27,7 +27,7 @@ const KIT = 'plugins/vibeflow/skills/implement/loop';
 
 const SKILL_CEILINGS = {
   shared: {
-    analyze: 4250,
+    analyze: 4290,
     audit: 6040,
     discover: 950,
     'gen-spec': 2710,
@@ -39,7 +39,7 @@ const SKILL_CEILINGS = {
     teach: 880,
   },
   cursor: {
-    analyze: 4080,
+    analyze: 4120,
     audit: 5860,
     discover: 840,
     'gen-spec': 2550,
@@ -51,7 +51,7 @@ const SKILL_CEILINGS = {
     teach: 700,
   },
   copilot: {
-    analyze: 4070,
+    analyze: 4110,
     audit: 5840,
     discover: 830,
     'gen-spec': 2530,
