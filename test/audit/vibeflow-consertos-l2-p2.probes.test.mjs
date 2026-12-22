@@ -135,7 +135,10 @@ function brokenBy({ edition, installed, input, eol, layoutName }) {
   if (addedBare.some((line) => !OWN[edition].includes(line))) broken.push(`a line that is not ${edition}'s own entered`);
   if (addedBare.some((line) => count(inLines, line) > 0) || new Set(addedBare).size !== addedBare.length) broken.push('a line the file had, or the same line twice, entered');
 
-  if (installed) {
+  if (installed && OWN[edition].every((line) => count(inLines, line) === 0)) {
+    // an installed edition with none of its lines left was taken out, and gets none back
+    if (output !== input) broken.push(`installed with none of its lines left, yet added [${addedBare}]`);
+  } else if (installed) {
     const given = FIRST[edition].filter((line) => count(inLines, line) === 0 && count(outLines, line) > 0);
     if (given.length) broken.push(`installed, yet gave back ${given.join(', ')}`);
     const want = SINCE[edition].filter((line) => count(inLines, line) === 0);
@@ -146,16 +149,19 @@ function brokenBy({ edition, installed, input, eol, layoutName }) {
     }
   }
 
-  if ((action === 'present') !== (output === input)) broken.push(`action ${action} for ${output === input ? 'an unchanged' : 'a changed'} file`);
+  const unchanged = action === 'present' || action === 'taken-out';
+  if (unchanged !== (output === input)) broken.push(`action ${action} for ${output === input ? 'an unchanged' : 'a changed'} file`);
+  if (action === 'taken-out' && !(installed && OWN[edition].every((line) => count(inLines, line) === 0))) broken.push('taken-out for an edition that still has a line in the block, or was not installed');
   if (output !== input && (added || []).join('\n') !== addedBare.join('\n')) broken.push(`added says [${added}], the file got [${addedBare}]`);
 
   const again = call(output, edition, true);
-  if (again.content !== output || again.action !== 'present') broken.push('a rerun as the installed edition changed the file');
+  if (again.content !== output || !['present', 'taken-out'].includes(again.action)) broken.push('a rerun as the installed edition changed the file');
   return broken;
 }
 
 // Contract: I2 over the whole space of blocks: installed never gives back a first-release line
-// and adds exactly the missing `since` lines; not installed over a block without its first-release
+// and adds exactly the missing `since` lines, and, with none of its own lines left (taken out
+// by the user or by --team), adds nothing; not installed over a block without its first-release
 // lines ends with each own line once; a shared line never enters; the user's lines stay, in order,
 // with their line ends; what enters sits right after the block; a rerun as installed is a no-op.
 // Regression: the insertion point or the block end read differently (a block at the start of the
@@ -226,8 +232,9 @@ function runCli(workspace, args, url) {
 }
 
 // Installs `edition` fresh, lets `edit` rewrite the .gitignore it wrote, then reinstalls with
-// --force; returns the edited file and the file after the reinstall.
-async function installEditReinstall(edition, edit) {
+// --force; returns the edited file and the file after the reinstall. With `older`, the record is
+// deleted before the reinstall, so the install reads as one from before the record.
+async function installEditReinstall(edition, edit, { older = false } = {}) {
   const server = await startServer();
   const workspace = makeWorkspace();
   try {
@@ -237,6 +244,7 @@ async function installEditReinstall(edition, edit) {
     assert.equal(first.status, 0, first.out);
     const edited = edit(readFileSync(gitignore, 'utf8'));
     writeFileSync(gitignore, edited);
+    if (older) rmSync(join(workspace.project, '.vibeflow/install.json'));
     const again = await runCli(workspace, [`--${edition}`, '--force'], server.url);
     assert.equal(again.status, 0, again.out);
     return { edited, after: readFileSync(gitignore, 'utf8') };
@@ -273,18 +281,25 @@ for (const edition of EDITIONS) {
   });
 }
 
-// Contract: an installed edition in a CRLF file gains only its missing `since` lines, with CRLF,
-// right after the block, and gives back no first-release line.
+// Contract: an edition installed before the record (every file there, no .vibeflow/install.json)
+// in a CRLF file gains only its missing `since` lines, with CRLF, right after the block, and gives
+// back no first-release line; with none of its own lines left in the block (taken out), it gains
+// nothing and the file stays byte for byte. A recorded edition (one in .vibeflow/install.json)
+// gains no line at all: the file stays byte for byte.
 // Regression: the line end of the inserted lines taken from somewhere other than the block (the
 // signal path is new, and the CRLF end-to-end probes of test/audit/cli-kit.probes.test.mjs all
 // run without the marker, as a not-installed edition).
 // Why the implementer's test misses it: its end-to-end cases are LF only.
-test('probe E2: Copilot installed, CRLF file, block left with no own line: --copilot --force adds only the since lines, with CRLF, after the block', async () => {
+test('probe E2: Copilot installed before the record, CRLF file, block left with one first-release line: --copilot --force adds only the since lines, with CRLF, after the block; with no own line, nothing; recorded, nothing', async () => {
   const edition = 'copilot';
   assert.ok(SINCE[edition].length > 0, 'Copilot has a since line');
-  const { edited, after } = await installEditReinstall(edition, userBlock(edition, [], '\r'));
+  const { edited, after } = await installEditReinstall(edition, userBlock(edition, [FIRST[edition][0]], '\r'), { older: true });
   const lines = edited.split('\n');
   const end = lines.indexOf('\r', lines.findIndex((line) => bare(line) === MARKER));
   const expected = [...lines.slice(0, end), ...SINCE[edition].map((line) => `${line}\r`), ...lines.slice(end)].join('\n');
   assert.equal(after, expected);
+  const none = await installEditReinstall(edition, userBlock(edition, [], '\r'), { older: true });
+  assert.equal(none.after, none.edited);
+  const recorded = await installEditReinstall(edition, userBlock(edition, [FIRST[edition][0]], '\r'));
+  assert.equal(recorded.after, recorded.edited);
 });

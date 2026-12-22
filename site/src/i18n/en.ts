@@ -57,7 +57,7 @@ export default {
   oracleHomeSubtitle: 'Review what the code does without reading it line by line.',
   oracleHomeSpec: 'Approve the rules in the spec, which describes what the code should do. Each rule is a sentence with a source and limits.',
   oracleHomeTest: 'The agent proves each rule with a test.',
-  oracleHomeAudit: 'The audit breaks the code on purpose and checks that the test catches the change.',
+  oracleHomeAudit: 'In the loop, or with --probes, the audit breaks the code on purpose and checks that a test catches the change.',
   oracleHomeReport: 'The report shows the proof for each rule.',
   oracleHomeLink: 'Follow a cart rule from spec to report',
 
@@ -132,7 +132,7 @@ export default {
   loopStep3Title: 'Audit',
   loopStep3Desc: 'Checks it in another fresh session.',
   loopStep4Title: 'Fixes',
-  loopStep4Desc: 'At most two rounds.',
+  loopStep4Desc: 'Up to two rounds. A third needs your OK.',
   loopStep5Title: 'Pull request',
   loopStep5Desc: 'Opens it with the evidence. The merge is yours.',
   loopOnTitle: 'Turning it on',
@@ -346,7 +346,7 @@ export default {
   claudeCliLabel: 'Terminal (CLI)',
   editionsLoopKit: '`--loop` uses the loop kit, a set of scripts. In Codex, Claude Code and Hermes it ships inside the plugin. In Cursor, Copilot and OpenCode the installer copies it into the project. If you installed on Cursor or Copilot before installer 0.17.0, run it again with `--force`.',
   editionsHermesScan: 'On Hermes, the install can stop with a secret warning. It is a false alarm. The Hermes scan reads the part of the kit README that describes Vibeflow\'s secret detector and takes it for a real secret. `--force` completes the install.',
-  editionsGitDisclaimer: 'By default the installer adds installed files and the `.vibeflow/` folder to `.gitignore` so they are not committed. Remove the "Vibeflow" block from `.gitignore` if you want to track them in git. If you version `.vibeflow/`, keep `.vibeflow/reviews/` out of it, since it holds working material: the review packages, rewritten on every audit, and the PR body.',
+  editionsGitDisclaimer: 'By default the installer adds a block to `.gitignore` that keeps the installed files and `.vibeflow/` out of git. If the repository is yours, or your team uses Vibeflow, install with `--team` (`--team --force` over an install already made): the edition and the knowledge base go to git, and `.vibeflow/.gitignore` keeps each feature\'s PRDs, specs, audits and review packages out.',
   copied: 'Copied!',
   copyLabel: 'Copy',
 
@@ -444,7 +444,7 @@ export default {
   cmdImplementLoopStop: 'Without the kit, or without Node.js 18 or newer, the loop stops before phase 0, says what to install, and reminds you that implement without --loop still runs.',
   cmdImplementLoopLink: 'How the execution loop works →',
   cmdImplementOutput: 'Code changes within scope and budget, with DoD verification report.',
-  cmdImplementNote: 'Budget is a hard limit. Anti-scope is sacred.',
+  cmdImplementNote: 'Implement stops before going over the budget or into the anti-scope. Going past either takes a recorded approval; without one, the audit gives PARTIAL at best.',
 
   // prompt-pack
   cmdPromptPackDesc: 'Generates a self-contained prompt for a coding agent in a separate session. The agent receives everything it needs: patterns, conventions, file paths, test commands. When the DoD includes Rules:, the pack copies the rules verbatim and tells the agent how to prove them with an oracle. Zero external context.',
@@ -457,11 +457,11 @@ export default {
   // audit
   cmdAuditDesc: 'Audits implementation against the spec on two dimensions: DoD compliance (every check pass/fail with evidence) and pattern compliance (conventions followed or deviations noted). It reads the change from a review package and tests the scenarios. It checks the proof for each rule in Rules: and records the result under ### Rules. It works best in a session separate from the implementation.',
   cmdAuditUsage: '/vibeflow:audit <spec file or feature> [--package <path>] [--base <ref>] [--reaudit <round-commit>] [--probes] | --consolidate-hotfixes',
-  cmdAuditVerdictPass: 'PASS: all DoD checks pass, patterns followed, tests pass, gate clean, and no open defect or risk-gap.',
-  cmdAuditVerdictPartial: 'PARTIAL: some checks pass, gaps identified with specific details.',
-  cmdAuditVerdictFail: 'FAIL: DoD not met, tests failing, an unjustified CRITICAL/HIGH Critical Gate finding, or an empty package where a change was expected. Tests fail = automatic FAIL regardless of other checks.',
+  cmdAuditVerdictPass: 'PASS: none of the FAIL or PARTIAL cases applies. DoD met, patterns followed or deviations justified, no failing test that was not shown failing the same way on the base, no gate finding above INFO without an override, nothing past the budget or the anti-scope without approval, and no open defect or risk-gap.',
+  cmdAuditVerdictPartial: 'PARTIAL: a gate WARNING with no override, more files than the budget or an anti-scope item done without a recorded approval, an unjustified pattern or convention deviation, or an open defect or risk-gap.',
+  cmdAuditVerdictFail: 'FAIL: nothing to audit where a change was expected, a CRITICAL or HIGH Critical Gate finding with no override, a test that fails now and was not shown failing the same way on the base, a DoD check not met, or a DoD check or pattern that cannot be verified. When FAIL and PARTIAL both apply, FAIL wins.',
   cmdAuditPackage: 'The audit reads the change from one file, so the review and the Critical Gate judge the same diff. --package <path> reads that package; without it, the audit builds one in .vibeflow/reviews/<feature-slug>-round-0.md from --base <ref> when given, or else from the merge-base with the default branch (or from HEAD, for uncommitted work on the default branch). The diff runs from there to the working tree, so a branch\'s commits and its uncommitted work are judged together. With --package, --base or --reaudit given, or in a loop part, an empty package ends in FAIL ("nothing to audit"). In an audit run by hand with no diff to package, or with no kit or no Node.js 18+, there is no package and the report records Review package: none (<reason>).',
-  cmdAuditReaudit: 'Checks one fix round against its own diff: runs the suite and the audit\'s probes, closes or keeps each open finding, and looks for new defects in the fix diff only.',
+  cmdAuditReaudit: 'Checks one fix round against its own diff: runs the Critical Gate on the fix diff first, then the suite and the audit\'s probes, closes or keeps each open finding, and looks for new defects in the fix diff only.',
   cmdAuditProbes: 'Writes behavior tests in the project’s own style, using the same folder, file naming, and test framework. It runs the sabotage stage on risk code and uses mutation testing on the code covered by the spec’s rules. After each deliberate change, it restores the original from a copy verified by hash and records each rule’s result under ### Rules. A standalone audit runs the extra behavior tests, sabotage, and mutation testing only with --probes. Without that flag, the report lists the proposed tests as code and records Sabotage: skipped. When the spec has no Rules:, sabotage covers risk code only.',
   cmdAuditSeverity: 'Every finding has a severity (defect, risk-gap, low), a cause, and a confidence. An open defect or risk-gap holds the verdict below PASS whatever its confidence, so expect PARTIAL where 1.15 gave PASS. A low finding goes to ### Follow-ups without blocking.',
   cmdAuditConsolidate: 'Targets .vibeflow/hotfixes/ instead of a spec: re-runs each doc\'s DoD checks and regression test against the current code and classifies it as still-holds, promote, or regressed. No PASS/PARTIAL/FAIL verdict.',
@@ -559,7 +559,7 @@ export default {
   anatomyLoopBriefings: 'one briefing per loop round.',
   anatomyLoopProgress: 'the progress file of the executor and of each fix round.',
   anatomyLoopReviews: 'the review packages and the PR body.',
-  anatomyLoopGit: 'Commit `.vibeflow/` to git except `reviews/`, which holds working material: the review packages, rewritten on every audit, and the PR body. Add `.vibeflow/reviews/` to `.gitignore`. (The Cursor, Copilot and OpenCode installers already put the whole `.vibeflow/` in `.gitignore`.)',
+  anatomyLoopGit: 'In your own repository, or one whose team uses Vibeflow, commit the knowledge base and leave these folders out, all but `loop/config.md`: the `.vibeflow/.gitignore` that `analyze` writes does that. If your team has not adopted Vibeflow, keep the whole `.vibeflow/` out with `echo \'.vibeflow/\' >> .git/info/exclude`.',
 
   // Anatomy — patterns vs conventions
   anatomyVsTitle: 'Patterns vs conventions: what is the difference?',

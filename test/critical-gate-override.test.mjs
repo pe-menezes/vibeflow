@@ -1,6 +1,6 @@
 // The Critical Gate override travels from the audit report to the PR body and
 // back to an audit: a finding the report allows has to carry the override in
-// the form step 4c reads, or an audit of the PR, run without the author's spec,
+// the form step 3c reads, or an audit of the PR, run without the author's spec,
 // reads the finding as unresolved and fails it. These tests pin the structure
 // of that path (the marker, the rule ID, a reason, the copy word for word),
 // never a whole sentence.
@@ -22,18 +22,18 @@ const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 const flat = (text) => text.replace(/\s+/g, ' ');
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Step 4c of the Critical Gate, from its heading to step d.
-function step4c(raw) {
+// Step 3c of the Critical Gate, from its heading to step d.
+function step3c(raw) {
   const from = raw.indexOf('c. **Honor overrides.**');
   const to = raw.indexOf('d. **Map findings to the verdict:**', from);
-  assert.ok(from !== -1 && to !== -1, 'step 4c is there');
+  assert.ok(from !== -1 && to !== -1, 'step 3c is there');
   return flat(raw.slice(from, to));
 }
 
-// The override form step 4c declares, as written there between backticks.
+// The override form step 3c declares, as written there between backticks.
 function declaredForm(raw) {
-  const form = /`(vibeflow:allow <RULE_ID>: <reason>)`/.exec(step4c(raw))?.[1];
-  assert.ok(form, 'step 4c declares the override form');
+  const form = /`(vibeflow:allow <RULE_ID>: <reason>)`/.exec(step3c(raw))?.[1];
+  assert.ok(form, 'step 3c declares the override form');
   return form;
 }
 
@@ -42,7 +42,7 @@ function declaredForm(raw) {
 const RULE_ID = '[A-Z][A-Z0-9]*[0-9]';
 
 // A matcher built from the declared form: the rule ID and the reason become
-// groups, so the line is held to the form 4c reads and not to a copy of it.
+// groups, so the line is held to the form 3c reads and not to a copy of it.
 function formMatcher(form) {
   const source = escape(form)
     .replace(escape('<RULE_ID>'), `(${RULE_ID})`)
@@ -69,19 +69,19 @@ function allowedLines(raw) {
   return reportGate(raw).split('\n').filter((line) => /\bALLOWED\b/.test(line));
 }
 
-// The text after the Critical Gate verdict rule, up to the next rule. Step 4
-// stays as it is; the sentence on the override form lives in "## Verdict rules".
+// The ALLOWED rule of "## Verdict rules", up to the next rule. Step 3 stays as
+// it is; the verdict of a Critical Gate finding lives in the verdict table, and
+// the sentence on the override form in "## Verdict rules".
 function afterVerdictRule(raw) {
-  const start = raw.indexOf('- Any unresolved CRITICAL or HIGH Critical Gate finding');
-  const anchor = 'written justification.';
-  const from = raw.indexOf(anchor, start);
-  const to = raw.indexOf('- A DoD check or pattern', from);
-  assert.ok(start !== -1 && from !== -1 && to !== -1, 'the Critical Gate verdict rule, before the next rule');
-  return flat(raw.slice(from + anchor.length, to));
+  const rules = raw.indexOf('\n## Verdict rules\n');
+  const from = raw.indexOf('- In the report, an `ALLOWED` line', rules);
+  const to = raw.indexOf('\n- ', from + 1);
+  assert.ok(rules !== -1 && from !== -1 && to !== -1, 'the ALLOWED rule of the verdict rules, before the next rule');
+  return flat(raw.slice(from + 2, to));
 }
 
 for (const [edition, path] of Object.entries(EDITIONS)) {
-  test(`${edition}: every ALLOWED line of the report template writes the override in the form step 4c reads`, () => {
+  test(`${edition}: every ALLOWED line of the report template writes the override in the form step 3c reads`, () => {
     const raw = read(path);
     const matcher = formMatcher(declaredForm(raw));
     const lines = allowedLines(raw);
@@ -90,7 +90,7 @@ for (const [edition, path] of Object.entries(EDITIONS)) {
       const bracket = bracketRule(line);
       assert.ok(bracket, `${edition}: the ALLOWED line names its rule in brackets: ${line}`);
       const marker = matcher.exec(line);
-      assert.ok(marker, `${edition}: the ALLOWED line carries the step 4c form: ${line}`);
+      assert.ok(marker, `${edition}: the ALLOWED line carries the step 3c form: ${line}`);
       assert.equal(marker[1], bracket, `${edition}: the marker's rule ID is the bracket's: ${line}`);
       assert.ok(marker[2].trim().length > 0, `${edition}: the marker carries a reason: ${line}`);
     }
@@ -101,8 +101,8 @@ for (const [edition, path] of Object.entries(EDITIONS)) {
     const form = declaredForm(raw);
     const text = afterVerdictRule(raw);
     assert.ok(text.includes('`ALLOWED`'), `${edition}: the sentence names the ALLOWED line`);
-    assert.ok(text.includes(`\`${form}\``), `${edition}: the sentence gives the step 4c form`);
-    assert.match(text, /step 4c/, `${edition}: the sentence ties the form to step 4c`);
+    assert.ok(text.includes(`\`${form}\``), `${edition}: the sentence gives the step 3c form`);
+    assert.match(text, /step 3c/, `${edition}: the sentence ties the form to step 3c`);
     assert.match(text, /marker/, `${edition}: the reason can come from the marker`);
     assert.match(text, /spec documents/, `${edition}: or from the spec that documents the finding`);
     assert.match(text, /why/, `${edition}: and then the reason says why`);

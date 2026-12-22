@@ -219,7 +219,7 @@ test('the none state keeps today\'s warn-and-go-on, in the place each workflow l
     assert.match(step2, /In the `none` state, skip this step: warn that the pack improves after [^,]*analyze[^,]*, and section 4 carries the conventions the codebase files of step 3 show\./, `${label}: none warns and goes on`);
   });
   forEachEdition('audit', (raw, label) => {
-    const step2 = flat(between(raw, '2. **Spec** (`2/7 spec`)', '3. **Tests** (`3/7 tests`)', label));
+    const step2 = flat(between(raw, '2. **Spec** (`2/7 spec`)', '3. **Critical Gate — destructive-op safety scan** (`3/7 critical-gate`)', label));
     assert.match(step2, /In the `none` state there is no `\.vibeflow\/conventions\.md` and no pattern doc to read:/, `${label}: none reads no base`);
   });
 });
@@ -242,9 +242,10 @@ test('audit: the text says when each form of the line comes out, and that no ver
     const text = flat(raw);
     assert.ok(text.includes(`\`${BASE_PRESENT}\` in the \`present\` state`), `${label}: the present form`);
     assert.ok(text.includes(`\`${BASE_NONE}\` in the \`none\` state, and in the \`missing here\` state when the person said to go on without it`), `${label}: the none form`);
-    assert.match(text, /A PASS can carry the `none` line; no verdict goes out without the `Knowledge base:` line\./, `${label}: PASS with none, never without the line`);
+    assert.match(text, /These never lower the verdict: [^.]*, a missing knowledge base\./, `${label}: PASS with none, by the verdict table`);
+    assert.match(text, /No verdict goes out without the `Knowledge base:` line\./, `${label}: never without the line`);
     assert.match(text, /the header labels and their fixed values \([^)]*`Base`, `Knowledge base`/, `${label}: the label stays in English`);
-    const step2 = flat(between(raw, '2. **Spec** (`2/7 spec`)', '3. **Tests** (`3/7 tests`)', label));
+    const step2 = flat(between(raw, '2. **Spec** (`2/7 spec`)', '3. **Critical Gate — destructive-op safety scan** (`3/7 critical-gate`)', label));
     assert.match(step2, /read receipt, its labels in English in any language, right after its `Knowledge base:` line/, `${label}: the receipt follows the new line`);
   });
 });

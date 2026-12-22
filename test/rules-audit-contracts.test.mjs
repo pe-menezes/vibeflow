@@ -182,11 +182,15 @@ test('I3: the sabotage template records a mutant of a rule, its kill, its findin
   });
 });
 
-test('I3: the verdict rule names the risk-gap of a rule as holding the verdict below PASS', () => {
+// The verdict table holds every open `risk-gap` below PASS, and the severity
+// line makes a survivor in code a rule covers a `risk-gap`.
+test('I3: the verdict table holds the risk-gap of a rule below PASS', () => {
   forEachEdition((content, edition) => {
-    const verdict = flat(content.slice(content.indexOf('## Verdict rules'), content.indexOf('## Re-audit mode')));
-    assert.match(verdict, /open `defect` or `risk-gap` keeps the verdict below PASS, a `risk-gap` on code a rule covers included/,
-      `${edition}: a rule's risk-gap holds the verdict`);
+    const table = content.slice(content.indexOf('## Verdict table'), content.indexOf('## Independence and the loop kit'));
+    assert.ok(table.split('\n').includes('| an open `defect` or `risk-gap` | PARTIAL |'), `${edition}: an open risk-gap holds the verdict below PASS`);
+    const findings = flat(content.slice(content.indexOf('## Findings'), content.indexOf('## Output format')));
+    assert.match(findings, /`risk-gap` \(code right, proof missing, in risk code\), which also holds in code a rule covers \(step 6\)/,
+      `${edition}: a rule's survivor is a risk-gap`);
   });
 });
 
@@ -312,7 +316,7 @@ test('A5: the severity definitions cover a rule without its proof and a risk-gap
     const findings = flat(content.slice(content.indexOf('## Findings'), content.indexOf('## Output format')));
     const severity = after(findings, '- Severity: ', ['- Cause:']);
     assert.equal(severity?.trim(),
-      '`defect` (wrong behavior), which includes a rule of the spec without the proof that item D of step 5 asks for; `risk-gap` (code right, proof missing, in risk code), which also holds in code a rule covers (step 6); `low` (anything else).',
+      '`defect` (wrong behavior), which includes a rule of the spec without the proof that item D of step 5 asks for and a finding under the verdict table\'s budget, anti-scope or deviation row; `risk-gap` (code right, proof missing, in risk code), which also holds in code a rule covers (step 6); `low` (anything else), to which no row applies.',
       `${edition}: the severity line, to its end`);
     assert.match(findings, /`proof` \(code right, test missing or weak\),/, `${edition}: the proof cause is unchanged`);
   });

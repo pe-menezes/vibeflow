@@ -13,7 +13,7 @@
 // checkout's, in a worktree); the rest (specs, PRDs, a tracked knowledge base) comes in as context.
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 
 // The kit needs Node 18 or later (Node 16 has no global fetch): below it, say so and exit 64 first.
@@ -90,6 +90,9 @@ them and says how to read them with git. The package is checked line by line bef
 written: a line that still looks like a secret exits 2, with nothing written, and so does a path
 that looks like one still in it, as it is or between quotes. Each hunk header
 comes in as its line numbers only, without the function context git prints after it.
+Every file comes in as git stores it: no textconv driver and no external diff runs. A new file
+outside git under a filter attribute other than lfs, or a diff driver with a textconv, is never
+read (on disk it may be in the clear): it is listed under WITHHELD with that reason.
 Nothing under .vibeflow/ counts as a change: a change only under .vibeflow/ is empty, and the
 message counts its paths. The loop's artifact folders there
 (${ARTIFACT_FOLDERS.map((folder) => `${folder}/`).join(', ')}) are always left out and counted
@@ -107,10 +110,11 @@ function cleanEnv() {
   return Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
 }
 
-function git(dir, args, { okStatuses = [0] } = {}) {
+function git(dir, args, { okStatuses = [0], input } = {}) {
   const result = spawnSync('git', ['-c', 'core.quotepath=false', ...args], {
     cwd: dir,
     env: cleanEnv(),
+    input,
     encoding: 'utf8',
     maxBuffer: 1024 * 1024 * 1024,
   });
@@ -217,6 +221,45 @@ function printedForms(path) {
   return quoted === path ? [path] : [path, quoted];
 }
 
+// The new files outside git that the package reads from the disk although git keeps them in
+// another form: a `filter` attribute other than lfs (git-crypt and its kind store the file
+// encrypted and leave it in the clear on disk), or a `diff` driver with a textconv (a decrypting
+// driver says the stored form is not the readable one). Each maps to the reason it stays out.
+// The attributes come from wherever git reads them (.gitattributes, .git/info/attributes, the
+// global attributes file) and the driver from any level of the configuration.
+function keptInClear(dir, paths) {
+  const reasons = new Map();
+  if (!paths.length) return reasons;
+  const fields = git(dir, ['check-attr', '-z', '--stdin', 'filter', 'diff'], { input: `${paths.join('\0')}\0` }).split('\0');
+  const textconv = new Map();
+  const hasTextconv = (driver) => {
+    if (!textconv.has(driver)) {
+      textconv.set(driver, git(dir, ['config', '--get', `diff.${driver}.textconv`], { okStatuses: [0, 1] }).trim() !== '');
+    }
+    return textconv.get(driver);
+  };
+  const unnamed = new Set(['unspecified', 'unset', 'set']);
+  for (let i = 0; i + 2 < fields.length; i += 3) {
+    const [path, attribute, value] = [fields[i], fields[i + 1], fields[i + 2]];
+    if (reasons.has(path)) continue;
+    if (attribute === 'filter' && value !== 'unspecified' && value !== 'unset' && value !== 'lfs') {
+      reasons.set(path, `new outside git with filter "${value}", so the disk copy may be in the clear`);
+    } else if (attribute === 'diff' && !unnamed.has(value) && hasTextconv(value)) {
+      reasons.set(path, `new outside git with diff "${value}", whose driver has a textconv, so the disk copy may be in the clear`);
+    }
+  }
+  return reasons;
+}
+
+// The size of a file on disk, 0 when it cannot be read.
+function diskBytes(path) {
+  try {
+    return lstatSync(path).size;
+  } catch {
+    return 0;
+  }
+}
+
 // What the New files section says when no file is untracked.
 const NO_UNTRACKED = '(no untracked file in the change; a file added since the base and already in git is marked new under Files and lines)';
 
@@ -240,7 +283,7 @@ function splitDiff(diff) {
 // Each changed tracked file as `git diff --numstat -z` gives it: every path whole, never cut
 // short, and a rename as its two paths, never the `dir/{old => new}` form of --stat.
 function changedFiles(dir, base) {
-  const fields = git(dir, ['diff', '--numstat', '-z', base, ...ARTIFACT_PATHSPEC]).split('\0');
+  const fields = git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--submodule=short', '--numstat', '-z', base, ...ARTIFACT_PATHSPEC]).split('\0');
   const files = [];
   for (let i = 0; i < fields.length; i += 1) {
     const counts = /^(-|\d+)\t(-|\d+)\t([\s\S]*)$/.exec(fields[i]);
@@ -257,7 +300,7 @@ function changedFiles(dir, base) {
 // rename detection as changedFiles: committed, staged or marked with `git add -N`. A rename or a
 // copy carries a score and two paths; every other status, one path.
 function addedPaths(dir, base) {
-  const fields = git(dir, ['diff', '--name-status', '-z', base, ...ARTIFACT_PATHSPEC]).split('\0');
+  const fields = git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--name-status', '-z', base, ...ARTIFACT_PATHSPEC]).split('\0');
   const added = new Set();
   for (let i = 0; i < fields.length;) {
     const status = fields[i];
@@ -300,7 +343,7 @@ function build({ dir: dirArg, base, out, maxBytes }) {
     .filter((path) => path && resolve(dir, path) !== outReal);
   const untracked = allUntracked.filter((path) => !isArtifact(path) && !isKnowledge(path));
   const knowledgeCount = allUntracked.filter((path) => !isArtifact(path) && isKnowledge(path)).length;
-  const trackedArtifacts = git(dir, ['diff', '--name-only', '-z', base, '--'])
+  const trackedArtifacts = git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', '-z', base, '--'])
     .split('\0')
     .filter((path) => path && isArtifact(path));
   const artifactCount = trackedArtifacts.length + allUntracked.filter(isArtifact).length;
@@ -308,19 +351,21 @@ function build({ dir: dirArg, base, out, maxBytes }) {
   // The top of the package: the artifact line and, when the untracked knowledge base was left
   // out, its count right below it.
   const topLines = knowledgeCount ? `${artifactLine}\n\n${knowledgeLeftOut(knowledgeCount)}` : artifactLine;
-  const vibeflowCount = git(dir, ['diff', '--name-only', '-z', base, '--'])
+  const vibeflowCount = git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', '-z', base, '--'])
     .split('\0')
     .filter((path) => path && isVibeflow(path)).length + allUntracked.filter((path) => isVibeflow(path) && !isKnowledge(path)).length;
   // A commit that touches only loop artifacts is not part of the round either. Each line is the
   // short hash and the title, as --oneline prints them.
-  const commits = git(dir, ['log', '--format=%h %s', `${base}..HEAD`, ...ARTIFACT_PATHSPEC]);
+  const commits = git(dir, ['log', '--no-ext-diff', '--no-textconv', '--format=%h %s', `${base}..HEAD`, ...ARTIFACT_PATHSPEC]);
   // Explicit prefixes: splitDiff reads `a/<path>`, and diff.noprefix or diff.mnemonicPrefix in
   // the user's config would otherwise change them and leave the cap naming files as "?".
-  const diff = git(dir, ['diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '-U10', base, ...ARTIFACT_PATHSPEC]);
+  // --submodule=short: under diff.submodule=diff git runs a submodule's own diff without
+  // --no-textconv, so its driver would decrypt; the short form is the commit line numstat counts.
+  const diff = git(dir, ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/', '-U10', base, ...ARTIFACT_PATHSPEC]);
 
   // Empty means nothing changed outside .vibeflow/: a new spec alone is not work to audit.
-  const changedOutside = git(dir, ['log', '--oneline', `${base}..HEAD`, ...OUTSIDE_VIBEFLOW]).trim()
-    || git(dir, ['diff', '--name-only', base, ...OUTSIDE_VIBEFLOW]).trim()
+  const changedOutside = git(dir, ['log', '--no-ext-diff', '--no-textconv', '--oneline', `${base}..HEAD`, ...OUTSIDE_VIBEFLOW]).trim()
+    || git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', base, ...OUTSIDE_VIBEFLOW]).trim()
     || untracked.some((path) => !isVibeflow(path));
   if (!changedOutside) {
     const vibeflowNote = `${vibeflowCount} path(s) under .vibeflow/ changed, and .vibeflow/ alone never counts as a change`;
@@ -339,17 +384,20 @@ function build({ dir: dirArg, base, out, maxBytes }) {
   // Every path changed since the base or in the status, read whole and unquoted: each one that
   // looks like a secret on its own stays out of every line, in either form git prints it.
   const changedPaths = [
-    ...git(dir, ['diff', '--name-only', '-z', '--no-renames', base, ...ARTIFACT_PATHSPEC]).split('\0'),
+    ...git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', '-z', '--no-renames', base, ...ARTIFACT_PATHSPEC]).split('\0'),
     ...git(dir, ['status', '--porcelain', '-z', '--no-renames', ...ARTIFACT_PATHSPEC]).split('\0').map((entry) => entry.slice(3)),
     ...untracked,
   ];
   const hiddenForms = [...new Set(changedPaths.filter((path) => path && looksSecret(path)))].flatMap(printedForms);
   const namesHiddenPath = (text) => hiddenForms.some((form) => text.includes(form));
 
+  const inClear = keptInClear(dir, untracked);
   const chunks = [
     ...splitDiff(diff).map((chunk) => ({ ...chunk, heading: null })),
     ...untracked.map((path) => {
-      const text = git(dir, ['diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '--no-index', '--', '/dev/null', path], { okStatuses: [0, 1] });
+      // Never read: its diff would be the clear text on disk.
+      if (inClear.has(path)) return { path, text: '', heading: `## New file: ${path}`, inClear: inClear.get(path), bytes: diskBytes(resolve(dir, path)) };
+      const text = git(dir, ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/', '--no-index', '--', '/dev/null', path], { okStatuses: [0, 1] });
       return { path, text: text || '(empty file)\n', heading: `## New file: ${path}` };
     }),
   ];
@@ -358,9 +406,13 @@ function build({ dir: dirArg, base, out, maxBytes }) {
   const withheld = [];
   const candidates = [];
   for (const chunk of chunks) {
-    const bytes = Buffer.byteLength(chunk.text);
+    const bytes = chunk.inClear ? chunk.bytes : Buffer.byteLength(chunk.text);
     if (secretInPath(chunk, namesHiddenPath)) {
       withheld.push({ path: chunk.path, bytes, line: 0, untracked: Boolean(chunk.heading) });
+      continue;
+    }
+    if (chunk.inClear) {
+      withheld.push({ path: chunk.path, bytes, line: 0, inClear: chunk.inClear });
       continue;
     }
     const line = secretLine(chunk.text);
@@ -371,7 +423,7 @@ function build({ dir: dirArg, base, out, maxBytes }) {
   // A header line goes out when it looks like a secret, or when it names a path that does, where
   // the detector alone may not match the line (the path is followed by more text, or git writes
   // it between quotes). A diff whose path git quotes has no path to name here ("?").
-  const secretPaths = withheld.filter((item) => !item.line && item.path !== '?').map((item) => item.path);
+  const secretPaths = withheld.filter((item) => !item.line && !item.inClear && item.path !== '?').map((item) => item.path);
   const namesWithheld = (line) => namesHiddenPath(line) || secretPaths.some((path) => line.includes(path));
   const clean = (text) => text.split('\n').map((line) => {
     if (!looksSecret(line) && !namesWithheld(line)) return line;
@@ -427,8 +479,14 @@ function build({ dir: dirArg, base, out, maxBytes }) {
     }
   }
 
+  // A project with no new file under a filter or a textconv gets the list as it always was.
+  const withheldWhy = withheld.some((item) => item.inClear)
+    ? 'because a line looks like a secret or credential, or because a new file outside git is kept through a filter or a textconv driver'
+    : 'because a line looks like a secret or credential';
   const withheldNotice = withheld.length
-    ? `WITHHELD: ${withheld.length} file diff(s) left out because a line looks like a secret or credential. Read them with git before judging:\n${clean(withheld.map((item) => (item.line
+    ? `WITHHELD: ${withheld.length} file diff(s) left out ${withheldWhy}. Read them with git before judging:\n${clean(withheld.map((item) => (item.inClear
+      ? `- ${item.path} (${item.bytes} bytes on disk, not read: ${item.inClear})`
+      : item.line
       ? `- ${item.path} (${item.bytes} bytes, line ${item.line})`
       : `- a file whose path looks like a secret or credential (${item.bytes} bytes): find it with ${item.untracked ? 'git ls-files --others --exclude-standard' : `git diff --name-only ${baseHash}`}`)).join('\n'))}\n\n`
     : '';

@@ -153,7 +153,7 @@ function probeFiles(top, { base, dir }) {
   }
   const listed = base
     ? [
-        ...git(top, ['diff', '--name-only', '--no-renames', '--diff-filter=d', '-z', base, '--']),
+        ...git(top, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', '--no-renames', '--diff-filter=d', '-z', base, '--']),
         ...git(top, ['ls-files', '--others', '--exclude-standard', '-z']),
       ]
     : git(top, ['ls-files', '--cached', '--others', '--exclude-standard', '-z']);

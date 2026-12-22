@@ -139,7 +139,7 @@ test('audit: the receipt labels are among the labels that stay in English', () =
   for (const [edition, path] of Object.entries(editions('audit'))) {
     const raw = flat(read(path));
     const language = raw.slice(raw.indexOf('## Language'), raw.indexOf('## ', raw.indexOf('## Language') + 3));
-    const step2 = raw.slice(raw.indexOf('2. **Spec**'), raw.indexOf('3. **Tests**'));
+    const step2 = raw.slice(raw.indexOf('2. **Spec**'), raw.indexOf('3. **Critical Gate'));
     assert.ok(/`Read in full`/.test(language) || /labels in English in any language/.test(step2), `audit ${edition}`);
   }
 });
@@ -205,7 +205,7 @@ test('gen-spec (shared): the volume in `Documents to read:` is a number the skil
 const READING_POINTS = {
   implement: ['## Phase 2', '## Phase 3'],
   'prompt-pack': ['2. Read `.vibeflow/conventions.md`', '3. Read the codebase files'],
-  audit: ['2. **Spec** (`2/7 spec`)', '3. **Tests** (`3/7 tests`)'],
+  audit: ['2. **Spec** (`2/7 spec`)', '3. **Critical Gate — destructive-op safety scan** (`3/7 critical-gate`)'],
 };
 
 function section(raw, from, to, label) {
