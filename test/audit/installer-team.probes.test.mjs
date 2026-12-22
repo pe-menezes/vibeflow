@@ -205,7 +205,7 @@ function assertTeamSeen(workspace, edition) {
 // the record and what is left in .vibeflow/, never .gitignore; test/cli-team.test.mjs takes the
 // block out by hand.
 for (const [edition, failing] of [['cursor', 'AGENTS.md'], ['copilot', '.github/copilot-instructions.md'], ['opencode', '.gitignore']]) {
-  test(`alone: an install of ${edition} that stopped at ${failing} and was finished with --force keeps the edition and .vibeflow/ out of git`, { todo: 'the edition marker file is on disk and .gitignore has no block, so --force reads the block as taken out by the user and never writes it, although the pending marker says the install never got that far' }, async () => {
+  test(`alone: an install of ${edition} that stopped at ${failing} and was finished with --force keeps the edition and .vibeflow/ out of git`, async () => {
     await withProject(async (workspace, cli) => {
       gitProject(workspace);
       writeIn(workspace.project, '.gitignore', 'node_modules/\n');
@@ -514,7 +514,7 @@ test('alone: --force after the user deleted one line, or only the comment line, 
 // deleted from a block that already had it returns (the limit the GITIGNORE_UPDATES comment states).
 // Not covered by: test/cli-gitignore-reinstall.test.mjs expects that line back, as the code comment
 // says; no test holds the README sentence.
-test('alone: Copilot --force after the user took only .github/vibeflow/ out of the block keeps it out, as the README says', { todo: 'a since line the user deleted from a block that had it comes back on --force, against the README sentence "Once you take a line out of that block, a reinstall does not put it back"' }, async () => {
+test('alone: Copilot --force after the user took only .github/vibeflow/ out of the block keeps it out, as the README says', async () => {
   await withProject(async (workspace, cli) => {
     assert.equal((await cli(['--copilot'])).status, 0);
     const edited = read(workspace.project, '.gitignore').replace('.github/vibeflow/\n', '');
@@ -568,7 +568,7 @@ test('team: a .gitignore saved with a BOM before the Vibeflow comment line loses
 // Breaks when: the comment line leaves as a whole chunk, BOM included, because the trimmed compare
 // found it with the BOM in front.
 // Not covered by: test/cli-team.test.mjs has no BOM; the conserto's BOM case is AGENTS.md's.
-test('team: a BOM in front of a Vibeflow block that --team empties stays at the head of .gitignore', { todo: 'dropGitignoreLines drops the comment line as a whole chunk, so the BOM before it leaves with it' }, async () => {
+test('team: a BOM in front of a Vibeflow block that --team empties stays at the head of .gitignore', async () => {
   await withProject(async (workspace, cli) => {
     assert.equal((await cli(['--cursor'])).status, 0);
     writeFileSync(join(workspace.project, '.gitignore'), `\uFEFF${read(workspace.project, '.gitignore')}\nnode_modules/\n`);
