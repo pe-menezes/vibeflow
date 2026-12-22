@@ -293,11 +293,17 @@ test('an encrypted file inside a submodule stays encrypted under diff.submodule=
       if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
       return result.stdout;
     };
-    const up = at(upstream);
-    up('init', '-q', '-b', 'main');
-    up('config', 'user.name', 'Vibeflow Test');
-    up('config', 'user.email', 'test@vibeflow.invalid');
-    up('config', 'commit.gpgsign', 'false');
+    // The identity goes in each repository that commits, the submodule's clone too: the sandbox's
+    // HOME has none, and a CI runner has no name for git to auto-detect.
+    const identify = (cwd) => {
+      const git = at(cwd);
+      git('config', 'user.name', 'Vibeflow Test');
+      git('config', 'user.email', 'test@vibeflow.invalid');
+      git('config', 'commit.gpgsign', 'false');
+      return git;
+    };
+    at(upstream)('init', '-q', '-b', 'main');
+    const up = identify(upstream);
     configureCrypt(box, [], upstream);
     writeFileSync(join(upstream, '.gitattributes'), '*.enc filter=mcrypt diff=mcrypt\n');
     writeFileSync(join(upstream, 'a.enc'), `${CLEAR}\n`);
@@ -306,6 +312,7 @@ test('an encrypted file inside a submodule stays encrypted under diff.submodule=
     box.git('-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', upstream, 'vendor/sub');
     const base = commit(box, 'add the submodule');
     const inner = join(box.repo, 'vendor/sub');
+    identify(inner);
     configureCrypt(box, [], inner);
     writeFileSync(join(inner, 'a.enc'), `${CLEAR_TWO}\n`);
     at(inner)('add', '-A');

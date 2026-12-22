@@ -40,9 +40,15 @@ function at(box, cwd) {
   };
 }
 
-// A repository at `cwd` with the fake encryption configured in its own config.
+// A repository at `cwd` with the git identity and the fake encryption in its own config. A clone
+// that `git submodule add` or `update` makes has no identity of its own, and the sandbox's HOME
+// has none either; without this, a commit there leans on the machine's auto-detected name,
+// which CI runners do not have.
 function crypt(box, cwd) {
   const git = at(box, cwd);
+  git('config', 'user.name', 'Vibeflow Test');
+  git('config', 'user.email', 'test@vibeflow.invalid');
+  git('config', 'commit.gpgsign', 'false');
   git('config', 'filter.mcrypt.clean', 'mcrypt-clean');
   git('config', 'filter.mcrypt.smudge', 'mcrypt-smudge');
   git('config', 'diff.mcrypt.textconv', 'mcrypt-textconv');
@@ -53,9 +59,6 @@ function init(box, cwd) {
   mkdirSync(cwd, { recursive: true });
   const git = at(box, cwd);
   git('init', '-q', '-b', 'main');
-  git('config', 'user.name', 'Vibeflow Test');
-  git('config', 'user.email', 'test@vibeflow.invalid');
-  git('config', 'commit.gpgsign', 'false');
   crypt(box, cwd);
   return git;
 }
