@@ -208,12 +208,12 @@ OpenCode. Its npm page is [`cli/README.md`](../cli/README.md).
   records the edition with its files in the project, and on a reinstall of a
   complete install made before the record, which still gains the lines added
   to the block after its first release, such as Copilot's
-  `.github/vibeflow/`. An install that stopped part way before it was ever
-  recorded, one with no record and files missing, and a record with none of
-  the edition's files get the block as a first install does. With a
-  `.vibeflow/.gitignore` already in the project and no `.vibeflow/` line in
-  the block, the block gets only the edition's lines, and the knowledge base
-  follows `.vibeflow/.gitignore`.
+  `.github/vibeflow/`. A first install that stopped part way, an install with
+  no record and files missing, and a record with none of the edition's files
+  get the block as a first install does; a reinstall that stopped part way
+  keeps the block as its run found it. With a `.vibeflow/.gitignore` already
+  in the project and no `.vibeflow/` line in the block, the block gets only
+  the edition's lines, and the knowledge base follows `.vibeflow/.gitignore`.
 - **`--team`.** It writes no `.gitignore` block, takes `.vibeflow/` and the
   edition's lines out of a block that is already there (another edition's
   lines stay), writes `.vibeflow/.gitignore` when the project has none, and
