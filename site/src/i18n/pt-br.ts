@@ -132,7 +132,7 @@ export default {
   loopStep3Title: 'Audit',
   loopStep3Desc: 'Confere em outra sessão nova.',
   loopStep4Title: 'Consertos',
-  loopStep4Desc: 'No máximo duas rodadas.',
+  loopStep4Desc: 'Até duas rodadas. A terceira pede o seu OK.',
   loopStep5Title: 'Pull request',
   loopStep5Desc: 'Abre com a evidência. O merge é seu.',
   loopOnTitle: 'Como liga',

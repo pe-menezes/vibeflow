@@ -132,7 +132,7 @@ export default {
   loopStep3Title: 'Audit',
   loopStep3Desc: 'Checks it in another fresh session.',
   loopStep4Title: 'Fixes',
-  loopStep4Desc: 'At most two rounds.',
+  loopStep4Desc: 'Up to two rounds. A third needs your OK.',
   loopStep5Title: 'Pull request',
   loopStep5Desc: 'Opens it with the evidence. The merge is yours.',
   loopOnTitle: 'Turning it on',
