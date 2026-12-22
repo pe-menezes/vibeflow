@@ -298,6 +298,25 @@ test('Claude and Codex still print plugin instructions and download nothing', as
   }
 });
 
+// The README, docs/install.md and the plugin's README teach one command for Claude Code, with the two
+// /plugin commands only for an older Claude Code whose `claude plugin install` has no --marketplace.
+test('Claude prints claude plugin install with --marketplace first, and the two /plugin commands after it, for an older Claude Code', async () => {
+  const workspace = makeWorkspace();
+  try {
+    const result = await runCli(workspace, ['--claude'], {});
+    assert.equal(result.status, 0, result.out);
+    const lines = result.out.split('\n');
+    const at = (text) => lines.findIndex((line) => line.includes(text));
+    const install = at('claude plugin install vibeflow --marketplace pe-menezes/vibeflow');
+    const older = lines.findIndex((line) => /older Claude Code/.test(line) && line.includes('--marketplace'));
+    const add = at('/plugin marketplace add pe-menezes/vibeflow');
+    const plugin = at('/plugin install vibeflow@vibeflow-marketplace');
+    assert.ok(install >= 0 && older > install && add > older && plugin > add, result.out);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
 test('--help documents the base-URL override', async () => {
   const workspace = makeWorkspace();
   try {

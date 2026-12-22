@@ -431,30 +431,41 @@ function parseRegistry(text) {
 // whether an install of this edition left its pending marker (it stopped at a write), `recorded`
 // is the edition's entry in the record, `present` says which of the edition's `files` are in the
 // project, `legacy` whether the old layout's marker is. Gives 'unfinished' (the marker, over any
-// record: a --force reinstall can stop part way too), 'recorded', 'unrecorded' (every file
-// there, or the old layout alone: an installer before the record), 'partial' with the count
-// missing (an install that stopped part way), or 'fresh'. Only a file with "vibeflow" in
-// its path tells of an earlier install: OpenCode's agents and skills carry plain names
-// (architect.md, skills/audit/) that a project may have of its own, and those are skipped
-// without --force, as before.
+// record: a --force reinstall can stop part way too), 'recorded' (the entry and every file),
+// 'recorded-partial' with the count missing (the entry and part of the files), 'unrecorded'
+// (every file there, or the old layout alone: an installer before the record), 'partial' with the
+// count missing (an install that stopped part way), or 'fresh'. A record counts only with the
+// edition's files in the project (interface C3, fourth amendment): an entry with none of them (a
+// clone of a repository where only the record went to git, or files deleted and the entry kept)
+// is a first install. Only a file with "vibeflow" in its path tells of an earlier install
+// (hasOwnFile): OpenCode's agents and skills carry plain names (architect.md, skills/audit/) that
+// a project may have of its own, and those are skipped without --force, as before.
 function installState(pending, recorded, files, present, legacy) {
   if (pending) return { state: 'unfinished' };
-  if (recorded) return { state: 'recorded' };
   const there = files.filter((dest) => present(dest));
   const missing = files.length - there.length;
+  if (recorded && hasOwnFile(files, present)) {
+    return missing === 0 ? { state: 'recorded' } : { state: 'recorded-partial', missing, total: files.length };
+  }
+  if (recorded) return { state: 'fresh' };
   if (missing === 0 || (legacy && there.length === 0)) return { state: 'unrecorded' };
-  if (there.some((dest) => dest.includes('vibeflow'))) return { state: 'partial', missing, total: files.length };
+  if (hasOwnFile(files, present)) return { state: 'partial', missing, total: files.length };
   return { state: 'fresh' };
 }
 
+function hasOwnFile(files, present) {
+  return files.some((dest) => dest.includes('vibeflow') && present(dest));
+}
+
 // What the .gitignore block takes the edition to be, read before the first write (interface C3,
-// third amendment): 'recorded' (an entry in the record, even with the pending marker there: a
-// --force reinstall of a recorded edition that stopped part way), 'unrecorded' (no pending
-// marker and every file there: an install from before the record), or null (a first install,
-// one that stopped part way before it was ever recorded, or one with files missing), which gets
-// the block as a first install does. Only the first two keep out the lines the user took out.
+// third and fourth amendments): 'recorded' (an entry in the record with the edition's files there,
+// all or part of them, even with the pending marker: a --force reinstall of a recorded edition that
+// stopped part way), 'unrecorded' (no pending marker and every file there: an install from before
+// the record), or null (a first install, a record with none of the edition's files, one that
+// stopped part way before it was ever recorded, or one with files missing), which gets the block
+// as a first install does. Only the first two keep out the lines the user took out.
 function blockState(pending, recorded, files, present) {
-  if (recorded) return 'recorded';
+  if (recorded && hasOwnFile(files, present)) return 'recorded';
   if (!pending && files.every((dest) => present(dest))) return 'unrecorded';
   return null;
 }
@@ -722,7 +733,9 @@ function dropGitignoreLines(existing, block, { marker }) {
 }
 
 // The options the installer takes. An edition option, in the order that picks one when several
-// are given; then the others. An argument that starts with "-" and is not here stops the run.
+// are given; then the others. An argument that starts with "-" and is not here stops the run,
+// except a lone `--`, which npx passes on and CLI 0.18.1 ignored: it is ignored, and an option
+// after it still counts.
 const EDITION_OPTIONS = { '--cursor': 'cursor', '--copilot': 'copilot', '--opencode': 'opencode', '--codex': 'codex', '--claude': 'claude', '--claude-code': 'claude' };
 const OPTIONS = [...Object.keys(EDITION_OPTIONS), '--force', '--team', '--help', '-h'];
 
@@ -746,6 +759,10 @@ function printClaudeInstructions() {
   console.log(`  ${pc.bold('5.')} ${pc.cyan('Browse plugins')} → Install ${pc.bold('Vibeflow')}`);
   console.log('');
   console.log(`  ${pc.bold(pc.underline('Claude Code CLI (terminal)'))}`);
+  console.log(`  ${pc.cyan(`claude plugin install vibeflow --marketplace ${PLUGIN_MARKETPLACE_REPO}`)}`);
+  console.log('');
+  console.log(`  ${pc.dim('An older Claude Code, whose claude plugin install --help does not list --marketplace:')}`);
+  console.log(`  ${pc.dim('run these two inside a Claude Code session in the terminal.')}`);
   console.log(`  ${pc.bold('1.')} ${pc.cyan(`/plugin marketplace add ${PLUGIN_MARKETPLACE_REPO}`)}`);
   console.log(`  ${pc.bold('2.')} ${pc.cyan('/plugin install vibeflow@vibeflow-marketplace')}`);
   console.log('');
@@ -816,7 +833,7 @@ async function main() {
   const help = process.argv.includes('--help') || process.argv.includes('-h');
   const cwd = process.cwd();
 
-  const unknown = process.argv.slice(2).filter((arg) => arg.startsWith('-') && !OPTIONS.includes(arg));
+  const unknown = process.argv.slice(2).filter((arg) => arg.startsWith('-') && arg !== '--' && !OPTIONS.includes(arg));
   if (unknown.length > 0) {
     console.log('');
     log(pc.red('x'), `${unknown.length === 1 ? 'Not an option' : 'Not options'} of setup-vibeflow: ${unknown.join(', ')}. The options are ${OPTIONS.join(', ')}. Nothing was written.`);
@@ -900,6 +917,12 @@ async function main() {
       if (team) log(pc.yellow('!'), teamNotApplied);
       console.log('');
       process.exit(0);
+    }
+    if (found.state === 'recorded-partial') {
+      const version = recorded.version || 'unknown';
+      log(pc.red('x'), `${found.missing} of ${found.total} files of the ${edition.name} edition are missing, though ${REGISTRY} records Vibeflow ${version} for it. Run npx setup-vibeflow@latest --${editionKey} --force to bring them back.`);
+      console.log('');
+      process.exit(1);
     }
     if (found.state === 'unrecorded') {
       log(pc.yellow('!'), `Vibeflow already installed for ${edition.name} by an older installer, which kept no ${REGISTRY}, so its version is unknown. Use --force to reinstall it from the latest release and record it.`);
