@@ -8,6 +8,14 @@ The portable half of the execution loop, shipped inside the `implement` skill so
 * `pr-body.md`: the template of the pull request body that ends the loop in company mode, with the file each section is filled from.
 * `roles/auditor.md`: the auditor's session discipline, which points at the audit workflow for the procedure; the Claude Code agent `agents/auditor.md` and the OpenCode agent `auditor` carry the same body.
 * `roles/executor.md`: the executor's session discipline for executor and fix rounds; the Claude Code agent `agents/executor.md` and the OpenCode agent `executor` carry the same body.
+* `knowledge-base.md`: the knowledge base guard, read by the gen-spec, implement, quick, prompt-pack and audit workflows when `.vibeflow/index.md` is not at the root of the checkout: the three states, a linked worktree and a submodule, and the stop with the command that copies the base.
+* `audit/sabotage-and-probes.md`: steps 6 and 7 of the audit workflow in full, read in a loop part or with `--probes`, and the restore of a sabotage a dead attempt left in progress.
+* `audit/reaudit.md`: the audit workflow's `--reaudit <round-commit>` mode.
+* `audit/consolidate-hotfixes.md`: the audit workflow's `--consolidate-hotfixes` mode.
+* `analyze/scope.md`: the analyze workflow's `--scope <path>` mode.
+* `analyze/satellite.md`: the analyze workflow's `--satellite <url>` mode.
+* `analyze/architect-memory.md`: the analyze workflow's Phase 5, read when the host exposes an architect persistent-memory directory: the `MEMORY.md` index it writes there.
+* `teach/import.md`: the teach workflow's `--from <url|path>` mode, the import from an external repo.
 * `scripts/`: the checks that must run every time, as Node scripts.
 * `manifest.json`: the kit's file list; `setup-vibeflow` installs exactly those files for Cursor, Copilot and OpenCode, and a test keeps the list equal to this folder.
 

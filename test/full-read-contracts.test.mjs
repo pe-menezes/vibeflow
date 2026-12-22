@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reauditMode } from './audit-text.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const KIT = 'plugins/vibeflow/skills/implement/loop';
@@ -370,7 +371,8 @@ test('Language: `Documents to read:` in gen-spec and the receipt labels in audit
 // states once (its two criteria, word for word).
 test('audit: the re-audit header carries the receipt of what the re-audit read', () => {
   forEachEdition('audit', (raw, label) => {
-    const reaudit = flat(between(raw, '## Re-audit mode', '## Consolidation mode', label));
+    // The re-audit mode lives in the kit file the edition points at for it.
+    const reaudit = flat(reauditMode(label.split(' ')[1]));
     assert.ok(reaudit.includes('the same header, its read receipt listing what this re-audit itself read by the receipt rule of step 2,'), `${label}: the re-audit's receipt`);
     const step2 = flat(between(raw, '2. **Spec** (`2/7 spec`)', '3. **Critical Gate — destructive-op safety scan** (`3/7 critical-gate`)', label));
     assert.ok(step2.includes(NOT_TO_LAST) && step2.includes(OVER_READS), `${label}: step 2 carries the receipt rule the re-audit points at`);
@@ -447,12 +449,12 @@ test('audit: 5B goes through every document, one by one', () => {
     // kit or Node 18 is missing, the files of the diff step 1 computed by
     // hand; and only for work already committed, with no diff at all, the
     // files the spec names. The report line's "changed files" are those.
-    assert.match(review, /each of its rules that the files under review touch, which are the changed files:/, `${label}: the files under review are the changed files`);
-    assert.match(review, /the package's files when step 1 wrote one/, `${label}: case 1, the package's files`);
-    assert.match(review, /the files of the diff step 1 computed by hand when the kit or Node\.js 18\+ is missing/, `${label}: case 2, the hand-computed diff's files`);
-    assert.match(review, /only for work already committed, with no diff at all, the files the spec names/, `${label}: case 3, the spec's files only with no diff`);
+    assert.match(review, /each of its rules that the changed files touch:/, `${label}: the files under review are the changed files`);
+    assert.match(review, /touch: the package's files,/, `${label}: case 1, the package's files`);
+    assert.match(review, /those of the diff computed by hand,/, `${label}: case 2, the hand-computed diff's files`);
+    assert.match(review, /or, for committed work with no diff at all, the files the spec names\./, `${label}: case 3, the spec's files only with no diff`);
     assert.doesNotMatch(review, /when step 1 found no package, the files the spec names/, `${label}: no package does not by itself narrow the review to the spec's files`);
-    assert.match(review, /`\[x\] <path>: no rule touches the changed files` for a document whose rules the files under review do not touch/, `${label}: the untouched line speaks of the files under review`);
+    assert.match(review, /or `\[x\] <path>: no rule touches the changed files`\./, `${label}: the untouched line speaks of the changed files`);
     assert.match(review, /one line per document, in the receipt's order/, `${label}: one report line per document`);
   });
 });

@@ -2,7 +2,14 @@
   "description": "The loop kit's file list, relative to this folder. setup-vibeflow installs exactly these files for Cursor, Copilot and OpenCode; test/cli-kit.test.mjs keeps the list equal to the folder.",
   "files": [
     "README.md",
+    "analyze/architect-memory.md",
+    "analyze/satellite.md",
+    "analyze/scope.md",
+    "audit/consolidate-hotfixes.md",
+    "audit/reaudit.md",
+    "audit/sabotage-and-probes.md",
     "briefings.md",
+    "knowledge-base.md",
     "orchestrator.md",
     "pr-body.md",
     "principles.md",
@@ -17,6 +24,7 @@
     "scripts/rules-lock.mjs",
     "scripts/watch-pr.mjs",
     "scripts/watch-round.mjs",
-    "scripts/who-reads.mjs"
+    "scripts/who-reads.mjs",
+    "teach/import.md"
   ]
 }

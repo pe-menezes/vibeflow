@@ -19,6 +19,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { withSandbox } from '../loop-helpers.mjs';
+import { reauditMode } from '../audit-text.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const EDITIONS = {
@@ -45,7 +46,8 @@ function forEachEdition(check) {
 
 const testsOpening = (raw, label) => fold(between(raw, '4. **Tests** (`4/7 tests`)', '5. **Review**', label).split(/\n\s+- /)[0]);
 const failingBullet = (raw, label) => fold(/\n\s+- A test that fails[\s\S]*?(?=\n\s+- |$)/.exec(between(raw, '4. **Tests** (`4/7 tests`)', '5. **Review**', label))?.[0] ?? '');
-const reauditItem3 = (raw, label) => fold(between(between(raw, '## Re-audit mode', '## Consolidation mode', label), '\n3. ', '\n4. ', label));
+// The re-audit mode lives in the kit file the edition points at for it.
+const reauditItem3 = (raw, label) => fold(between(reauditMode(label), '\n3. ', '\n4. ', label));
 const verdictTable = (raw, label) => fold(between(raw, '\n## Verdict table\n', '\n## Independence', label));
 const committedBullet = (raw, label) => fold(between(raw, '- A standalone audit (no loop part, no `--package`, no `--base`)', '- An empty package', label));
 

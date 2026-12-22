@@ -20,12 +20,15 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hermeticEnv } from '../loop-helpers.mjs';
+import { AUDIT_EDITIONS, KIT_SOURCE, auditAsReadAt, reauditMode } from '../audit-text.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const KIT_DIRS = ['plugins', 'cursor', 'copilot', 'opencode'];
 const SHARED_AUDIT = 'plugins/vibeflow/skills/audit/SKILL.md';
 const AUDIT = [SHARED_AUDIT, 'cursor/skills/vibeflow-audit/SKILL.md', 'copilot/github/prompts/vibeflow-audit.prompt.md'];
 const GEN_SPEC = 'plugins/vibeflow/skills/gen-spec/SKILL.md';
+// Step 7 in full, the shared audit's and the other editions', lives in this kit file.
+const AUDIT_STEP7 = `${KIT_SOURCE}/audit/sabotage-and-probes.md`;
 
 // A copy of the kit's prose and of the principle test, in a fresh git repository with nothing
 // committed (the test lists untracked files too), with `edit` applied to one file. Returns the
@@ -55,7 +58,7 @@ function principleTestOn(file, edit) {
   }
 }
 
-// Appends `sentence` after the first sentence of the shared audit's step 7 that ends with `anchor`.
+// Appends `sentence` after the first sentence of the audit's step 7 that ends with `anchor`.
 const after = (anchor, sentence) => (text) => {
   assert.equal(text.split(anchor).length - 1, 1, `anchor "${anchor}" is not unique`);
   return text.replace(anchor, `${anchor} ${sentence}`);
@@ -71,7 +74,7 @@ const DOD = 'Functional checks alone are not enough.';
 test('the principle test passes on a copy of the kit and fails on a planted bare tool name', () => {
   const clean = principleTestOn(GEN_SPEC, (text) => `${text}\n`);
   assert.equal(clean.status, 0, clean.output);
-  const planted = principleTestOn(SHARED_AUDIT, after(STEP7, 'Run pytest before the final stage.'));
+  const planted = principleTestOn(AUDIT_STEP7, after(STEP7, 'Run pytest before the final stage.'));
   assert.notEqual(planted.status, 0, 'a bare "Run pytest" in step 7 passed');
 });
 
@@ -84,9 +87,9 @@ test('the principle test passes on a copy of the kit and fails on a planted bare
 // (MARK.test(text)), and P2 counts the ecosystems of the whole sentence, so a binding name in one
 // ecosystem plus an example list of another passes both.
 test('a binding tool name does not ride on an example mark later in its sentence (finding A1)', () => {
-  const bound = principleTestOn(SHARED_AUDIT, after(STEP7, 'Write every probe with Jest, and run a mutation tool such as Stryker or mutmut first.'));
+  const bound = principleTestOn(AUDIT_STEP7, after(STEP7, 'Write every probe with Jest, and run a mutation tool such as Stryker or mutmut first.'));
   assert.notEqual(bound.status, 0, 'the binding "with Jest" passed on the mark of a later list');
-  const joined = principleTestOn(SHARED_AUDIT, after(STEP7, 'Use Jest for every probe. **A mutation tool** (for example Stryker or mutmut) runs first.'));
+  const joined = principleTestOn(AUDIT_STEP7, after(STEP7, 'Use Jest for every probe. **A mutation tool** (for example Stryker or mutmut) runs first.'));
   assert.notEqual(joined.status, 0, 'the sentence after a bold opener lent its mark to "Use Jest"');
 });
 
@@ -98,7 +101,7 @@ test('a binding tool name does not ride on an example mark later in its sentence
 // sentence runs through three parenthesized lists (a semicolon followed by a lowercase word does
 // not end it); the line 463 rewrite in audit-contracts counts two pairs, of any ecosystem.
 test('an example list of one ecosystem fails even when its sentence names other stacks (finding A2)', () => {
-  const run = principleTestOn(SHARED_AUDIT, (text) => text.replace(
+  const run = principleTestOn(AUDIT_STEP7, (text) => text.replace(
     '(for example `todo` in node:test, `xfail` in pytest, `test.failing` in Jest, `withKnownIssue` in Swift Testing)',
     '(for example `todo` in node:test, `test.failing` in Jest)'));
   assert.notEqual(run.status, 0, 'an expected-failure list of one ecosystem passed');
@@ -119,8 +122,15 @@ test('the runtime exception does not cover a project command or a rule for Node 
 
 // ---------------------------------------------------------------- B3a and B3b, the action
 
+// An audit edition as the model reads it: the SKILL.md, then the kit files it
+// points at, where step 7 and the re-audit live in full.
 function flat(path) {
-  return readFileSync(join(ROOT, path), 'utf8').replace(/\s+/g, ' ');
+  return auditAsReadAt(path).replace(/\s+/g, ' ');
+}
+// The re-audit mode of the edition at `path`, from the kit file it points at.
+function reauditOf(path) {
+  const edition = Object.keys(AUDIT_EDITIONS).find((name) => AUDIT_EDITIONS[name].path === path);
+  return reauditMode(edition).replace(/\s+/g, ' ');
 }
 const NEGATION = /\b(not|never|no|don't|nor|without being)\b/i;
 
@@ -155,9 +165,7 @@ test('B3a: the run without the marker and the quoted failure are affirmative, in
 // "without the marker" anywhere in the sentence, so both rewrites pass it (measured on a copy).
 test('B3b: the finding closes on the probe passing, not on a marked or skipped run, in the three editions', () => {
   for (const path of AUDIT) {
-    const text = flat(path);
-    const start = text.indexOf('## Re-audit mode');
-    const section = text.slice(start, text.indexOf('## Consolidation mode', start));
+    const section = reauditOf(path);
     const at = section.search(/\bcloses only (when|if)\b/i);
     assert.ok(at >= 0, `${path}: the re-audit has no closing condition`);
     const closing = section.slice(at, section.indexOf('.', at) + 1);
@@ -199,9 +207,7 @@ test('B3a: the action is the run and the quote, both instructions, and nothing e
 // none of them (measured on a copy of 592ec14: both pass).
 test('B3b: the closing condition is the probe passing and nothing more, in the three editions (re-audit 1, N1)', () => {
   for (const path of AUDIT) {
-    const text = flat(path);
-    const start = text.indexOf('## Re-audit mode');
-    const section = text.slice(start, text.indexOf('## Consolidation mode', start));
+    const section = reauditOf(path);
     const at = section.search(/\bcloses only (when|if)\b/i);
     assert.ok(at >= 0, `${path}: the re-audit has no closing condition`);
     const closing = section.slice(at, section.indexOf('.', at) + 1);
@@ -221,9 +227,9 @@ test('B3b: the closing condition is the probe passing and nothing more, in the t
 // 592ec14: with COMMON reduced to the four words of the spec, the kit and every case still pass,
 // and both sentences fail).
 test('a language name with no English sense in its place counts outside a stack context (re-audit 1, N2)', () => {
-  const port = principleTestOn(SHARED_AUDIT, after(STEP7, 'Port the probes to Rust.'));
+  const port = principleTestOn(AUDIT_STEP7, after(STEP7, 'Port the probes to Rust.'));
   assert.notEqual(port.status, 0, '"Port the probes to Rust." passed the principle test');
-  const assume = principleTestOn(SHARED_AUDIT, after(STEP7, 'Assume the project is Java.'));
+  const assume = principleTestOn(AUDIT_STEP7, after(STEP7, 'Assume the project is Java.'));
   assert.notEqual(assume.status, 0, '"Assume the project is Java." passed the principle test');
 });
 
@@ -242,10 +248,10 @@ test('a language name with no English sense in its place counts outside a stack 
 // copy of 7dd0bd1 with COMMON back at the twenty-four words of 592ec14: case 9 and this case fail).
 test('the N2 sentences fail and the English-word controls pass, on a planted copy of the kit (re-audit 2, N2)', () => {
   for (const sentence of ['Prefer Rust.', 'Probe Angular components only.', 'The probes target Ruby gems.', 'Write the probes in Go.']) {
-    const run = principleTestOn(SHARED_AUDIT, after(STEP7, sentence));
+    const run = principleTestOn(AUDIT_STEP7, after(STEP7, sentence));
     assert.notEqual(run.status, 0, `"${sentence}" passed the principle test`);
   }
-  const controls = principleTestOn(SHARED_AUDIT, after(STEP7, ['Go to the next phase.', 'Each node of the dependency graph is a module.',
+  const controls = principleTestOn(AUDIT_STEP7, after(STEP7, ['Go to the next phase.', 'Each node of the dependency graph is a module.',
     'Express each check as a behavior.', 'Swift answers beat slow ones.'].join(' ')));
   assert.equal(controls.status, 0, controls.output);
 });

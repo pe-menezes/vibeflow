@@ -153,6 +153,13 @@ also covers the loop kit's scripts, contracts and installer, and the CLI's
 install of each file-based edition, OpenCode's shared skills and kit included. GitHub Actions runs the same
 command for every pull request and push to `main`.
 
+`skill-size.test.mjs` holds a word ceiling, counted as `wc -w` counts, for
+every skill in every edition and for every loop kit file a skill reads in
+place of its own text. A skill or kit file without a ceiling fails, and so
+does a ceiling whose file is gone. When a file goes over, take another
+sentence out, move to the kit what only one mode reads, or raise the ceiling
+in the same pull request and say why.
+
 ## Critical Gate across languages
 
 `fixtures/gate-languages/` measures what the audit's Critical Gate flags in each

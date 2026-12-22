@@ -16,6 +16,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { join } from 'node:path';
 
 import { LOOP_DIR, runScript, withSandbox } from '../loop-helpers.mjs';
+import { sabotageReportLines } from '../audit-text.mjs';
 
 const kit = (name) => readFileSync(join(LOOP_DIR, name), 'utf8');
 const flat = (text) => text.replace(/\s+/g, ' ');
@@ -259,7 +260,11 @@ function auditReportFormat() {
   assert.ok(start !== -1, 'audit/SKILL.md has its output format');
   const fence = /```\n([\s\S]*?)\n```/.exec(text.slice(start));
   assert.ok(fence, 'the output format is fenced');
-  return fence[1];
+  // The lines only a run of steps 6 and 7 writes live in the kit file the
+  // audit points at for those steps, under "## Report lines".
+  const extra = /```\n([\s\S]*?)\n```/.exec(sabotageReportLines('shared'));
+  assert.ok(extra, 'the kit file of steps 6 and 7 carries its report lines, fenced');
+  return `${fence[1]}\n${extra[1]}`;
 }
 
 // The PR body template's sections, each with its source comment.

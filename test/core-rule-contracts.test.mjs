@@ -5,7 +5,8 @@
 // never does. Each rule is checked by meaning, on the section where it applies
 // and never on the whole file: the check reads the section's prose (code
 // blocks left out), splits it into sentences, and asks for the words that
-// carry the rule together in one sentence or in a short run of them.
+// carry the rule together in one sentence or in a short run of them. A rule
+// that guards a template the skill writes reads that code block on its own.
 //
 // Every rule proves its own force, after the mold of
 // `critical-gate-language-agnostic.test.mjs`: on the real text of each edition
@@ -167,6 +168,67 @@ function tableRows(text) {
 
 const NUM = (digit, word) => `(?:${digit}|${word})`;
 
+// The fenced code blocks of a text, each as its lines.
+function codeBlocks(text) {
+  const blocks = [];
+  let fence = null;
+  for (const line of text.split('\n')) {
+    const opener = line.match(/^\s*(`{3,}|~{3,})/);
+    if (opener) {
+      if (!fence) {
+        fence = opener[1][0];
+        blocks.push([]);
+      } else if (opener[1][0] === fence) fence = null;
+      continue;
+    }
+    if (fence) blocks[blocks.length - 1].push(line.trim());
+  }
+  return blocks;
+}
+
+// True when the pattern-doc template in a section opens the markers before
+// `## What`, closes them after `## Examples from this codebase`, and closes
+// them before `## Anti-patterns`, so hand additions land outside.
+function templateClosesBeforeAntiPatterns(text) {
+  if (text === null) return false;
+  return codeBlocks(text)
+    .filter((lines) => lines.some((line) => /^# Pattern:/.test(line)))
+    .some((lines) => {
+      const at = (test) => lines.findIndex(test);
+      const count = (marker) => lines.filter((line) => line === marker).length;
+      const start = at((line) => line === '<!-- vibeflow:auto:start -->');
+      const end = at((line) => line === '<!-- vibeflow:auto:end -->');
+      const what = at((line) => /^## What\b/.test(line));
+      const examples = at((line) => /^## Examples from this codebase\b/.test(line));
+      const anti = at((line) => /^## Anti-patterns\b/.test(line));
+      return (
+        count('<!-- vibeflow:auto:start -->') === 1 &&
+        count('<!-- vibeflow:auto:end -->') === 1 &&
+        start >= 0 && start < what && what < examples && examples < end && end < anti
+      );
+    });
+}
+
+// A sentence with a grep that reads the markers and the `## ` headings of the
+// docs at the root of `.vibeflow/patterns/` only: no recursive flag, and the
+// root glob as its target.
+const rootMarkerGrep = {
+  test(text) {
+    return [...text.matchAll(/\bgrep((?:\s+-[-\w]+)*)\s+'([^']*)'\s+(\S+)/g)].some(([, flags, pattern, target]) => {
+      const recursive = flags
+        .trim()
+        .split(/\s+/)
+        .some((flag) => /^-[a-z]*r/.test(flag) || /^--(?:dereference-)?recursive$/.test(flag));
+      return (
+        !recursive &&
+        /vibeflow:auto/.test(pattern) &&
+        /\^## /.test(pattern) &&
+        target.replace(/[:,;.]+$/, '') === '.vibeflow/patterns/*.md'
+      );
+    });
+  },
+};
+
 // ---------------------------------------------------------------- edits
 
 // A string to find, with any run of spaces in it matching any run of
@@ -259,6 +321,60 @@ const RULES = [
     },
     rewrites: {
       reworded: [['needs examples\nfrom at least 3 different features', 'needs examples from three or more distinct features']],
+    },
+  },
+  {
+    id: 'analyze.markers-checked-at-the-end',
+    skill: 'analyze',
+    what: 'in a pattern doc the markers wrap What, Where, The Pattern, Rules and Examples, while Anti-patterns, where manual additions land, and the frontmatter stay outside; the doc template closes the markers before Anti-patterns; the disk check runs last, once index.md is final, greps the markers and the ## headings of the docs at the root of .vibeflow/patterns/ only, without recursion, and fixes only a doc this run wrote without one start marker, one end marker and Anti-patterns, when present, after the end',
+    sections: [/^Phase 3: Pattern deep dive$/, /^Disk check against the index$/],
+    holds: (raw) => {
+      const placement = sec(raw, /^Phase 3: Pattern deep dive$/);
+      const check = sec(raw, /^Disk check against the index$/);
+      const wrap = /\b(?:markers?|they) (?:wrap|enclose|surround)\b/;
+      return (
+        has(placement, wrap, /## what\b/, /## where\b/, /## the pattern\b/, /## rules\b/, /## examples from this codebase\b/) &&
+        !has(placement, wrap, /## anti-patterns\b/) &&
+        has(placement, /## anti-patterns\b[^.;]*\b(?:stays?|goes|lives?|remains?|is kept) outside\b/) &&
+        !has(placement, /## anti-patterns\b[^.;]*\b(?:stays?|goes|lives?|remains?|is kept|belongs?) (?:inside|within)\b/) &&
+        has(placement, /\bfrontmatter\b[^.;]*\b(?:stays?|goes|lives?|remains?|is kept) outside\b/) &&
+        !has(placement, /\bfrontmatter\b[^.;]*\b(?:stays?|goes|lives?|remains?|is kept|belongs?) (?:inside|within)\b/) &&
+        !has(placement, /## anti-patterns\b[^.;]*\b(?:in|inside|within) (?:the )?(?:markers|them)\b/) &&
+        templateClosesBeforeAntiPatterns(section(raw, /^Phase 3: Pattern deep dive$/)) &&
+        has(check, /\bruns? (?:last|at the (?:very )?end)\b[^.;]*\bindex\.md\b[^.;]*\bfinal\b/) &&
+        !has(check, /\bruns? (?:first|before)\b/) &&
+        near(
+          check,
+          3,
+          rootMarkerGrep,
+          /\b(?:docs?|ones?) (?:this|the current) run (?:wrote|has written|writes|created)\b[^.;]*\b(?:one|a) start marker\b/,
+          /\b(?:one|an?) end marker\b/,
+          /## anti-patterns\b[^.;]*\bafter the end\b/,
+          /(?:^|[.:;] )(?:fix|repair|correct) (?:the docs?|each doc|them|it)\b/,
+        ) &&
+        !has(check, /## anti-patterns\b[^.;]*\bbefore the end\b/)
+      );
+    },
+    mutations: {
+      'placement deleted': [[/\*\*Marker placement rule:\*\*[\s\S]*?survive incremental updates\.\n/, '']],
+      'anti-patterns inside': [["`## Anti-patterns` stays outside — it's where manual additions and evolution\nland.", '`## Anti-patterns` stays inside them too.']],
+      'anti-patterns wrapped': [['`## Rules`, and `## Examples from this codebase`.', '`## Rules`, `## Examples from this codebase`, and `## Anti-patterns`.']],
+      'frontmatter inside': [['The YAML frontmatter also stays outside', 'The YAML frontmatter goes inside them too']],
+      'check deleted': [[/Then check the markers with[\s\S]*?Fix the docs that do not\./, '']],
+      'check only reports': [['Fix the docs that do not.', 'Report the docs that do not, without fixing them.']],
+      'anti-patterns before the end': [['`## Anti-patterns`, when it has one, after the end.', '`## Anti-patterns`, when it has one, before the end.']],
+      'anti-patterns in the markers': [['`## Anti-patterns` stays outside —', '`## Anti-patterns` stays outside the frontmatter but in the markers —']],
+      'every doc fixed': [['each doc this run wrote', 'each doc']],
+      'grep goes recursive': [["`grep -nE 'vibeflow:auto|^## ' .vibeflow/patterns/*.md`", "`grep -nE -r 'vibeflow:auto|^## ' .vibeflow/patterns/`"]],
+      'grep without the headings': [["`grep -nE 'vibeflow:auto|^## ' .vibeflow/patterns/*.md`", "`grep -nE 'vibeflow:auto' .vibeflow/patterns/*.md`"]],
+      'check runs first': [['It runs last, once `index.md` is final', 'It runs first, before Phase 1']],
+      'template end marker below anti-patterns': [[/<!-- vibeflow:auto:end -->\n\n(## Anti-patterns \(if found\)\n[^\n]*\n[^\n]*\n)/, (_, block) => `${block}<!-- vibeflow:auto:end -->\n`]],
+    },
+    rewrites: {
+      'placement reworded': [[/\*\*Marker placement rule:\*\*[\s\S]*?(survive incremental updates\.)/, (_, end) => `**Where the markers go:** they enclose \`## What\`, \`## Where\`, \`## The Pattern\`, \`## Rules\` and \`## Examples from this codebase\`. \`## Anti-patterns\` remains outside them, since manual additions and evolution land there. The YAML frontmatter remains outside too, so tag edits ${end}`]],
+      'check reworded': [[/Then check the markers with[\s\S]*?Fix the docs that do not\./, "Last, run `grep -nE 'vibeflow:auto|^## ' .vibeflow/patterns/*.md` and look at each doc this run wrote: it needs a start marker, an end marker, and its `## Anti-patterns`, if any, after the end. Repair each doc that fails."]],
+      'timing reworded': [['It runs last, once `index.md` is final', 'It runs at the very end, after `index.md` is final']],
+      'template reworded': [[/<!-- vibeflow:auto:end -->\n\n## Anti-patterns \(if found\)/, '<!-- vibeflow:auto:end -->\n## Anti-patterns']],
     },
   },
   {
@@ -670,6 +786,29 @@ const RULES = [
     },
     rewrites: {
       reworded: [['two attempts at\nmost, then stop,', 'at most two attempts; after that stop,']],
+    },
+  },
+  {
+    id: 'implement.audit-always-next',
+    skill: 'implement',
+    what: 'Phase 8 says the audit is always the next step, whatever the result, with no negation or hedge',
+    sections: [/^Phase 8: Finish$/],
+    holds: (raw) => {
+      const list = sec(raw, /^Phase 8: Finish$/);
+      const hedge = /\b(?:not|never|no longer|optional|optionally|may|might|can|could|sometimes|unless|only if)\b/;
+      return (
+        has(list, /\baudit\b/, /\balways\b/, /\bnext step\b/, { test: (text) => !hedge.test(text) }) &&
+        !has(list, /\baudit\b/, /\bnext step\b/, hedge)
+      );
+    },
+    mutations: {
+      deleted: [[/\n\s*Audit is always the next step\.\s*\n/, '\n']],
+      optional: [['Audit is always the next step.', 'Audit is an optional next step.']],
+      negated: [['Audit is always the next step.', 'Audit is not always the next step.']],
+      'always optional': [['Audit is always the next step.', 'Audit is always an optional next step.']],
+    },
+    rewrites: {
+      reworded: [['Audit is always the next step.', 'Whatever the result, the next step is always the audit.']],
     },
   },
 
