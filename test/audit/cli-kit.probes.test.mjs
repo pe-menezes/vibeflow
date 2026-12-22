@@ -97,6 +97,17 @@ function runCli(workspace, args, extraEnv = {}) {
   });
 }
 
+// Every file of the Cursor edition (CURSOR_FILES of cli/index.js), planted as an install leaves them:
+// since the fourth amendment of interface C3, a record counts only with the edition's files there,
+// and a record with part of them asks for --force with exit 1.
+const CURSOR_DESTS = ['.cursor/rules/vibeflow.mdc', '.cursor/rules/vibeflow-architect.mdc', ...['analyze', 'audit', 'discover', 'gen-spec', 'hotfix', 'implement', 'prompt-pack', 'quick', 'teach', 'stats'].map((name) => `.cursor/skills/vibeflow-${name}/SKILL.md`)];
+function plantCursor(project, body) {
+  for (const dest of CURSOR_DESTS) {
+    mkdirSync(join(project, dirname(dest)), { recursive: true });
+    writeFileSync(join(project, dest), body);
+  }
+}
+
 const KIT_FILE = 'scripts/loop-stats.mjs';
 const KIT_SOURCE = () => readFileSync(join(LOOP_DIR, KIT_FILE), 'utf8');
 
@@ -104,7 +115,9 @@ const KIT_SOURCE = () => readFileSync(join(LOOP_DIR, KIT_FILE), 'utf8');
 
 // Contract: an existing install without --force writes nothing and fetches no kit file. Since the
 // install record (.vibeflow/install.json), the marker file alone no longer proves an install: with
-// no record, only the marker is an install that stopped part way, which exits 1 and names --force.
+// no record, only the marker is an install that stopped part way, which exits 1 and names --force;
+// with a record, only the marker is a recorded install with files missing (interface C3, fourth
+// amendment), which exits 1 the same way; the record and every file of the edition is installed.
 // Breaks when: the kit download moves above the installed check, or a lone marker reads as installed.
 // Not covered by: test/cli-kit.test.mjs, where no install starts from an installed project.
 test('install: an existing install without --force writes nothing and fetches no kit file', async () => {
@@ -123,11 +136,20 @@ test('install: an existing install without --force writes nothing and fetches no
 
     mkdirSync(join(ws.project, '.vibeflow'));
     writeFileSync(join(ws.project, '.vibeflow/install.json'), JSON.stringify({ cursor: { version: '1.23.1', source: 'v1.23.1', installer: '0.19.0' } }));
+    const recordedPartial = await runCli(ws, ['--cursor'], { VIBEFLOW_BASE_URL: server.url });
+    assert.equal(recordedPartial.status, 1, recordedPartial.out);
+    assert.match(recordedPartial.out, /--cursor --force/);
+    assert.ok(!/already installed/i.test(recordedPartial.out), recordedPartial.out);
+    assert.deepEqual(readdirSync(ws.project).sort(), ['.cursor', '.vibeflow']);
+    assert.ok(!existsSync(join(ws.project, '.cursor/skills')));
+    assert.deepEqual(server.requests, [], 'a stopped run fetches nothing');
+
+    plantCursor(ws.project, 'old install\n');
     const recorded = await runCli(ws, ['--cursor'], { VIBEFLOW_BASE_URL: server.url });
     assert.equal(recorded.status, 0, recorded.out);
     assert.match(recorded.out, /already installed/i);
     assert.deepEqual(readdirSync(ws.project).sort(), ['.cursor', '.vibeflow']);
-    assert.ok(!existsSync(join(ws.project, '.cursor/skills')));
+    assert.ok(!existsSync(join(ws.project, '.cursor/skills/vibeflow-implement/loop')));
     assert.deepEqual(server.requests, [], 'a stopped run fetches nothing');
   } finally {
     ws.cleanup();
@@ -615,9 +637,9 @@ test('version: the install log opens with setup-vibeflow and its version also wh
   try {
     const version = '1.2.3';
     withPackageJson(ws, { type: 'module', version });
-    mkdirSync(join(ws.project, '.cursor/rules'), { recursive: true });
-    writeFileSync(join(ws.project, '.cursor/rules/vibeflow.mdc'), 'installed\n');
-    // the install is known by its record, since the record exists; the marker alone is a cut install
+    plantCursor(ws.project, 'installed\n');
+    // the install is known by its record with the edition's files, since the record exists; the
+    // marker alone is a cut install, and a record with part of the files asks for --force
     mkdirSync(join(ws.project, '.vibeflow'));
     writeFileSync(join(ws.project, '.vibeflow/install.json'), JSON.stringify({ cursor: { version: '1.23.1', source: 'v1.23.1', installer: version } }));
     const result = await runCli(ws, ['--cursor'], { VIBEFLOW_BASE_URL: server.url });

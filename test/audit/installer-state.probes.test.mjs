@@ -286,7 +286,7 @@ for (const edition of EDITIONS) {
 // Not covered by: test/cli-install-state.test.mjs makes every recorded state from a finished
 // install in the same folder, so the files are always there.
 for (const edition of EDITIONS) {
-  test(`alone: --${edition} --force with a record of the edition and none of its files writes the block, and git sees nothing of the edition or of .vibeflow/`, { todo: 'blockState returns recorded for an entry in install.json whatever files are there, so no block is written and every file of the edition, and .vibeflow/, is seen by git' }, async () => {
+  test(`alone: --${edition} --force with a record of the edition and none of its files writes the block, and git sees nothing of the edition or of .vibeflow/`, async () => {
     await withWorkspace(async (workspace, cli) => {
       const project = join(workspace.root, 'project');
       mkdirSync(project);
@@ -309,7 +309,7 @@ for (const edition of EDITIONS) {
 // teammate clones and installs Cursor alone with --force. The Cursor files stay out of git.
 // Breaks when: the record from another checkout counts as an install here (6369ae6).
 // Not covered by: no test of the implementer clones a repository.
-test('team clone: a Cursor entry committed in install.json without the Cursor files does not stop a teammate\'s --cursor --force from keeping Cursor out of git', { todo: 'the clone has the Cursor record and no Cursor file: blockState says recorded, no block is written, and git sees every Cursor file' }, async () => {
+test('team clone: a Cursor entry committed in install.json without the Cursor files does not stop a teammate\'s --cursor --force from keeping Cursor out of git', async () => {
   await withWorkspace(async (workspace, cli) => {
     const a = join(workspace.root, 'a');
     mkdirSync(a);

@@ -9,6 +9,10 @@
 // missing, gets the block as a first install does. When .vibeflow/.gitignore is in the project and
 // the block has no `.vibeflow/` line, the install writes only the edition's lines, so the knowledge
 // base a team versions is not hidden from git by someone who installs another edition alone.
+// Fourth amendment: a record counts only when the edition's files are in the project. A record with
+// none of them is a first install (it installs without --force and writes the block); a record with
+// part of them names how many are missing and asks for --force with exit 1, and what the user took
+// out of the block stays out.
 //
 // The real CLI against a local server; every state is made from a real install of the edition.
 
@@ -134,6 +138,11 @@ const STATES = {
     rmSync(join(project, '.vibeflow/install.json'));
     rmSync(join(project, SOME_FILE[edition]));
   },
+  // Fourth amendment: a record counts only with the edition's files there. With none of them (a
+  // clone of a repository where only the record went to git, or files deleted and the entry kept),
+  // it is a first install; with part of them, it is still a recorded install.
+  'recorded, no file of the edition': (project, edition) => rmSync(join(project, EDITION_DIR[edition]), { recursive: true, force: true }),
+  'recorded, part of the files': (project, edition) => rmSync(join(project, SOME_FILE[edition])),
 };
 
 const without = (block, lines) => block.split('\n').filter((line) => !lines.includes(line)).join('\n');
@@ -163,6 +172,8 @@ const TABLE = {
   recorded:                                ['same', 'same', 'same', 'same'],
   'older install, complete':               ['same', 'same', 'since', 'same'],
   'older install, files missing':          ['block', 'same', 'since', 'own'],
+  'recorded, no file of the edition':      ['block', 'same', 'since', 'own'],
+  'recorded, part of the files':           ['same', 'same', 'same', 'same'],
 };
 
 for (const edition of Object.keys(OWN)) {
@@ -192,7 +203,7 @@ for (const edition of Object.keys(OWN)) {
           rmSync(project, { recursive: true, force: true });
         }
       }
-      assert.equal(n, 24);
+      assert.equal(n, 32);
       assert.deepEqual(wrong, []);
     } finally {
       workspace.cleanup();
@@ -318,5 +329,104 @@ test('every option the installer took before is still taken', async () => {
     }
     assert.ok(existsSync(join(project, '.vibeflow/.gitignore')));
     for (const edition of Object.keys(NAME)) assert.ok(JSON.parse(readFileSync(join(project, '.vibeflow/install.json'), 'utf8'))[edition], edition);
+  });
+});
+
+// --- a record without the edition's files (interface C3, fourth amendment) ---
+
+// Commits need an identity, and the CI machine has none.
+const GIT_ID = ['-c', 'user.name=Vibeflow Test', '-c', 'user.email=vibeflow-test@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main'];
+const gitAs = (workspace, cwd, ...args) => git(workspace, cwd, ...GIT_ID, ...args);
+const under = (snap, dir) => Object.fromEntries(Object.entries(snap).filter(([path]) => path.startsWith(`${dir}${sep}`)));
+
+for (const edition of Object.keys(OWN)) {
+  test(`clone: someone installs ${edition} alone over a .vibeflow/.gitignore and commits; a teammate clones, runs --${edition} without --force, and gets every file with git seeing none of them`, async () => {
+    await withProject(async (project, cli, workspace, server) => {
+      gitAs(workspace, project, 'init', '-q');
+      writeIn(project, '.vibeflow/.gitignore', C3);
+      writeIn(project, '.vibeflow/index.md', 'base\n');
+      writeIn(project, '.gitignore', 'node_modules/\n');
+      const first = await cli([`--${edition}`]);
+      assert.equal(first.status, 0, first.out);
+      gitAs(workspace, project, 'add', '-A');
+      gitAs(workspace, project, 'commit', '-q', '-m', 'vibeflow alone');
+      const tracked = git(workspace, project, 'ls-files').split('\n').filter(Boolean);
+      assert.ok(tracked.includes('.vibeflow/install.json'), tracked.join('\n'));
+      assert.deepEqual(tracked.filter((path) => path.startsWith(`${EDITION_DIR[edition]}/`)), []);
+
+      const clone = join(workspace.root, 'clone');
+      gitAs(workspace, workspace.root, 'clone', '-q', project, clone);
+      assert.ok(!existsSync(join(clone, EDITION_DIR[edition])));
+      const result = await runCli(workspace, clone, server, [`--${edition}`]);
+      assert.equal(result.status, 0, result.out);
+      assert.ok(!/already installed/.test(result.out), result.out);
+      assert.deepEqual(under(snapshot(clone), EDITION_DIR[edition]), under(snapshot(project), EDITION_DIR[edition]), 'the clone has every file of the edition');
+      assert.equal(git(workspace, clone, 'status', '--porcelain', '-uall'), '', result.out);
+    });
+  });
+}
+
+test('a record with none of the edition\'s files, the block taken out too, installs without --force and writes the block, in each edition', async () => {
+  for (const edition of Object.keys(OWN)) {
+    await withProject(async (project, cli) => {
+      assert.equal((await cli([`--${edition}`])).status, 0);
+      const installed = under(snapshot(project), EDITION_DIR[edition]);
+      rmSync(join(project, EDITION_DIR[edition]), { recursive: true, force: true });
+      writeFileSync(join(project, '.gitignore'), 'node_modules/\n');
+      const result = await cli([`--${edition}`]);
+      assert.equal(result.status, 0, `${edition}\n${result.out}`);
+      assert.ok(!/already installed/.test(result.out), result.out);
+      assert.deepEqual(under(snapshot(project), EDITION_DIR[edition]), installed, edition);
+      assert.equal(gitignoreOf(project), `node_modules/\n${BLOCK[edition]}`, edition);
+    });
+  }
+});
+
+test('a record with part of the edition\'s files says how many are missing and asks for --force, exit 1, nothing asked or written; --force keeps out what the user took out', async () => {
+  const TOTAL = { copilot: 12, cursor: 12, opencode: 23 };
+  for (const edition of Object.keys(OWN)) {
+    await withProject(async (project, cli, workspace, server) => {
+      assert.equal((await cli([`--${edition}`])).status, 0);
+      rmSync(join(project, SOME_FILE[edition]));
+      writeFileSync(join(project, '.gitignore'), 'node_modules/\n');
+      const before = snapshot(project);
+      const asked = server.requests();
+      const result = await cli([`--${edition}`]);
+      assert.equal(result.status, 1, `${edition}\n${result.out}`);
+      assert.match(result.out, new RegExp(`1 of ${TOTAL[edition]} files of the ${NAME[edition]} edition are missing`), result.out);
+      assert.match(result.out, new RegExp(`npx setup-vibeflow@latest --${edition} --force`), result.out);
+      assert.ok(!/already installed/.test(result.out), result.out);
+      assert.equal(server.requests(), asked, 'the network was asked');
+      assert.deepEqual(snapshot(project), before);
+      const forced = await cli([`--${edition}`, '--force']);
+      assert.equal(forced.status, 0, forced.out);
+      assert.ok(existsSync(join(project, SOME_FILE[edition])));
+      assert.equal(gitignoreOf(project), 'node_modules/\n', forced.out);
+    });
+  }
+});
+
+// --- `--` alone, which npx passes on ---
+
+test('a lone -- (npx passes it on) is taken and ignored, as CLI 0.18.1 did; an option after it still counts', async () => {
+  await withProject(async (project, cli, workspace, server) => {
+    const result = await cli(['--', '--cursor', '--force']);
+    assert.equal(result.status, 0, result.out);
+    assert.ok(existsSync(join(project, '.cursor/rules/vibeflow.mdc')), result.out);
+    for (const args of [['--cursor', '--'], ['--', '--claude'], ['--codex', '--']]) {
+      const again = await cli(args);
+      assert.equal(again.status, 0, `${args.join(' ')}\n${again.out}`);
+      assert.ok(!/not an option/i.test(again.out), again.out);
+    }
+    const alone = await cli(['--']);
+    assert.equal(alone.status, 1, alone.out);
+    assert.match(alone.out, /Usage:/, alone.out);
+    for (const args of [['--cursor', '---'], ['--cursor', '--=x']]) {
+      const asked = server.requests();
+      const bad = await cli(args);
+      assert.equal(bad.status, 1, `${args.join(' ')}\n${bad.out}`);
+      assert.ok(bad.out.includes(args[1]), bad.out);
+      assert.equal(server.requests(), asked);
+    }
   });
 });
