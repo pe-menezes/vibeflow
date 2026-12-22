@@ -71,9 +71,21 @@ The knowledge base is what the analyze workflow writes under `.vibeflow/`:
 every mode, settle its state:
 
 - `present`: `.vibeflow/index.md` exists at the root of this checkout.
-- Not there: read `.cursor/skills/vibeflow-implement/loop/knowledge-base.md`
-  whole and follow it, which settles `none` or `missing here`; without that
-  file, say so with the install hint, and the state is `none`.
+- `missing here`: it does not, and this checkout is a linked worktree whose
+  main checkout, the path on the first `worktree` line of
+  `git worktree list --porcelain`, has it. Stop: write nothing, use no file of
+  the main checkout in its place, not even the spec, and start the reply with
+  this line, nothing before it, in English in any output language:
+  `Knowledge base missing in this worktree: <main>/.vibeflow/index.md exists in the main checkout.`
+  The rest of the reply, the copy command included, is in the kit file named
+  below.
+- `none`: neither here nor in the main checkout.
+
+When it is not `present`, read `.cursor/skills/vibeflow-implement/loop/knowledge-base.md` whole before you
+settle it: it holds the worktree of a submodule, a host without a shell, the
+command that brings the base here and what the person's word changes. Without
+that file, settle it by the lines above, and say that the kit is not installed,
+with the install hint.
 
 ## Steps
 
@@ -95,7 +107,7 @@ a partial report never reads as finished. The last write sets `Stage: final` and
 audit stops early, that stop is the last write. When a report that a dead
 attempt left is already at that path and records a sabotage as in progress,
 read `.cursor/skills/vibeflow-implement/loop/audit/sabotage-and-probes.md` whole and, as it says,
-restore every file the report records as sabotaged before anything else;
+restore every file whose sabotage the report still records as in progress before anything else;
 without that reference, stop and tell the user which files those are and
 which changes to undo.
 

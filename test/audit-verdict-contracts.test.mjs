@@ -48,9 +48,11 @@ const EDITIONS = {
 // The word ceiling of each edition (`wc -w`): the words of the delivered text,
 // rounded up to the next ten, after the steps that only a loop part, `--probes`,
 // a re-audit, a consolidation or a missing knowledge base read moved to the kit
-// (8,660, 8,350 and 8,340 before). To raise one, a new line takes another out,
-// or the PR says why it cannot.
-const WORD_CEILING = { shared: 5880, cursor: 5730, copilot: 5710 };
+// (8,660, 8,350 and 8,340 before), and after the knowledge base section came to
+// carry its three states and the stop of `missing here` in the audit's own
+// text, as in the other guarded workflows. To raise one, a new line takes
+// another out, or the PR says why it cannot.
+const WORD_CEILING = { shared: 6040, cursor: 5860, copilot: 5840 };
 
 const BYTE_LIMIT = 12000;
 

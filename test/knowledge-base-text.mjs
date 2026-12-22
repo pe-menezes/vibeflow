@@ -2,14 +2,16 @@
 //
 // Five workflows guard on the knowledge base: gen-spec, implement, quick,
 // prompt-pack and audit. Each SKILL.md (or prompt) keeps a `## Knowledge base`
-// section. In gen-spec, implement, quick and prompt-pack it says what the base
-// is, its signal, when to settle the state, and the three states, with the stop
-// of `missing here` and its literal first line, so the run stops even when the
-// kit file cannot be read. When `.vibeflow/index.md` is not at the root, it sends
-// the model to the loop kit's `knowledge-base.md`, read whole, which holds the
-// rest (the worktree of a submodule, a host without a shell, the copy command,
-// the person's word); without that file, the state is settled by the section's
-// lines and the reply says the kit is not installed.
+// section. In every one of them it says what the base is, its signal, when to
+// settle the state, and the three states, with the stop of `missing here` and
+// its literal first line, so the run stops even when the kit file cannot be
+// read. When `.vibeflow/index.md` is not at the root, it sends the model to the
+// loop kit's `knowledge-base.md`, read whole, which holds the rest (the worktree
+// of a submodule, a host without a shell, the copy command, the person's word);
+// without that file, the state is settled by the section's lines and the reply
+// says the kit is not installed. The audit says that last part with its own
+// install hint, and keeps the hosts' path and the hint about the skill variable
+// in its paragraph on the loop kit, outside the section.
 //
 // The functions here return the guard as the model reads it when the base is
 // not at the root: the section, with the edition's kit path written as `<kit>`
@@ -57,9 +59,15 @@ export const HOSTS_PATH = '(in OpenCode, Codex and Hermes, the same path relativ
 // its loop mode does.
 export const IMPLEMENT_HOSTS_PATH = '(in OpenCode, Codex and Hermes, `loop/knowledge-base.md` in the directory of this SKILL.md)';
 
-// What the shared edition of a workflow says to those hosts after the kit path.
+// The workflows whose paragraph on the loop kit, and not the guard section,
+// tells those hosts where the kit is and what a kit path that keeps the skill
+// variable means.
+export const KIT_PARAGRAPH_WORKFLOWS = ['audit'];
+
+// What the shared edition of a workflow's guard section says to those hosts
+// after the kit path.
 export function hostsPath(workflow, edition) {
-  if (edition !== 'shared') return '';
+  if (edition !== 'shared' || KIT_PARAGRAPH_WORKFLOWS.includes(workflow)) return '';
   return workflow === 'implement' ? IMPLEMENT_HOSTS_PATH : HOSTS_PATH;
 }
 
@@ -69,9 +77,16 @@ export function hostsPath(workflow, edition) {
 // variable and have no version to update.
 export const VARIABLE_HINT = 'In Claude Code, a path that still shows `${CLAUDE_SKILL_DIR}` means a version older than 2.1.69: say that updating Claude Code fixes it, not the plugin.';
 
-export function variableHint(edition) {
-  return edition === 'shared' ? VARIABLE_HINT : '';
+// The hint as the guard section of a workflow's edition carries it; '' where
+// the section has none.
+export function variableHint(edition, workflow) {
+  return edition === 'shared' && !KIT_PARAGRAPH_WORKFLOWS.includes(workflow) ? VARIABLE_HINT : '';
 }
+
+// What the shared audit adds at the end of its paragraph on the loop kit: the
+// same fact, said as the install hint every "with the install hint" of the
+// audit then gives.
+export const KIT_PARAGRAPH_VARIABLE_HINT = 'In Claude Code, a path that still shows `${CLAUDE_SKILL_DIR}` means a version older than 2.1.69, and the install hint is to update Claude Code, not the plugin.';
 
 // The sentence each workflow uses to say when the state is settled.
 export const WHEN = {
@@ -120,7 +135,7 @@ export function guardForComparison(raw, workflow, edition) {
   let text = flat(guardAsRead(raw, workflow, edition)).split(flat(INSTALL_HINT[edition])).join('<install hint>');
   const hosts = hostsPath(workflow, edition);
   if (hosts) text = text.split(` ${hosts}`).join('');
-  const variable = variableHint(edition);
+  const variable = variableHint(edition, workflow);
   if (variable) text = text.split(` ${variable}`).join('');
   return text;
 }

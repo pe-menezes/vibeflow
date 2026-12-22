@@ -128,15 +128,27 @@ test('a re-audit gates the fix diff before running anything and reads it without
   }
 });
 
-// Contract: a report left by a dead attempt with a sabotage in progress has every file it records as sabotaged restored before anything else, from the copy or from git only when the hash matches, and otherwise stops naming the file.
-// Breaks when: the SKILL.md pointer stops saying "before anything else", drops "whole", restores fewer than every file the report records as sabotaged, or the kit file writes the git version without comparing the hash first.
+// Contract: a report left by a dead attempt with a sabotage in progress has every file whose sabotage it still records as in progress restored before anything else, from the copy or from git only when the hash matches, and otherwise stops naming the file.
+// Breaks when: the SKILL.md pointer stops saying "before anything else", drops "whole", restores fewer than every file whose sabotage is still in progress, restores every file the report ever records as sabotaged (a sabotage already undone gets written over again), or the kit file writes the git version without comparing the hash first.
 // Not covered by: audit-editions "sabotage copy" pins these sentences in the joined text; this follows the pointer and then the kit file in the order the model reads them.
+// What the pointer of a dead attempt's report has to say; [] when it holds.
+function resumeProblems(pointer, kit) {
+  const sentence = `read \`${kit}/audit/sabotage-and-probes.md\` whole and, as it says, restore every file whose sabotage the report still records as in progress before anything else;`;
+  const problems = [];
+  if (!pointer.includes(sentence)) problems.push('restore, first, every file whose sabotage is still in progress');
+  if (/restore every file the report records as sabotaged/.test(pointer)) problems.push('restores every file ever recorded as sabotaged');
+  return problems;
+}
+
 test('a sabotage a dead attempt left in progress is restored first, and the git version only on a matching hash', () => {
   for (const name of EDITIONS) {
     const kit = AUDIT_EDITIONS[name].kit;
     const opening = flat(auditSkill(name).split('\n## Steps\n')[1].split('\n1. **Review package**')[0]);
     const pointer = opening.slice(opening.indexOf('When a report that a dead attempt left'));
-    assert.ok(pointer.includes(`read \`${kit}/audit/sabotage-and-probes.md\` whole and, as it says, restore every file the report records as sabotaged before anything else;`), `${name}: pointer`);
+    assert.deepEqual(resumeProblems(pointer, kit), [], `${name}: pointer`);
+    const old = pointer.replace('restore every file whose sabotage the report still records as in progress before anything else;', 'restore every file the report records as sabotaged before anything else;');
+    assert.notEqual(old, pointer, `${name}: the pointer can take the old wording`);
+    assert.ok(resumeProblems(old, kit).length, `${name}: every file ever recorded as sabotaged fails`);
     const resume = flat(reference('sabotage', name).split('## A sabotage left in progress')[1].split('## The two steps')[0]);
     const compare = resume.indexOf('compare its hash with the hash the report recorded before writing anything');
     const write = resume.indexOf('only when they match, write that version over the file');
@@ -152,7 +164,7 @@ test('a worktree without the base stops on the line the guard file writes', () =
   for (const name of EDITIONS) {
     const kit = AUDIT_EDITIONS[name].kit;
     const skill = flat(auditSkill(name));
-    assert.ok(skill.includes(`- Not there: read \`${kit}/knowledge-base.md\` whole and follow it`), `${name}: trigger`);
+    assert.ok(skill.includes(`When it is not \`present\`, read \`${kit}/knowledge-base.md\` whole before you settle it:`), `${name}: trigger`);
     const guard = flat(reference('knowledgeBase', name));
     assert.match(guard, /In the `missing here` state, stop\. The reply's first line is `Knowledge base missing in this worktree: <main>\/\.vibeflow\/index\.md exists in the main checkout\.`/, `${name}: stop line`);
     assert.match(guard, /goes on without the base only when the person says so in the conversation/, `${name}: the person's word`);

@@ -66,7 +66,7 @@ const POINTERS = [
     name: 'knowledge base not at the root',
     where: (raw) => section(raw, '## Knowledge base'),
     file: 'knowledge-base.md',
-    missing: 'without that file, say so with the install hint, and the state is `none`.',
+    missing: 'Without that file, settle it by the lines above, and say that the kit is not installed, with the install hint.',
   },
   {
     name: 'a sabotage a dead attempt left in progress',
