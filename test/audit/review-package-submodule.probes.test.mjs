@@ -1,9 +1,10 @@
-// Reaudit probes (part 4a, fix round 1) for submodules in the review package: whatever form
+// Probes for submodules in the review package: whatever form
 // the person's git asks for a submodule's diff (diff.submodule, from the repository, the global
 // config or the environment), the package carries the submodule as its commit line, never the
 // text its own textconv decrypts, and the kit scripts that only list names run no textconv.
-// Each probe says the contract it holds, the change that breaks it and why the executor's tests
-// (test/review-package-textconv.test.mjs) and the first audit's probe do not catch that change.
+// Each probe says the contract it holds, the change that breaks it and why the textconv tests
+// (test/review-package-textconv.test.mjs) and the submodule probe of
+// test/audit/review-package-encrypted.probes.test.mjs do not catch that change.
 // A case marked `todo` asserts what a known open gap asks for: it runs without failing the suite.
 //
 // The fake encryption works like git-crypt: the stored form starts with "ENC:" and holds the
@@ -116,7 +117,7 @@ function counts(text, path) {
   };
 }
 
-// The submodule forms the first audit left out, each built in its own sandbox. `make` returns
+// The submodule forms the encrypted-file probes leave out, each built in its own sandbox. `make` returns
 // the base and the submodule path whose commit line the package must carry.
 const FORMS = {
   // Added after the base and staged, never committed: the submodule is not in the base tree.
@@ -175,7 +176,7 @@ const FORMS = {
 // Breaks when: --submodule=short leaves the content diff of review-package.mjs (the `-U10` call),
 // or the fix is redone as dropping the diff chunks under the base's submodules (the new submodule
 // is not in the base, and its inner files would come in decrypted).
-// Not covered by: the executor's case and the first audit's probe have one first-level submodule
+// Not covered by: the textconv test and the encrypted-file probe have one first-level submodule
 // already in the base, its pointer moved by a clean commit, and diff.submodule in the repository
 // config only.
 for (const [label, make] of Object.entries(FORMS)) {
@@ -203,7 +204,7 @@ for (const [label, make] of Object.entries(FORMS)) {
 // Breaks when: --submodule=short leaves the content diff: under diff the body carries the files
 // inside the new submodule and none for its path; under log git prints a "Submodule" line that is
 // no `diff --git` chunk, and the package has no diff for the counted path.
-// Not covered by: the executor counts a submodule whose pointer moved; none is new or removed.
+// Not covered by: the textconv tests count a submodule whose pointer moved; none is new or removed.
 test('a new or removed submodule is counted as the diff carries it, under diff.submodule=diff or log', () => {
   for (const form of ['diff', 'log']) {
     withSandbox((box) => {
@@ -230,10 +231,10 @@ test('a new or removed submodule is counted as the diff carries it, under diff.s
 
 // Contract: perimeter.mjs and check-probes.mjs name a changed submodule by its path and run no
 // textconv under diff.submodule=diff, so the clear text of a file inside it never reaches their
-// output; this is why the fix left their `--name-only` calls without --submodule=short.
+// output; this is why their `--name-only` calls carry no --submodule=short.
 // Breaks when: either call starts to read content (a patch, `-p`, `--patch`, or a content call
 // added next to it) without --submodule=short.
-// Not covered by: no executor case runs those two scripts with a submodule.
+// Not covered by: no textconv test runs those two scripts with a submodule.
 test('perimeter.mjs and check-probes.mjs name a changed submodule and run no textconv under diff.submodule=diff', () => {
   withSandbox((box) => {
     addPrograms(box);
@@ -263,7 +264,7 @@ test('perimeter.mjs and check-probes.mjs name a changed submodule and run no tex
 // Breaks when: the new-file diff reads an untracked directory file by file from the disk, or the
 // content diff forces the hidden submodules back in a form git expands (--ignore-submodules=none
 // with --submodule=short gone).
-// Not covered by: no executor case has submodule.<name>.ignore or a nested repository.
+// Not covered by: no textconv test has submodule.<name>.ignore or a nested repository.
 test('hidden submodules and an untracked nested repository leave no clear text under diff.submodule=diff', () => {
   withSandbox((box) => {
     addPrograms(box);
@@ -301,9 +302,9 @@ test('hidden submodules and an untracked nested repository leave no clear text u
 // counted in Files and lines as the diff in the package carries it. Today the row says +0 -0
 // (`git diff --numstat` counts no line for a dirty gitlink) and the diff carries
 // `-Subproject commit <sha>` and `+Subproject commit <sha>-dirty`, one line each way; the
-// published script does the same with no diff.submodule set, so it is no regression of the fix.
+// published script does the same with no diff.submodule set, so it is not a regression.
 // Breaks when: never today; it is marked todo until the count follows the short-form body.
-// Not covered by: the executor's count case moves the pointer by a commit.
+// Not covered by: the textconv tests' count case moves the pointer by a commit.
 test('a submodule dirty inside with its pointer unchanged is counted as the diff carries it', { todo: 'open gap (low): --numstat gives 0 0 for a dirty submodule, the short-form body has one line each way' }, () => {
   withSandbox((box) => {
     addPrograms(box);

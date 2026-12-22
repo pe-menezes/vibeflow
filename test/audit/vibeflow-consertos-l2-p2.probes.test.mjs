@@ -136,7 +136,7 @@ function brokenBy({ edition, installed, input, eol, layoutName }) {
   if (addedBare.some((line) => count(inLines, line) > 0) || new Set(addedBare).size !== addedBare.length) broken.push('a line the file had, or the same line twice, entered');
 
   if (installed && OWN[edition].every((line) => count(inLines, line) === 0)) {
-    // part 6b: an installed edition with none of its lines left was taken out, and gets none back
+    // an installed edition with none of its lines left was taken out, and gets none back
     if (output !== input) broken.push(`installed with none of its lines left, yet added [${addedBare}]`);
   } else if (installed) {
     const given = FIRST[edition].filter((line) => count(inLines, line) === 0 && count(outLines, line) > 0);
@@ -160,8 +160,8 @@ function brokenBy({ edition, installed, input, eol, layoutName }) {
 }
 
 // Contract: I2 over the whole space of blocks: installed never gives back a first-release line
-// and adds exactly the missing `since` lines, and, with none of its own lines left (part 6b:
-// taken out by the user or by --team), adds nothing; not installed over a block without its first-release
+// and adds exactly the missing `since` lines, and, with none of its own lines left (taken out
+// by the user or by --team), adds nothing; not installed over a block without its first-release
 // lines ends with each own line once; a shared line never enters; the user's lines stay, in order,
 // with their line ends; what enters sits right after the block; a rerun as installed is a no-op.
 // Regression: the insertion point or the block end read differently (a block at the start of the
@@ -283,9 +283,9 @@ for (const edition of EDITIONS) {
 
 // Contract: an edition installed before the record (every file there, no .vibeflow/install.json)
 // in a CRLF file gains only its missing `since` lines, with CRLF, right after the block, and gives
-// back no first-release line; with none of its own lines left in the block (part 6b: taken out),
-// it gains nothing and the file stays byte for byte. A recorded edition (interface C3, third
-// amendment) gains no line at all: the file stays byte for byte.
+// back no first-release line; with none of its own lines left in the block (taken out), it gains
+// nothing and the file stays byte for byte. A recorded edition (one in .vibeflow/install.json)
+// gains no line at all: the file stays byte for byte.
 // Regression: the line end of the inserted lines taken from somewhere other than the block (the
 // signal path is new, and the CRLF end-to-end probes of test/audit/cli-kit.probes.test.mjs all
 // run without the marker, as a not-installed edition).

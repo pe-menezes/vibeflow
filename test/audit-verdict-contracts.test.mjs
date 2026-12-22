@@ -45,11 +45,10 @@ const EDITIONS = {
 };
 
 // The ceiling this change works under (`wc -w`): v1.23.1 had 8,550, 8,233 and
-// 8,216 words; the round that finds the base of committed work and bars running
-// the project's code before the gate raised it to 8,620, 8,310 and 8,300, and
-// the fix round of its audit (the severities of the scope rows, the base of a
-// re-audit, the same failure on the base, the work's first commit in the log)
-// to these. What comes in leaves repetition that was already there.
+// 8,216 words; finding the base of committed work and barring the project's
+// code before the gate raised it to 8,620, 8,310 and 8,300, and the rules that
+// followed (the severities of the scope rows, the base of a re-audit, the same
+// failure on the base, the work's first commit in the log) to these. What comes in leaves repetition that was already there.
 const WORD_CEILING = { shared: 8660, cursor: 8350, copilot: 8340 };
 
 const BYTE_LIMIT = 12000;
@@ -899,9 +898,9 @@ test('a DoD check that asks for a green suite is met when only failures that alr
   });
 });
 
-// ------------------------------------------------------------ fix 2 (N1 to N3)
+// ------------------------------------------------------------ old failures and the gate's moment
 
-// N1. The table decides alone, so its two sentences on a test that also fails
+// The table decides alone, so its two sentences on a test that also fails
 // on the base say what step 4 says: only the same failure there excuses it. A
 // test that fails on the base for another reason (a file the fresh worktree
 // lacks, a connection error where the checkout shows an assertion) was shown
@@ -933,8 +932,8 @@ test('the verdict table excuses a test failing on the base only for the same fai
   });
 });
 
-// N2. In the re-audit of round 2 the previous report is re-audit 1, whose
-// `Base:` line is round commit 1, which holds the audited work. Item 3 names the
+// In the re-audit of round 2 the previous report is the first re-audit's, whose
+// `Base:` line is the first round commit, which holds the audited work. Item 3 names the
 // base of the part's first audit, the full one, and sets every round commit
 // aside, not only the one this re-audit was packaged from.
 function rerunsOnTheFirstAuditsBase(item) {
@@ -961,7 +960,7 @@ test('a re-audit in any round runs a failing test again on the first audit\'s ba
   });
 });
 
-// N3. The opening rule of "## Steps" holds in the three paths of step 1: with a
+// The opening rule of "## Steps" holds in the three paths of step 1: with a
 // package, with the spec's files read whole, and with no package over the
 // code. "reads the diff" has nothing to point at in the last two.
 function gateMomentInEveryPath(text) {

@@ -1,14 +1,14 @@
-// vibeflow-probe: vibeflow-divulgar-4b
+// vibeflow-probe: audit-verdict-table
 //
-// Behavior probes from an independent audit of the audit workflow's verdict
-// table and stage order, in its three editions. The audit text is the product:
+// Behavior probes for the audit workflow's verdict table and stage order, in
+// its three editions. The audit text is the product:
 // each probe reads a step of each edition by meaning and, where the step names
 // a git command, runs that command in a hermetic sandbox to show what it does.
 // Each case states, as comments, the contract it protects (Contract:), the
-// plausible regression that breaks it (Breaks when:) and why the
-// implementer's tests miss it (Not covered by:). A case marked `todo` asserts
-// what an open finding of the audit asks for: it runs and prints without
-// failing the suite, and the fix that closes the finding removes the marker.
+// plausible regression that breaks it (Breaks when:) and why the other
+// tests miss it (Not covered by:). A case marked `todo` asserts what a known
+// open gap asks for: it runs and prints without failing the suite, and the
+// fix that closes the gap removes the marker.
 // Run with: node --test test/*.test.mjs test/audit/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -74,7 +74,7 @@ function stopReachesTheEnd(opening) {
 // CRITICAL or HIGH finding nothing that runs the change runs") matches the
 // words "nothing that runs the change runs" and the three nouns, never the
 // scope of the stop; the narrowed sentence passed its 20 cases and the 174
-// cases of the other files that read the audit (sabotage S4 of this audit).
+// cases of the other files that read the audit.
 test('after an unresolved CRITICAL or HIGH finding, the stop lasts to the end of the audit, past sabotage and probes', () => {
   forEachEdition((raw, edition) => {
     const opening = testsOpening(raw, edition);
@@ -96,8 +96,7 @@ test('after an unresolved CRITICAL or HIGH finding, the stop lasts to the end of
 // Not covered by: audit-verdict-contracts.test.mjs ("the re-audit runs the
 // Critical Gate on the fix diff before any test") checks the order and the
 // words "step 4", which the item's last clause ("unless it fails on the base
-// too (step 4)") already carries; the dropped stop passed 114 cases (sabotage
-// S5 of this audit).
+// too (step 4)") already carries; the dropped stop passed 114 cases.
 function reauditKeepsTheStop(item) {
   const gate = item.search(/\bCritical Gate\b/);
   const suite = item.search(/\bruns? the suite\b/i);
@@ -132,7 +131,7 @@ test('the re-audit keeps the stop of the gate before it runs the suite', () => {
 // Not covered by: audit-verdict-contracts.test.mjs pins the words of the line
 // ("no row ... applies", "verdict table's ... row"); the first version of this
 // probe looked for any sentence with `low`, "row" and "applies", and accepted
-// "to which a row still applies" and the three rows moved to `low` (re-audit 1).
+// "to which a row still applies" and the three rows moved to `low`.
 // The severity line split into its three definitions, each from its backticked
 // name to the next one.
 function severityDefinitions(line) {
@@ -189,7 +188,7 @@ test('a finding marked low that also falls under a row of the table: the text sa
 // package of a re-audit starts at the round commit, which holds the audited
 // work, so "the package's base" of step 4 there is the audited work itself: a
 // test the audited round broke, and the fix did not repair, fails on it too.
-// Breaks when: (F2 to F4 of the audit, closed in fix 1) the re-audit runs the failing test
+// Breaks when: the re-audit runs the failing test
 // again on the round commit and lists it as a failure that already existed;
 // after an audit that failed on the gate and never ran the tests, that is a
 // PASS over a broken test.
@@ -241,7 +240,7 @@ test('a re-audit runs a failing test again on the audit\'s base, not on the roun
 // aside, has to be the audit's (not the re-audit's) and never the round commit
 // or the package's base. Pinned by what the base is, not by one wording; the
 // first version of this probe matched "not the round commit" or "audit's base"
-// anywhere and accepted the two bases swapped (re-audit 1).
+// anywhere and accepted the two bases swapped.
 function rerunsOnTheAuditsBase(item) {
   const sentence = sentences(item).find((s) => /\b(runs?|is run|are run) again\b|\breruns?\b/i.test(s)) ?? '';
   const on = /\bagain on (.*)$/i.exec(sentence)?.[1] ?? '';
@@ -256,7 +255,7 @@ function rerunsOnTheAuditsBase(item) {
 // failure; a base that cannot run the test at all (a dependency missing in the
 // fresh worktree, a build artifact the checkout has) has not shown it, and
 // the failure stays the change's.
-// Breaks when: (F2 to F4 of the audit, closed in fix 1) the step's command, run as written
+// Breaks when: the step's command, run as written
 // without linking dependencies, makes every test that imports a package fail
 // on the base with "Cannot find package", and "one that fails on the base too"
 // excuses the change's own failure.
@@ -312,7 +311,7 @@ test('a failure is old only when the base shows the same failure, not when the b
 // where the test cannot run is said to have shown nothing and is never made
 // old; and what was not shown is the change's. The first version of this probe
 // took any one of the three by an alternation and accepted the bullet with
-// either half inverted (re-audit 1).
+// either half inverted.
 function onlyTheSameFailureIsOld(bullet) {
   const parts = sentences(bullet);
   const filesOld = parts.filter((s) => /\balready existed\b/i.test(s));
@@ -330,7 +329,7 @@ function onlyTheSameFailureIsOld(bullet) {
 // commit right before the work. The bullet finds it from `git log -- <files
 // the spec names>`; when a named file existed before the work, that log goes
 // back past the work, and its oldest commit is not the work's first.
-// Breaks when: (F2 to F4 of the audit, closed in fix 1) the auditor takes the oldest commit
+// Breaks when: the auditor takes the oldest commit
 // of that log, the base lands before the file was created, and the package
 // carries every change since then: files over the budget and old operations
 // the gate flags, none of them the work's.
@@ -377,7 +376,7 @@ test('committed work on a file older than the work: the bullet says how to tell 
 // the same files from before the work; and the way out covers a log that does
 // not separate the two. The first version of this probe matched "before the
 // work" or "older than the work" anywhere and accepted the oldest commit of
-// the log "even one older than the work" (re-audit 1).
+// the log "even one older than the work".
 function tellsTheFirstCommit(bullet) {
   const log = bullet.indexOf('`git log -- <files the spec names>`');
   const way = bullet.slice(log).search(/\bWhen the history does not show it\b/);

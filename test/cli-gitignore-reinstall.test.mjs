@@ -50,7 +50,7 @@ const OWN = Object.fromEntries(Object.keys(FIRST).map((edition) => [edition, [..
 const BLOCK = Object.fromEntries(Object.keys(OWN).map((edition) => [edition, `\n${[MARKER, SHARED, ...OWN[edition]].join('\n')}\n`]));
 const LEGACY_MARKER_FILE = { copilot: '.github/prompts/vibeflow/vibeflow-analyze.prompt.md' };
 // Every file of the Copilot edition, from cli/index.js: an install from before the record counts
-// as installed only with all of them there (interface C3, third amendment).
+// as installed only with all of them there.
 const COPILOT_FILES = (() => {
   const begin = CLI_SRC.indexOf('\nconst COPILOT_FILES = [');
   const end = CLI_SRC.indexOf('\n];\n', begin);
