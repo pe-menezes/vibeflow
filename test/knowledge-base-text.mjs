@@ -1,14 +1,15 @@
 // Where the knowledge base guard lives, for the tests that read it.
 //
 // Five workflows guard on the knowledge base: gen-spec, implement, quick,
-// prompt-pack and audit. Each SKILL.md (or prompt) keeps a short `## Knowledge
-// base` section with what every run needs: what the base is, its signal, when
-// to settle the state, the `present` state, and what to do when
-// `.vibeflow/index.md` is not at the root: read the loop kit's
-// `knowledge-base.md` whole, or, without that file, take the state as `none`
-// and say the kit is not installed. The rest of the guard (`missing here`,
-// `none`, the stop line, the copy command, the person's word) lives in that kit
-// file, which every edition names by its own installed path.
+// prompt-pack and audit. Each SKILL.md (or prompt) keeps a `## Knowledge base`
+// section. In gen-spec, implement, quick and prompt-pack it says what the base
+// is, its signal, when to settle the state, and the three states, with the stop
+// of `missing here` and its literal first line, so the run stops even when the
+// kit file cannot be read. When `.vibeflow/index.md` is not at the root, it sends
+// the model to the loop kit's `knowledge-base.md`, read whole, which holds the
+// rest (the worktree of a submodule, a host without a shell, the copy command,
+// the person's word); without that file, the state is settled by the section's
+// lines and the reply says the kit is not installed.
 //
 // The functions here return the guard as the model reads it when the base is
 // not at the root: the section, with the edition's kit path written as `<kit>`
@@ -62,6 +63,16 @@ export function hostsPath(workflow, edition) {
   return workflow === 'implement' ? IMPLEMENT_HOSTS_PATH : HOSTS_PATH;
 }
 
+// What the shared edition adds after the install hint: Claude Code before
+// 2.1.69 leaves the skill variable in the kit path, and the fix is Claude Code.
+// It names Claude Code, since OpenCode, Codex and Hermes never substitute the
+// variable and have no version to update.
+export const VARIABLE_HINT = 'In Claude Code, a path that still shows `${CLAUDE_SKILL_DIR}` means a version older than 2.1.69: say that updating Claude Code fixes it, not the plugin.';
+
+export function variableHint(edition) {
+  return edition === 'shared' ? VARIABLE_HINT : '';
+}
+
 // The sentence each workflow uses to say when the state is settled.
 export const WHEN = {
   'gen-spec': 'Before reading the input or writing any file',
@@ -102,10 +113,14 @@ export function guardAsRead(raw, workflow, edition) {
 }
 
 // The same, as one line with what only names the edition (the kit path, the
-// install hint, the hosts' path) written the same in every edition, so the
-// three editions of a workflow compare equal when they say the same thing.
+// install hint, the hosts' path, the shared variable hint) written the same in
+// every edition, so the three editions of a workflow compare equal when they
+// say the same thing.
 export function guardForComparison(raw, workflow, edition) {
-  const text = flat(guardAsRead(raw, workflow, edition)).split(flat(INSTALL_HINT[edition])).join('<install hint>');
+  let text = flat(guardAsRead(raw, workflow, edition)).split(flat(INSTALL_HINT[edition])).join('<install hint>');
   const hosts = hostsPath(workflow, edition);
-  return hosts ? text.split(` ${hosts}`).join('') : text;
+  if (hosts) text = text.split(` ${hosts}`).join('');
+  const variable = variableHint(edition);
+  if (variable) text = text.split(` ${variable}`).join('');
+  return text;
 }

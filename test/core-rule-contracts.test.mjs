@@ -130,6 +130,15 @@ function sec(raw, title) {
   return text === null ? null : sentences(text);
 }
 
+// The sentences of a file's opening, from the end of its front matter to the
+// first heading whose title matches; null when no heading matches.
+function opening(raw, title) {
+  const front = raw.match(/^---\n[\s\S]*?\n---\n/)?.[0] ?? '';
+  const lines = raw.slice(front.length).split('\n');
+  const at = headings(lines).find((heading) => title.test(heading.title.trim()));
+  return at ? sentences(lines.slice(0, at.index).join('\n')) : null;
+}
+
 // Runs of 1 to `size` consecutive sentences, joined.
 function runs(list, size) {
   const out = [];
@@ -772,6 +781,28 @@ const RULES = [
     },
     rewrites: {
       reworded: [["this doesn't generate\n`.vibeflow/` and writes nothing to disk", 'this creates no `.vibeflow/` and nothing is written to disk']],
+    },
+  },
+
+  {
+    id: 'quick.pack-is-the-whole-output',
+    skill: 'quick',
+    what: 'the pack is the whole output: quick changes no source file and no test',
+    sections: [/^When to use$/],
+    holds: (raw) => {
+      const list = opening(raw, /^When to use$/);
+      return (
+        has(list, /\bpack\b/, /\b(?:the whole|the only) output\b|\bnothing but the pack\b/) &&
+        has(list, /\b(?:changes|edits|touches|modifies|writes) no source file and no test\b/)
+      );
+    },
+    mutations: {
+      deleted: [[/The pack is the whole output; this\s+command changes no source file and no test\./, '']],
+      'edits code': [['changes no source file and no test', 'also changes the source files and the tests']],
+      'part of the output': [['The pack is the whole output', 'The pack is part of the output']],
+    },
+    rewrites: {
+      reworded: [[/The pack is the whole output; this\s+command changes no source file and no test\./, 'Nothing but the pack comes out: this command edits no source file and no test.']],
     },
   },
 
