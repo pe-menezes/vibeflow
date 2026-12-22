@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { auditAsReadAt } from '../audit-text.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const AUDIT = [
@@ -25,8 +26,9 @@ const START = 'A probe that reproduces an open finding';
 const END = 'removes the marker.';
 
 // The rule, normalized, from the words that open it to the words that close it.
+// The rule lives in step 7, in the kit file the edition points at for it.
 function rule(path) {
-  const text = readFileSync(join(ROOT, path), 'utf8').replace(/\s+/g, ' ');
+  const text = auditAsReadAt(path).replace(/\s+/g, ' ');
   const at = text.indexOf(START);
   assert.notEqual(at, -1, `${path}: the rule for a probe of an open finding is gone`);
   const stop = text.indexOf(END, at);

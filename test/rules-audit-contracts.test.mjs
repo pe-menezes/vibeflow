@@ -22,6 +22,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AUDIT_EDITIONS, auditAsRead } from './audit-text.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
@@ -34,27 +35,42 @@ const EDITIONS = {
 };
 const KIT = 'plugins/vibeflow/skills/implement/loop';
 
+// An edition as the model reads it in a loop part: the SKILL.md, then the kit
+// files it points at, where steps 6 and 7 live in full and the report lines
+// only they write; the edition's kit path is written as `<kit>`, so the editions
+// compare word for word.
+const readEdition = (edition) => auditAsRead(edition).split(AUDIT_EDITIONS[edition].kit).join('<kit>');
+
 const forEachEdition = (fn) => {
-  for (const [edition, path] of Object.entries(EDITIONS)) fn(read(path), edition);
+  for (const edition of Object.keys(EDITIONS)) fn(readEdition(edition), edition);
 };
 
-// A numbered step of the audit's Steps, from its "<n>. **" to the next one.
+// A numbered step of the audit's Steps, from its "<n>. **" to the next one; a
+// step said in the SKILL.md and again in full in a kit file is both parts.
 function step(content, n) {
-  const start = content.indexOf(`\n${n}. **`);
-  if (start === -1) return '';
-  const end = content.indexOf(`\n${n + 1}. `, start + 1);
-  return content.slice(start, end === -1 ? undefined : end);
+  const parts = [];
+  for (let start = content.indexOf(`\n${n}. **`); start !== -1; start = content.indexOf(`\n${n}. **`, start + 1)) {
+    const end = content.indexOf(`\n${n + 1}. `, start + 1);
+    parts.push(content.slice(start, end === -1 ? undefined : end));
+  }
+  return parts.join('\n');
 }
 
-// The report template: the first fenced block after "## Output format".
+// The report template: the first fenced block after "## Output format", then
+// the lines a run of steps 6 and 7 writes, from the kit file's "## Report lines".
 function template(content) {
-  const at = content.indexOf('## Output format');
-  return /```[^\n]*\n([\s\S]*?)\n```/.exec(content.slice(at))?.[1] ?? '';
+  const fence = (heading) => {
+    const at = content.indexOf(heading);
+    return at === -1 ? '' : /```[^\n]*\n([\s\S]*?)\n```/.exec(content.slice(at))?.[1] ?? '';
+  };
+  return [fence('## Output format'), fence('## Report lines')].join('\n');
 }
 
-// A `### <name>` section of the report template, up to the next one.
+// A `### <name>` section of the report template, up to the next one, in the
+// SKILL.md's template and in the kit file's report lines.
 function templateSection(content, name) {
-  return new RegExp(`### ${name}\\n([\\s\\S]*?)\\n### `).exec(template(content))?.[1] ?? '';
+  return [...template(content).matchAll(new RegExp(`### ${name}\\n([\\s\\S]*?)(?=\\n### |$)`, 'g'))]
+    .map((match) => match[1]).join('\n');
 }
 
 const count = (text, needle) => text.split(needle).length - 1;
@@ -117,12 +133,13 @@ test('I3: with no mutation tool, the mutation check on the code a rule covers is
   });
 });
 
+// The sentence lives in step 6, the step it qualifies.
 test('I3: "mutation mostly finds weak tests of correct code" holds only for code no rule covers', () => {
   forEachEdition((content, edition) => {
-    const text = flat(step(content, 5));
+    const text = flat(step(content, 6));
     assert.match(text, /in code no rule covers, mutation mostly finds weak tests of correct code/i,
       `${edition}: the sentence is scoped to code no rule covers`);
-    assert.match(text, /in code a rule covers[^.]*survivor is a gap in the rule's proof \(step 6\)/i,
+    assert.match(text, /in code a rule covers[^.]*survivor is a gap in the rule's proof/i,
       `${edition}: in code a rule covers, a survivor is a proof gap`);
     assert.doesNotMatch(text, /testing scenarios; mutation mostly finds/i, `${edition}: the unscoped sentence is gone`);
   });
@@ -228,9 +245,9 @@ test('I3: the three editions state steps 5 and 6, the ### Rules template and the
     templateSection(content, 'Rules'),
     flat(content.slice(content.indexOf('## Verdict rules'), content.indexOf('Update `.vibeflow/decisions.md`'))),
   ];
-  const reference = parts(read(EDITIONS.shared));
-  for (const [edition, path] of Object.entries(EDITIONS)) {
-    assert.deepEqual(parts(read(path)), reference, `${edition} differs from shared`);
+  const reference = parts(readEdition('shared'));
+  for (const edition of Object.keys(EDITIONS)) {
+    assert.deepEqual(parts(readEdition(edition)), reference, `${edition} differs from shared`);
   }
 });
 

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { asReadAt, satelliteMode } from '../analyze-teach-text.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 
@@ -48,9 +49,11 @@ const WRITES = /\b(delet|remov|wip|eras|clear|discard|overwrit|rewrit|replac|reg
 // Verbs that drop what is on disk.
 const DROPS = /\b(delet|remov|wip|eras|clear|discard|ignor|overwrit)\w*/i;
 
+// The analyze probes read the SKILL.md with the kit files its modes read
+// whole: a sentence there tells the model the same as one in the SKILL.md.
 test('analyze: no sentence tells a run to write into the imported folders', () => {
   for (const [edition, path] of Object.entries(editions('analyze'))) {
-    for (const s of sentences(read(path))) {
+    for (const s of sentences(asReadAt(path))) {
       if (!s.includes('patterns/external-')) continue;
       assert.doesNotMatch(s, WRITES, `${edition}/analyze: a sentence writes into patterns/external-*/: "${s}"`);
     }
@@ -59,7 +62,7 @@ test('analyze: no sentence tells a run to write into the imported folders', () =
 
 test('analyze: no sentence about --fresh drops what is already in .vibeflow/', () => {
   for (const [edition, path] of Object.entries(editions('analyze'))) {
-    for (const s of sentences(read(path))) {
+    for (const s of sentences(asReadAt(path))) {
       if (!/--fresh|fresh run/i.test(s)) continue;
       assert.doesNotMatch(s, DROPS, `${edition}/analyze: a --fresh sentence drops existing docs: "${s}"`);
     }
@@ -82,8 +85,9 @@ test('gen-spec: no sentence puts imported entries inside the 3–5 cut', () => {
 test('analyze: the satellite report promises gen-spec only if the registry carries satellite docs', () => {
   for (const [edition, path] of Object.entries(editions('analyze'))) {
     const raw = read(path);
-    const satellite = flat(between(raw, '## Satellite analysis mode', '\n---'));
-    assert.ok(satellite, `${edition}/analyze: satellite section`);
+    // The satellite mode lives in the loop kit, read whole with --satellite.
+    const satellite = flat(satelliteMode());
+    assert.ok(satellite, `${edition}/analyze: satellite mode`);
     const promises = /gen-spec[^"]*are now available/.test(satellite);
     const registry = flat(paragraph(raw, '**Pattern Registry generation.**'));
     assert.ok(registry, `${edition}/analyze: Pattern Registry generation paragraph`);
@@ -134,7 +138,7 @@ test('gen-spec: no always-on or imported entry takes a slot of the local 3–5 c
 // analysis", "rebuilding from scratch") passes both.
 test('analyze: no sentence deletes docs under .vibeflow/patterns/', () => {
   for (const [edition, path] of Object.entries(editions('analyze'))) {
-    for (const s of sentences(read(path))) {
+    for (const s of sentences(asReadAt(path))) {
       if (!/\.vibeflow\/patterns|`patterns\//.test(s)) continue;
       assert.doesNotMatch(s, /\b(delet|remov|wipe|wiping|eras|discard|prun|purg)\w*|\brm -r/i,
         `${edition}/analyze: a sentence drops pattern docs: "${s}"`);

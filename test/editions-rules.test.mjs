@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reference, skillStep } from './audit-text.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -168,11 +169,13 @@ test('cursor and opencode READMEs implement line mentions oracle tests and no-li
   }
 });
 
-test('shared audit skill "What it does" summary names the mutation check on code covered by Rules:', () => {
+// The summary of what the audit does is its `description`, the only one the
+// shared skill carries.
+test('shared audit skill summary names the mutation check on code covered by Rules:', () => {
   const file = 'plugins/vibeflow/skills/audit/SKILL.md';
-  const lines = read(file).split('\n');
-  const summary = lines.find((line) => line.startsWith('**What it does:**'));
-  assert.ok(summary, `${file} must have a **What it does:** summary line`);
+  const front = read(file).split('\n---\n')[0];
+  const summary = /\ndescription: >\n([\s\S]*?)\n\S/.exec(front)?.[1]?.replace(/\s+/g, ' ');
+  assert.ok(summary, `${file} must have a description`);
   assert.match(summary, /sabotages risk code/i, `${file}: summary mentions sabotaging risk code`);
   assert.match(summary, /mutation check/i, `${file}: summary mentions mutation check on code covered by Rules:`);
   assert.ok(summary.includes('Rules:'), `${file}: summary mentions Rules:`);
@@ -208,16 +211,21 @@ test('no edition description or README claims Rules: are mandatory or leaks earl
   }
 });
 
-test('R1 (part 5c): shared audit "What it does" says who runs sabotage and mutation check, without the ambiguous "by hand" parenthesis', () => {
+// Who runs the sabotage and the mutation check is said in step 6, where it
+// applies: the SKILL.md's part says a standalone audit runs it only with
+// `--probes`, and the step in full, in the kit, runs the project's mutation tool
+// first and hand sabotage for the rest.
+test('R1 (part 5c): shared audit step 6 says who runs sabotage and mutation check, without the ambiguous "by hand" parenthesis', () => {
   const file = 'plugins/vibeflow/skills/audit/SKILL.md';
-  const summary = read(file).split('\n').find((line) => line.startsWith('**What it does:**'));
-  assert.ok(summary, `${file} must have a **What it does:** summary line`);
+  const own = skillStep('shared', 6).replace(/\s+/g, ' ');
+  const full = reference('sabotage', 'shared').replace(/\s+/g, ' ');
+  assert.ok(own && full, `${file}: step 6 and the kit file it points at`);
   // Restoring "(by hand, with `--probes`)" fails this.
-  assert.doesNotMatch(summary, /\(by hand, with `--probes`\)/, `${file}: ambiguous "(by hand, with --probes)" removed`);
-  // Dropping the project's mutation tool from the summary fails this.
-  assert.match(summary, /the project's mutation tool first where it has one, hand sabotage for the rest/, `${file}: summary names the mutation tool and hand sabotage`);
+  assert.doesNotMatch(read(file), /\(by hand, with `--probes`\)/, `${file}: ambiguous "(by hand, with --probes)" removed`);
+  // Dropping the project's mutation tool or hand sabotage fails this.
+  assert.match(full, /Where the project has a mutation tool \([^)]*\), it runs first on the changed lines, and hand sabotage covers what it cannot express/, `${file}: step 6 names the mutation tool and hand sabotage`);
   // Dropping the standalone-audit `--probes` condition fails this.
-  assert.match(summary, /a standalone audit runs this stage only with `--probes`/, `${file}: summary keeps the --probes condition`);
+  assert.match(own, /A standalone audit without `--probes` records `Sabotage: skipped \(standalone audit; --probes runs it\)` under `### Sabotage` and skips the stage/, `${file}: step 6 keeps the --probes condition`);
 });
 
 // The root README's command table says only when to use each command, and the sentence

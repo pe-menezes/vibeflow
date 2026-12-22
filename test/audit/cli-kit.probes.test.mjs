@@ -16,6 +16,7 @@ import { dirname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { LOOP_DIR, hermeticEnv } from '../loop-helpers.mjs';
+import { auditAsReadAt } from '../audit-text.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const KIT_URL_PATH = 'plugins/vibeflow/skills/implement/loop';
@@ -585,13 +586,15 @@ test('kit path: the kit path each by-file audit edition names is a path the CLI 
   const cli = read('cli/index.js');
   const installed = new Set([...cli.matchAll(/kitDest:\s*'([^']+)'/g)].map((m) => `${m[1]}/`));
   assert.ok(installed.size >= 2, 'the CLI declares a kit destination per by-file edition');
+  // The re-audit and the probes run their scripts from the kit files the
+  // edition points at, which name the kit as the edition does.
   for (const name of ['cursor', 'copilot']) {
-    const prefixes = new Set([STEP1, REAUDIT, PROBES].map((shape) => commandOf(read(AUDIT_EDITIONS[name]), ...shape).kitPrefix));
+    const prefixes = new Set([STEP1, REAUDIT, PROBES].map((shape) => commandOf(auditAsReadAt(AUDIT_EDITIONS[name]), ...shape).kitPrefix));
     assert.equal(prefixes.size, 1, `${name}: one kit path for every script`);
     const [prefix] = prefixes;
     assert.ok(installed.has(prefix), `${name}: ${prefix} is one of ${[...installed].join(', ')}`);
   }
-  const shared = new Set([STEP1, REAUDIT, PROBES].map((shape) => commandOf(read(AUDIT_EDITIONS.shared), ...shape).kitPrefix));
+  const shared = new Set([STEP1, REAUDIT, PROBES].map((shape) => commandOf(auditAsReadAt(AUDIT_EDITIONS.shared), ...shape).kitPrefix));
   assert.deepEqual([...shared], ['${CLAUDE_SKILL_DIR}/../implement/loop/'], 'shared: the kit beside the implement skill');
   assert.ok(existsSync(join(LOOP_DIR, '..', '..', 'audit', 'SKILL.md')), 'the shared audit sits two levels above the kit, as ../implement/loop/ assumes');
 });

@@ -12,9 +12,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AUDIT_EDITIONS, auditAsRead } from './audit-text.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const read = (path) => readFileSync(join(ROOT, path), 'utf8');
+// An audit edition is read with the kit files it points at, where steps 6 and 7
+// live in full; any other file as it is.
+const AUDIT_BY_PATH = Object.fromEntries(Object.entries(AUDIT_EDITIONS).map(([name, { path }]) => [path, name]));
+const read = (path) => (AUDIT_BY_PATH[path] ? auditAsRead(AUDIT_BY_PATH[path]) : readFileSync(join(ROOT, path), 'utf8'));
 const normal = (text) => text.replace(/\s+/g, ' ').trim();
 
 const EDITIONS = {
@@ -121,8 +125,8 @@ const LISTS = [
   { id: 'B9 incremental filter', files: EDITIONS.analyze,
     start: "Filter out tests, docs, and config that doesn't affect source structure" },
   { id: 'F7a state probe', files: EDITIONS.audit,
-    start: 'a doc sentence, a line number, the real clock', end: 'A standalone audit without' },
-  { id: 'F7b suspects', files: EDITIONS.audit, start: 'Each suspect leaves', end: 'Without the kit' },
+    start: 'a doc sentence, a line number, the real clock', end: '- Run the probe file' },
+  { id: 'F7b suspects', files: EDITIONS.audit, start: 'Each suspect leaves', end: 'When the script cannot run' },
 ];
 
 test('the editions say the same thing in each example list', () => {

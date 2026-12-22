@@ -255,6 +255,57 @@ and every "after" against the file on disk. Re-measured 2026-08-16 after the
 post-review fixes: 17 files changed, and the column now sums to 237,014 —
 still **−21.6%** (65,395 / 302,409 = 21.62%).
 
+## Second cut (2026-12-22)
+
+The August series cut repetition and emphasis, and every skill still carried
+every mode it has. The second cut adds one criterion: text that only one mode
+or a rare state reads (a re-audit, a hotfix consolidation, an import, a scoped
+or satellite analysis, the sabotage and probe steps, a missing knowledge base)
+moves to a loop kit file, under `plugins/vibeflow/skills/implement/loop/`, that
+the skill reads whole when that mode or state comes up. The skill keeps the
+trigger, the path and what to do when the file is not there.
+
+Words per skill (`wc -w`), v1.24.0 and after the cut:
+
+| Skill | Shared, before | Shared, after | Cursor, before | Cursor, after | Copilot, before | Copilot, after |
+|---|---:|---:|---:|---:|---:|---:|
+| `audit` | 8,660 | 6,038 | 8,349 | 5,854 | 8,332 | 5,837 |
+| `analyze` | 5,240 | 4,284 | 4,976 | 4,113 | 4,965 | 4,102 |
+| `teach` | 3,111 | 880 | 2,985 | 693 | 2,975 | 683 |
+| `gen-spec` | 2,866 | 2,706 | 2,760 | 2,547 | 2,742 | 2,529 |
+| `implement` | 2,687 | 2,538 | 2,580 | 2,381 | 2,551 | 2,352 |
+| `hotfix` | 1,832 | 1,832 | 1,719 | 1,719 | 1,681 | 1,681 |
+| `prompt-pack` | 1,636 | 1,480 | 1,572 | 1,363 | 1,561 | 1,352 |
+| `quick` | 1,442 | 1,282 | 1,347 | 1,134 | 1,330 | 1,117 |
+| `discover` | 946 | 946 | 836 | 836 | 826 | 826 |
+| `stats` | 920 | 920 | 738 | 738 | 730 | 730 |
+| **Total** | **29,340** | **22,906** | **27,862** | **21,378** | **27,693** | **21,209** |
+
+The first version of this cut also took out, in all ten skills, sentences that
+repeat a rule said elsewhere. Outside `audit` they went back, because the runs
+could not show that the shorter text does as well. With Claude Haiku 5.5,
+`implement` told the reader to run the audit in 21 of 25 replies without "Audit
+is always the next step." and in 40 of 40 with it, and `hotfix` closed a
+reproduced defect as `verified` in 21 of 40 runs with the shorter text and in
+32 of 40 with the v1.24.0 text. A third difference was chance: 2 of 10 runs of
+the shorter `analyze` wrote a pattern doc with a marker out of place, against 0
+of 6 on v1.24.0, and then v1.24.0 itself did it in 8 of 30. A check at the end
+of `analyze` now fixes them: 0 of 30. `audit` keeps its cut: the 21 runs of its
+battery held on both models, and so did the sections of its report. So seven
+skills are shorter, and `hotfix`, `discover` and `stats` are the same as in
+v1.24.0.
+
+For the next cut: what only one mode reads can move to the kit, because the run
+that needs it still reads it whole. A repeated sentence comes out only after the
+behavior it names is measured, with the two versions running at the same time
+and 40 runs of each on the smaller model: 10 to 20 runs missed a drop of 28
+points, and two batches run two hours apart moved the same v1.24.0 text from 7
+of 10 to 12 of 12 `gen-spec` replies with the read receipt.
+
+From here on, `test/skill-size.test.mjs` holds a word ceiling for every skill
+in every edition and for every kit file a skill reads in place of its own
+text.
+
 ## Series target
 
 Aggregate reduction target: **≥20%** of baseline chars (≈60,500 chars,

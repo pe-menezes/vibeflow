@@ -5,7 +5,9 @@
 //
 // From the given SKILL.md it takes, by structure and not by line number: the numbered step whose
 // bold title contains "Critical Gate", from its line to the next numbered step at the start of a
-// line (or the next heading, or the end of the file); and the lines of the `### Critical Gate`
+// line (or the next heading, or the end of the file); the rules catalog, when the step does not
+// carry it, from the section headed `## Rules Catalog` to the next heading or `---` line, placed at
+// the end of the step where the catalog used to sit; and the lines of the `### Critical Gate`
 // section of the output format, from that heading to the next heading or code fence. Then the diff,
 // as it is. Whoever runs a model with this request does so elsewhere: this script calls none.
 //
@@ -44,6 +46,37 @@ export function extractStep(text) {
   return lines.slice(start, end);
 }
 
+// The catalog's own section, without its heading; null when the file has none.
+export function extractCatalog(text) {
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((line) => /^##\s+Rules Catalog\s*$/.test(line));
+  if (start < 0) return null;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (HEADING.test(lines[i]) || /^---\s*$/.test(lines[i])) {
+      end = i;
+      break;
+    }
+  }
+  const out = lines.slice(start + 1, end);
+  while (out.length > 0 && out[0].trim() === '') out.shift();
+  while (out.length > 0 && out.at(-1).trim() === '') out.pop();
+  return out;
+}
+
+// The step with the catalog in it: as it is when it carries the catalog, otherwise with the
+// catalog section's lines added at its end.
+export function stepWithCatalog(text) {
+  const step = extractStep(text);
+  if (!step) return null;
+  if (step.some((line) => /\*\*Rules Catalog/.test(line))) return step;
+  const catalog = extractCatalog(text);
+  if (!catalog || catalog.length === 0) return step;
+  const body = [...step];
+  while (body.length > 0 && body.at(-1).trim() === '') body.pop();
+  return [...body, '', ...catalog, ''];
+}
+
 export function extractOutputFormat(text) {
   const lines = text.split(/\r?\n/);
   const start = lines.findIndex((line) => /^###\s+Critical Gate\s*$/.test(line));
@@ -66,7 +99,7 @@ function fence(text) {
 }
 
 export function buildPrompt({ skillText, skillName, diffText }) {
-  const step = extractStep(skillText);
+  const step = stepWithCatalog(skillText);
   if (!step) throw new ExitError(`no numbered step whose title contains "Critical Gate" in ${skillName}`, 65);
   const output = extractOutputFormat(skillText);
   if (!output || output.length === 0) throw new ExitError(`no "### Critical Gate" section in the output format of ${skillName}`, 65);

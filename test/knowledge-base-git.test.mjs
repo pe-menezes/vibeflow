@@ -44,6 +44,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { asRead, satelliteMode, teachImport } from './analyze-teach-text.mjs';
 import { hermeticEnv } from './loop-helpers.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -713,24 +714,29 @@ const reportsAttempts = (text) => ATTEMPTS.test(text);
 // The sentence of a block that reports the attempts.
 const attemptSentence = (text) => text.split(/(?<=\.)\s/).find((sentence) => ATTEMPTS.test(sentence));
 
+// `teach --from` and `analyze --satellite` live in the loop kit, in a file the
+// SKILL.md of each edition tells the model to read whole with the flag; their
+// steps are `## ` sections there.
+const MODE_TEXT = { analyze: satelliteMode, teach: teachImport };
 const CLONE_STEPS = {
-  analyze: { read: /^### Step 2: Analyze the clone/, report: /^### Step 5: Cleanup and report/ },
-  teach: { read: /^### Step 3: Detect knowledge sources/, report: /^### Step 8: Report/ },
+  analyze: { read: /^## Step 2: Analyze the clone/, report: /^## Step 5: Cleanup and report/ },
+  teach: { read: /^## Step 3: Detect knowledge sources/, report: /^## Step 8: Report/ },
 };
 
 for (const [skill, steps] of Object.entries(CLONE_STEPS)) {
   test(`${skill} carries the clone rule once, in the step that reads the clone, in the three editions`, () => {
     forEach(SKILLS[skill], (raw, edition) => {
-      const whole = blocks(lines(raw)).filter(treatsCloneAsData);
+      // Once in all the text the model reads, the SKILL.md and the kit files.
+      const whole = blocks(lines(asRead(skill, edition))).filter(treatsCloneAsData);
       assert.equal(whole.length, 1, `${edition}: the rule appears once in ${skill}`);
-      const inStep = blocks(section(raw, steps.read, edition)).filter(treatsCloneAsData);
+      const inStep = blocks(section(MODE_TEXT[skill](), steps.read, edition)).filter(treatsCloneAsData);
       assert.equal(inStep.length, 1, `${edition}: the rule is in ${steps.read}`);
     });
   });
 
   test(`${skill} reports what the clone tried to have you do, in the three editions`, () => {
     forEach(SKILLS[skill], (raw, edition) => {
-      const found = blocks(section(raw, steps.report, edition)).filter(reportsAttempts);
+      const found = blocks(section(MODE_TEXT[skill](), steps.report, edition)).filter(reportsAttempts);
       assert.equal(found.length, 1, `${edition}: ${steps.report} lists the instructions the clone tried`);
     });
   });
@@ -746,11 +752,11 @@ for (const [skill, steps] of Object.entries(CLONE_STEPS)) {
 // folder link above a glob's root (`.claude -> <a folder of the person>`) is the case the old list let
 // through.
 const LINK_STEPS = {
-  teach: { read: /^### Step 3: Detect knowledge sources/, report: /^### Step 8: Report/, root: '"$REPO_PATH"' },
-  analyze: { read: /^### Step 2: Analyze the clone/, report: /^### Step 5: Cleanup and report/, root: '<temp_dir>/satellite' },
+  teach: { read: /^## Step 3: Detect knowledge sources/, report: /^## Step 8: Report/, root: '"$REPO_PATH"' },
+  analyze: { read: /^## Step 2: Analyze the clone/, report: /^## Step 5: Cleanup and report/, root: '<temp_dir>/satellite' },
 };
 const REAL_PATH_RULE = (text) => /\breal path\b[^.]*\boutside\b[^.]*\bnot read\b|\breal path\b[^.]*\binside\b/i.test(text);
-const linkBlock = (raw, skill, where) => blocks(section(raw, LINK_STEPS[skill].read, where)).find((block) => /`realpath`/.test(block) && REAL_PATH_RULE(block)) || '';
+const linkBlock = (raw, skill, where) => blocks(section(MODE_TEXT[skill](), LINK_STEPS[skill].read, where)).find((block) => /`realpath`/.test(block) && REAL_PATH_RULE(block)) || '';
 function linkCommand(block) {
   const found = block.match(/`(\(cd [^`]*-type l -exec[^`]*)`/);
   return found ? found[1] : null;
@@ -827,7 +833,7 @@ function withLinkedClone(run) {
 
 // The count commands of the teach step, each with the folder it walks.
 function countCommands(raw, where) {
-  const step = section(raw, LINK_STEPS.teach.read, where).map((line) => line.text).join('\n');
+  const step = section(teachImport(), LINK_STEPS.teach.read, where).map((line) => line.text).join('\n');
   return [...fold(step).matchAll(/`(find (?:-H )?"\$REPO_PATH\/([^"]+)"[^`]*)`/g)].map((m) => ({ command: m[1], dir: m[2] }));
 }
 function runIn(shell, command, env) {
@@ -867,7 +873,7 @@ test('teach: a file whose real path is outside is no item and is not read, and t
     assert.match(block, /\bno item\b|\bnot an item\b/i, `${edition}: a file outside is no item`);
     assert.match(block, /\bnot read\b/i, `${edition}: a file outside is not read`);
     assert.doesNotMatch(block, /\bleaves? (?:its glob's|the) count\b/i, `${edition}: no list taken out of the count afterwards`);
-    const report = blocks(section(raw, LINK_STEPS.teach.report, edition)).filter(reportsLinks);
+    const report = blocks(section(teachImport(), LINK_STEPS.teach.report, edition)).filter(reportsLinks);
     assert.equal(report.length, 1, `${edition}: ${LINK_STEPS.teach.report} names each file not read by its path`);
   });
 });
@@ -888,7 +894,7 @@ test('analyze --satellite: a file whose real path is outside the clone is not re
         assert.equal(listed.length, want.join('').length, `${edition} ${shell.name}: lists nothing else, got ${JSON.stringify(listed)}`);
       }
     });
-    const report = blocks(section(raw, LINK_STEPS.analyze.report, edition)).filter(reportsLinks);
+    const report = blocks(section(satelliteMode(), LINK_STEPS.analyze.report, edition)).filter(reportsLinks);
     assert.equal(report.length, 1, `${edition}: ${LINK_STEPS.analyze.report} names each link not read by its path`);
   });
 });
@@ -921,7 +927,7 @@ test('the check on an instruction to the agent in the review rejects a checked l
 
 test('teach: in the review, an item with an instruction to the agent comes unchecked with the instruction quoted on its line, in the three editions', () => {
   forEach(SKILLS.teach, (raw, edition) => {
-    const found = blocks(section(raw, /^### Step 4: Interactive review/, edition)).filter(flagsAgentInstruction);
+    const found = blocks(section(teachImport(), /^## Step 4: Interactive review/, edition)).filter(flagsAgentInstruction);
     assert.equal(found.length, 1, `${edition}: Step 4 says it once`);
   });
 });
@@ -968,19 +974,19 @@ test('the three editions of each skill say the same in every passage of this con
       gitignoreParagraph(raw, where),
       gitignoreText(raw, where),
       closeBullet(raw, where),
-      blocks(section(raw, CLONE_STEPS.analyze.read, where)).find(treatsCloneAsData),
-      attemptSentence(blocks(section(raw, CLONE_STEPS.analyze.report, where)).find(reportsAttempts) || ''),
+      blocks(section(satelliteMode(), CLONE_STEPS.analyze.read, where)).find(treatsCloneAsData),
+      attemptSentence(blocks(section(satelliteMode(), CLONE_STEPS.analyze.report, where)).find(reportsAttempts) || ''),
       blocks(section(raw, PHASE_0, where)).find((block) => block.startsWith('`--measure` composes')),
       linkBlock(raw, 'analyze', where),
-      (blocks(section(raw, LINK_STEPS.analyze.report, where)).find(reportsLinks) || '').split(/(?<=\.)\s/).find(reportsLinks),
+      (blocks(section(satelliteMode(), LINK_STEPS.analyze.report, where)).find(reportsLinks) || '').split(/(?<=\.)\s/).find(reportsLinks),
     ],
     teach: (raw, where) => [
-      blocks(section(raw, CLONE_STEPS.teach.read, where)).find(treatsCloneAsData),
-      attemptSentence(blocks(section(raw, CLONE_STEPS.teach.report, where)).find(reportsAttempts) || ''),
+      blocks(section(teachImport(), CLONE_STEPS.teach.read, where)).find(treatsCloneAsData),
+      attemptSentence(blocks(section(teachImport(), CLONE_STEPS.teach.report, where)).find(reportsAttempts) || ''),
       linkBlock(raw, 'teach', where),
       ...countCommands(raw, where).map(({ command }) => command),
-      blocks(section(raw, LINK_STEPS.teach.report, where)).find(reportsLinks),
-      blocks(section(raw, /^### Step 4: Interactive review/, where)).find(flagsAgentInstruction),
+      blocks(section(teachImport(), LINK_STEPS.teach.report, where)).find(reportsLinks),
+      blocks(section(teachImport(), /^## Step 4: Interactive review/, where)).find(flagsAgentInstruction),
     ],
     hotfix: (raw, where) => [hotfixBullet(raw, where)],
   };

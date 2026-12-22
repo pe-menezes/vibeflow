@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { extractOutputFormat, extractStep } from '../fixtures/gate-languages/gate-prompt.mjs';
+import { extractOutputFormat, stepWithCatalog } from '../fixtures/gate-languages/gate-prompt.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const EDITIONS = {
@@ -23,7 +23,7 @@ const EDITIONS = {
 };
 const editions = () =>
   Object.entries(EDITIONS).map(([edition, path]) => {
-    const step = extractStep(readFileSync(join(ROOT, path), 'utf8'));
+    const step = stepWithCatalog(readFileSync(join(ROOT, path), 'utf8'));
     assert.ok(step, `${edition}: the Critical Gate step`);
     return [edition, step];
   });
@@ -38,7 +38,7 @@ function cell(step, id) {
 // The text after the dash of a domain line (`_Name_ — where: ...`).
 function where(step, name) {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const line = step.find((entry) => new RegExp(`^\\s+_${escaped}_\\s+—`).test(entry));
+  const line = step.find((entry) => new RegExp(`^\\s*_${escaped}_\\s+—`).test(entry));
   assert.ok(line, `domain ${name} is in the catalog`);
   return line.slice(line.indexOf('—') + 1).trim();
 }
@@ -485,7 +485,7 @@ test('probe: the strict Clean check rejects Clean followed by a negation of some
 test('probe: with no diff, item b and the output note negate Clean in its own predicate, in the three editions', () => {
   for (const [edition, path] of Object.entries(EDITIONS)) {
     const raw = readFileSync(join(ROOT, path), 'utf8');
-    const step = extractStep(raw);
+    const step = stepWithCatalog(raw);
     const from = step.findIndex((line) => line.includes('**Say what was scanned.**'));
     const to = step.findIndex((line, i) => i > from && /^\s+c\.\s/.test(line));
     assert.ok(from >= 0 && to > from, `${edition}: item b's "Say what was scanned"`);

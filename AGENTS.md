@@ -132,6 +132,15 @@ ceremonial repetition. Keep literal guardrails such as budget values, DoD
 limits, Critical Gate rules, marker contracts, artifact paths, and output
 formats. Use `proposals/unhobbling-style.md` as the normative style guide.
 
+Every skill has a word ceiling per edition in `test/skill-size.test.mjs`, and
+so does every loop kit file a skill reads in place of its own text. When a new
+rule does not fit, take another sentence out, move to the kit what only one
+mode or a rare state reads, or raise the ceiling in the same pull request and
+say why. Text that only one mode or a rare state reads lives once in
+`plugins/vibeflow/skills/implement/loop/`, listed in its `manifest.json`, and
+each edition cites it by its installed path, to be read whole when that mode
+or state comes up.
+
 ## Site
 
 The marketing site is independent of the methodology. Site-only design and
