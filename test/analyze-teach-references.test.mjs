@@ -71,7 +71,10 @@ test('each file analyze and teach read from the kit is in the kit, its manifest 
 
 // ------------------------------------------------------------ the pointers
 
-const MODE_MISSING = 'Without the file, the loop kit is not installed: say so with the install hint and stop.';
+// The stop says it writes nothing, so a mode without its kit file leaves the
+// project as it was.
+const MODE_MISSING = 'Without the file, the loop kit is not installed: say so with the install hint and stop, writing nothing.';
+const MODE_MISSING_SILENT = 'Without the file, the loop kit is not installed: say so with the install hint and stop.';
 const MEMORY_MISSING = 'Without that directory or that file, skip this phase silently.';
 
 // Where each pointer lives in the SKILL.md, the kit file it names, the trigger
@@ -151,6 +154,10 @@ test('each edition points at each kit file by its full path, to be read whole, w
       assert.ok(pointerHolds(noFallback, edition, pointer), `${edition}: dropping the missing-file case of ${pointer.name} fails`);
       const writesFirst = broken((text) => text.replace(loose(pointer.missing), `Create \`.vibeflow/x.md\` first. ${pointer.missing}`));
       assert.ok(pointerHolds(writesFirst, edition, pointer), `${edition}: a write before the stop of ${pointer.name} fails`);
+      if (pointer.missing === MODE_MISSING) {
+        const silentStop = broken((text) => text.replace(loose(MODE_MISSING), MODE_MISSING_SILENT));
+        assert.ok(pointerHolds(silentStop, edition, pointer), `${edition}: a stop of ${pointer.name} that does not say it writes nothing fails`);
+      }
       if (pointer.trigger) {
         const noTrigger = broken((text) => text.split(`With \`${pointer.trigger}\`, read`).join('Then read'));
         assert.ok(pointerHolds(noTrigger, edition, pointer), `${edition}: dropping the trigger of ${pointer.name} fails`);
@@ -179,13 +186,24 @@ const HINTS = {
   copilot: '`npx setup-vibeflow@latest --copilot --force` (setup-vibeflow 0.17.0 or newer) installs it',
 };
 
+// Claude Code before 2.1.69 leaves the variable in the path, and the fix there
+// is a newer Claude Code, not a plugin update. The file editions use fixed
+// paths and never name the variable.
+const SKILL_VARIABLE = '${CLAUDE_SKILL_DIR}';
+const OLD_CLAUDE_CODE = 'In Claude Code, a path that still shows `${CLAUDE_SKILL_DIR}` means a version older than 2.1.69, and the install hint is to update Claude Code, not the plugin.';
+
 function hintProblems(raw, edition) {
   const text = fold(raw);
+  const kitParagraph = fold(between(raw, 'The loop kit lives at', '\n\n'));
   const problems = [];
   if (!text.includes(`The loop kit lives at \`${KIT_PATHS[edition]}/\``)) problems.push('no kit location');
   if (text.split(HINTS[edition]).length !== 2) problems.push('the install hint is not there once');
   if (edition === 'shared' && text.split(RELATIVE).length !== 2) problems.push('the relative path is not said once');
   if (edition !== 'shared' && text.includes(RELATIVE)) problems.push('a file edition speaks of the shared path');
+  if (edition === 'shared' && kitParagraph.split(OLD_CLAUDE_CODE).length !== 2) {
+    problems.push('the kit paragraph does not say once that an unsubstituted variable means updating Claude Code');
+  }
+  if (edition !== 'shared' && text.includes(SKILL_VARIABLE)) problems.push('a file edition names the SKILL.md variable');
   return problems;
 }
 
@@ -201,6 +219,16 @@ test('analyze and teach say where the kit lives and how to install it, once, in 
         `${label}: a kit location without the full path fails`);
       if (edition === 'shared') {
         assert.ok(hintProblems(raw.replace(loose(RELATIVE), ''), edition).length, `${label}: no relative path fails`);
+        const old = loose(OLD_CLAUDE_CODE);
+        assert.ok(hintProblems(raw.replace(old, ''), edition).length, `${label}: no old Claude Code case fails`);
+        assert.ok(hintProblems(raw.replace(old, OLD_CLAUDE_CODE.replace('update Claude Code, not the plugin', 'update the plugin')), edition).length,
+          `${label}: an old Claude Code case that says to update the plugin fails`);
+        assert.ok(hintProblems(raw.replace(old, OLD_CLAUDE_CODE.replace('In Claude Code, a path', 'A path')), edition).length,
+          `${label}: an old Claude Code case that does not name Claude Code fails`);
+        const elsewhere = raw.replace(old, '').replace('\n## ', `\n${OLD_CLAUDE_CODE}\n\n## `);
+        assert.ok(hintProblems(elsewhere, edition).length, `${label}: the old Claude Code case outside the kit paragraph fails`);
+      } else {
+        assert.ok(hintProblems(`${raw}\n${OLD_CLAUDE_CODE}\n`, edition).length, `${label}: a file edition naming the variable fails`);
       }
     }
   }
@@ -208,7 +236,6 @@ test('analyze and teach say where the kit lives and how to install it, once, in 
 
 // ------------------------------------------------------------ inside the kit files
 
-const SKILL_VARIABLE = '${CLAUDE_SKILL_DIR}';
 // The names of the other workflows in one edition's form. A name that goes on
 // with a hyphen is something else, such as the temp folder `vibeflow-teach-<n>`.
 const EDITION_NAME = /\bvibeflow-(?:analyze|teach|gen-spec|prompt-pack|implement|audit|quick|hotfix|discover|stats)\b(?!-)|\/vibeflow:/;
