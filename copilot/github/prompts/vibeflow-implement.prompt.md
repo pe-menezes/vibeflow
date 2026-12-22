@@ -41,11 +41,20 @@ The knowledge base is what the analyze workflow writes under `.vibeflow/`:
 state:
 
 - `present`: `.vibeflow/index.md` exists at the root of this checkout.
-- Not there: read `.github/vibeflow/loop/knowledge-base.md` whole and follow
-  it, which settles `none` or `missing here`. Without that file, the state is
-  `none`: say that the loop kit is not installed and that
-  `npx setup-vibeflow@latest --copilot --force` (setup-vibeflow 0.17.0 or
-  newer) installs it.
+- `missing here`: it does not, and this checkout is a linked worktree whose
+  main checkout, the path on the first `worktree` line of
+  `git worktree list --porcelain`, has it. Stop: write nothing, use no file of
+  the main checkout in its place, not even the spec, and start the reply with
+  this line, nothing before it, in English in any output language:
+  `Knowledge base missing in this worktree: <main>/.vibeflow/index.md exists in the main checkout.`
+- `none`: neither here nor in the main checkout.
+
+When it is not `present`, read `.github/vibeflow/loop/knowledge-base.md` whole
+before you settle it: it holds the worktree of a submodule, a host without a
+shell, the command that brings the base here and what the person's word
+changes. Without that file, settle it by the lines above, and say that the loop
+kit is not installed and that `npx setup-vibeflow@latest --copilot --force`
+(setup-vibeflow 0.17.0 or newer) installs it.
 
 With `--loop`, or with `loop: true` in `.vibeflow/loop/config.md`, the
 person's word that lets this command go on without the base does not open the

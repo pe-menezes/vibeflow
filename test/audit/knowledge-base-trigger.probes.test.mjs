@@ -160,17 +160,24 @@ test('the knowledge base guard file read by five workflows names nothing that on
 // What a shared text says for a kit path the host left with `${CLAUDE_SKILL_DIR}`
 // in it: in Claude Code before 2.1.69 the variable is not substituted, the kit
 // file is there, and the fix is to update Claude Code, not the plugin.
-const UNSUBSTITUTED = /`\$\{CLAUDE_SKILL_DIR\}` literally|variable (?:was|is) not substituted|Claude Code (?:older than|before) 2\.1\.69/;
+const UNSUBSTITUTED = /`\$\{CLAUDE_SKILL_DIR\}` literally|variable (?:was|is) not substituted|Claude Code (?:older than|before) 2\.1\.69|In Claude Code, a path that still shows `\$\{CLAUDE_SKILL_DIR\}` means a version older than 2\.1\.69/;
 
 // Contract: in the shared edition, the guard of gen-spec, implement, quick and prompt-pack reads its kit file through `${CLAUDE_SKILL_DIR}`; where Claude Code leaves the variable as written (before 2.1.69), the run neither takes the missing file for a kit that is not installed nor tells the person to update the plugin, as the audit and stats already say for the same path.
 // Breaks when: the section only knows "the file is there" and "without that file, the state is `none`", so an older Claude Code in a worktree without the base goes on without it and names the wrong fix.
 // Not covered by: knowledge-base-pointer pins the missing-file sentence as the only way out; no test reads what the four guards do with an unsubstituted variable.
-test('a shared guard whose kit path keeps the skill variable says what the audit and stats say for it', { todo: 'open finding: the four shared guards treat an unsubstituted ${CLAUDE_SKILL_DIR} as a kit that is not installed and say to update the plugin' }, () => {
+test('a shared guard whose kit path keeps the skill variable says what the audit and stats say for it', () => {
   const stats = readFileSync(join(ROOT, 'plugins/vibeflow/skills/stats/SKILL.md'), 'utf8');
   assert.match(stats.replace(/\s+/g, ' '), UNSUBSTITUTED, 'stats says it for its kit path');
   for (const workflow of GUARDED) {
     const section = guardSection(readFileSync(join(ROOT, `plugins/vibeflow/skills/${workflow}/SKILL.md`), 'utf8')).replace(/\s+/g, ' ');
     assert.match(section, UNSUBSTITUTED, `${workflow}: the guard says what an unsubstituted variable means`);
+    assert.match(section, /updating Claude Code fixes it, not the plugin/, `${workflow}: the fix is Claude Code, not the plugin`);
+    const dropped = section.replace(/ In Claude Code, a path that still shows `\$\{CLAUDE_SKILL_DIR\}` means a version older than 2\.1\.69: say that updating Claude Code fixes it, not the plugin\./, '');
+    assert.notEqual(dropped, section, `${workflow}: the hint can be dropped`);
+    assert.doesNotMatch(dropped, UNSUBSTITUTED, `${workflow}: the guard without the hint fails`);
+    const everyHost = section.replace('In Claude Code, a path that still shows', 'A path that still shows');
+    assert.notEqual(everyHost, section, `${workflow}: the hint can lose its host`);
+    assert.doesNotMatch(everyHost, UNSUBSTITUTED, `${workflow}: a hint for every host fails`);
   }
 });
 

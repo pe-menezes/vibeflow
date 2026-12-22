@@ -45,14 +45,26 @@ The knowledge base is what the analyze workflow writes under `.vibeflow/`:
 its state:
 
 - `present`: `.vibeflow/index.md` exists at the root of this checkout.
-- Not there: read `${CLAUDE_SKILL_DIR}/../implement/loop/knowledge-base.md`
-  whole and follow it (in OpenCode, Codex and Hermes, the same path relative
-  to the directory of this SKILL.md), which settles `none` or `missing here`.
-  Without that file, the state is `none`: say that the loop kit is not
-  installed and that updating the Vibeflow plugin installs it, and where this
-  SKILL.md sits in `.opencode/skills/`,
-  `npx setup-vibeflow@latest --opencode --force` (setup-vibeflow 0.18.0 or
-  newer) installs it.
+- `missing here`: it does not, and this checkout is a linked worktree whose
+  main checkout, the path on the first `worktree` line of
+  `git worktree list --porcelain`, has it. Stop: write nothing, use no file of
+  the main checkout in its place, and start the reply with this line, nothing
+  before it, in English in any output language:
+  `Knowledge base missing in this worktree: <main>/.vibeflow/index.md exists in the main checkout.`
+- `none`: neither here nor in the main checkout.
+
+When it is not `present`, read
+`${CLAUDE_SKILL_DIR}/../implement/loop/knowledge-base.md` whole (in OpenCode,
+Codex and Hermes, the same path relative to the directory of this SKILL.md)
+before you settle it: it holds the worktree of a submodule, a host without a
+shell, the command that brings the base here and what the person's word
+changes. Without that file, settle it by the lines above, and say that the loop
+kit is not installed and that updating the Vibeflow plugin installs it, and
+where this SKILL.md sits in `.opencode/skills/`,
+`npx setup-vibeflow@latest --opencode --force` (setup-vibeflow 0.18.0 or newer)
+installs it. In Claude Code, a path that still shows `${CLAUDE_SKILL_DIR}`
+means a version older than 2.1.69: say that updating Claude Code fixes it, not
+the plugin.
 
 ## Before writing the spec
 
