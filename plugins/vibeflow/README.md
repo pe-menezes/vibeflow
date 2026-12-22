@@ -168,7 +168,9 @@ agent cannot open a subagent. Not checked for this edition: a whole
 `implement --loop` run on OpenCode, whether a foreground `subagent` call has a
 time ceiling, and how a subagent's permission question reaches you.
 The loop kit (principles, briefing templates, the orchestrator's flow, the PR
-body template, the role files and the scripts) lives in
+body template, the role files, the scripts, and the text that only one mode or
+a rare state of a skill reads: `knowledge-base.md`, `audit/`, `analyze/` and
+`teach/`) lives in
 `skills/implement/loop/` and ships with the plugin; the OpenCode installer
 copies it to `.opencode/skills/implement/loop/`, beside the `implement` skill.
 Its scripts need Node.js 18
@@ -177,7 +179,10 @@ Claude Code the loop needs version 2.1.69 or newer, the one that substitutes
 `${CLAUDE_SKILL_DIR}` in a skill's body. An `audit` run by hand needs it too,
 to build its review package: on an older version it does not find the kit,
 records `Review package: none (kit not installed)` and computes the diff as
-before, and updating Claude Code, not the plugin, fixes it. In OpenCode, Codex
+before, and updating Claude Code, not the plugin, fixes it. On that version,
+`audit --reaudit`, `audit --consolidate-hotfixes`, `teach --from`,
+`analyze --scope` and `analyze --satellite` stop and say to update Claude
+Code. In OpenCode, Codex
 and Hermes the variable is never substituted, and the skills resolve the kit
 path from their own folder.
 
@@ -277,7 +282,7 @@ plugins/vibeflow/
 ├── plugin.json              # Hermes Agent manifest (Agent Plugins v1)
 ├── skills/
 │   ├── <workflow>/SKILL.md
-│   └── implement/loop/      # the loop kit: README.md, manifest.json, scripts/, roles/
+│   └── implement/loop/      # the loop kit: README.md, manifest.json, scripts/, roles/, knowledge-base.md, audit/, analyze/, teach/
 └── agents/
     ├── architect.md
     ├── executor.md

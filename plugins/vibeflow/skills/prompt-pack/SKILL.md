@@ -10,6 +10,8 @@ allowed-tools: Read, Grep, Glob
 
 ## Description and examples
 
+**What it does:** Reads a spec from `.vibeflow/specs/` (or path), builds a single prompt that includes objective, DoD, anti-scope, and real code patterns. Saves to `.vibeflow/prompt-packs/<slug>.md`. Give that file to the coding agent so it implements without needing the rest of the repo context.
+
 **Examples:**
 - `prompt-pack .vibeflow/specs/login-flow.md` — Generate prompt pack from the login-flow spec.
 - `prompt-pack login-flow` — Same; agent finds the spec by name.

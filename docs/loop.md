@@ -39,7 +39,10 @@ and `auditor` subagents.
   `${CLAUDE_SKILL_DIR}` in a skill's body. An `audit` run by hand needs it
   too, to build its review package: on an older version it does not find the
   kit, records `Review package: none (kit not installed)` and computes the
-  diff as before, and updating Claude Code, not the plugin, fixes it. In
+  diff as before, and updating Claude Code, not the plugin, fixes it. On that
+  version, `audit --reaudit`, `audit --consolidate-hotfixes`, `teach --from`,
+  `analyze --scope` and `analyze --satellite` stop and say to update Claude
+  Code. In
   OpenCode, Codex and Hermes the variable is never substituted, and the skills
   resolve the kit path from their own folder.
 - For the pull request at the end: a remote on GitHub (or GitHub Enterprise)

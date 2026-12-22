@@ -13,6 +13,8 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 
 ## Description and examples
 
+**What it does:** Reads a spec from `.vibeflow/specs/` (or by path), loads applicable patterns and conventions from `.vibeflow/`, identifies target files, and implements the feature following all spec guardrails (DoD, budget, anti-scope, pattern compliance). Runs tests and self-verifies each DoD check before finishing. This command puts the agent in **Coding Agent mode** — it follows the spec, it does NOT make architectural decisions.
+
 **Examples:**
 - `implement .vibeflow/specs/auto-install.md` — Implement from spec file path.
 - `implement auto-install` — Same; agent finds the spec by feature name in `.vibeflow/specs/`.
@@ -328,6 +330,8 @@ With gaps →
 "Implementation complete with gaps. DoD: N/M checks passing. Tests:
 PASS/FAIL. Gaps: [list]. The audit will likely return PARTIAL or FAIL —
 consider fixing the gaps above, then run `audit <spec>`."
+
+Audit is always the next step.
 
 The read receipt from Phase 2 follows the message and ends the reply.
 

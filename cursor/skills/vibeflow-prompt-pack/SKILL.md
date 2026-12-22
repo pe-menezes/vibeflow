@@ -5,6 +5,9 @@ description: "Generates a self-contained prompt pack from a spec. Embeds real co
 
 # Vibeflow: Prompt Pack
 
+Build a self-contained prompt pack from a spec, for a coding agent that has no
+context beyond the prompt itself. Real patterns from `.vibeflow/` go in it.
+
 **Usage:** Provide the spec file path or feature name as input.
 
 ---

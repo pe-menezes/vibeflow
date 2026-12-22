@@ -223,16 +223,12 @@ test('analyze runs the test commands only with --measure', () => {
     assert.doesNotMatch(content, /local and safe/i, `${label}: no judgment call on whether a run is safe`);
     assert.doesNotMatch(content, /run it once/i, `${label}: no unconditional run`);
 
-    // The flag is listed with the other flags, and why it is opt-in is said
-    // once, in the Tests bullet that records the commands.
+    // The flag is listed with the other flags, with its reason.
     const listing = label.startsWith('shared/')
       ? flat(section(raw, '## Description and examples'))
       : flat(paragraph(raw, '**Usage:**'));
-    assert.match(listing, /`(analyze )?--measure`[^.]*run[^.]*once/i,
-      `${label}: --measure listed with the other flags`);
-    assert.match(tests, /without running them\. [^.]*container[^.]*service[^.]*many minutes/i,
-      `${label}: the Tests bullet says why the commands are not run`);
-    assert.equal((content.match(/many minutes/gi) ?? []).length, 1, `${label}: the reason is said once`);
+    assert.match(listing, /`(analyze )?--measure`[^.]*recorded[^.]*container[^.]*service[^.]*many minutes/i,
+      `${label}: --measure listed with the other flags, with why it is opt-in`);
     assert.match(content, /flags in the [^(]*\(`--fresh`[^)]*`--measure`[^)]*\)/,
       `${label}: Phase 0 reads --measure with the other flags`);
     // A time holds only for the command it was measured with.

@@ -8,9 +8,10 @@ agent: 'vibeflow-architect'
 
 > format-agnostic, repo-local prompt asset
 
-Teach the project knowledge base: update `.vibeflow/` docs with
-corrections, new conventions, decisions, or patterns from natural language
-feedback.
+Teach the project knowledge base. Update `.vibeflow/` docs with
+corrections, new conventions, decisions, or patterns based on
+natural language feedback. Also imports patterns from external
+reference repos via `--from <url|path>`.
 
 **Usage:** Provide your feedback as input, or use `--from <url|path>` to import from an external repo.
 
