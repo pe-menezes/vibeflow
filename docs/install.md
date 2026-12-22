@@ -220,10 +220,10 @@ OpenCode. Its npm page is [`cli/README.md`](../cli/README.md).
   there are. A lone `--`, which `npx` passes on, is ignored.
 - **Exit codes.** 0 when the edition is installed or already installed, and
   when `--help`, `--claude` or `--codex` prints its text; 1 when the run stops:
-  an unknown option or no edition, Node.js older than 18, a release or
-  download that fails, a path or file it refuses (an unreadable
-  `.vibeflow/install.json` included), an install that stopped part way or has files missing,
-  or a write that fails.
+  an unknown option or no edition, Node.js older than 18, a release or download
+  that fails, a path or file it refuses (an unreadable `.vibeflow/install.json`
+  included), an install that stopped part way or has files missing, or a write
+  that fails.
 - **`AGENTS.md`.** The Vibeflow block goes between a pair of markers, and the
   rest of the file stays as it was.
 - **Encoding.** An `AGENTS.md`, `.gitignore` or

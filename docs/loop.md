@@ -4,12 +4,13 @@
 themselves: the session you call becomes the orchestrator, an executor
 implements each part in a fresh session, an independent audit checks it in
 another one, and up to two fix rounds follow, a third only with your OK, each
-re-audited on its own diff. With your OK, asked once per feature, every round is committed on the
-feature branch, and the loop ends in company mode: a pull request whose body
-carries the evidence (verdicts, DoD, findings, probes, commands run), opened
-after the suite runs in the CI's environment when your machine differs from it
-(when that run is not possible, the PR opens anyway and says why). The agent
-never merges, deploys, migrates a shared environment or reads production.
+re-audited on its own diff. With your OK, asked once per feature, every round
+is committed on the feature branch, and the loop ends in company mode: a pull
+request whose body carries the evidence (verdicts, DoD, findings, probes,
+commands run), opened after the suite runs in the CI's environment when your
+machine differs from it (when that run is not possible, the PR opens anyway
+and says why). The agent never merges, deploys, migrates a shared environment
+or reads production.
 
 ## The spec lock
 
