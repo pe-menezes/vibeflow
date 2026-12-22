@@ -23,7 +23,7 @@ import { dirname, join, normalize, posix, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { hermeticEnv } from '../loop-helpers.mjs';
-import { AUDIT_EDITIONS, auditSkill, reference, stepIn } from '../audit-text.mjs';
+import { AUDIT_EDITIONS, auditSkill, reference, section, stepIn } from '../audit-text.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const flat = (text) => text.replace(/\s+/g, ' ');
@@ -168,6 +168,64 @@ test('consolidation keeps its three classes, its priority debt and no verdict', 
     for (const word of ['`regressed`', '`promote`', '`still-holds`', '### Priority debt', 'Per-doc classification, no PASS/PARTIAL/FAIL verdict.']) {
       assert.ok(text.includes(word), `${name}: ${word}`);
     }
+  }
+});
+
+// What risk code is, said once: the four categories and the check of a `Risk code: none` line.
+const RISK_CATEGORIES = 'money and totals, credentials and permissions, deleting or overwriting data, date and time boundaries';
+const RISK_NONE_CHECK = 'A `Risk code: none` line is accepted but checked';
+const count = (text, part) => text.split(part).length - 1;
+
+// Where item F, the kit's step 6 and each mode find what risk code is; [] when every one finds it in step 6 of the SKILL.md.
+function riskCodeProblems(skill, sabotage, reaudit) {
+  const problems = [];
+  const flatSkill = flat(skill);
+  const f = flatSkill.slice(flatSkill.indexOf('**F. Risk proof**'), flatSkill.indexOf('Report every finding'));
+  if (!f.includes('in risk code (step 6)')) problems.push('item F does not take risk code from step 6');
+  const six = flat(stepIn(section(skill, '## Steps'), 6));
+  if (!six.includes(RISK_CATEGORIES) || !six.includes(RISK_NONE_CHECK)) problems.push('step 6 of the SKILL.md does not define risk code');
+  if (!flat(stepIn(section(sabotage, '## The two steps'), 6)).includes('Sabotage the risk code that step 6 of the audit workflow names')) {
+    problems.push('the kit step 6 does not sabotage what step 6 names');
+  }
+  const modes = { standalone: skill, loopPart: `${skill}\n${sabotage}`, reaudit: `${skill}\n${reaudit}\n${sabotage}` };
+  for (const [mode, text] of Object.entries(modes)) {
+    if (count(flat(text), RISK_CATEGORIES) !== 1) problems.push(`${mode}: the four categories are not said once`);
+    if (count(flat(text), RISK_NONE_CHECK) !== 1) problems.push(`${mode}: the Risk code: none check is not said once`);
+  }
+  return problems;
+}
+
+// Contract: item F of step 5, a loop part, a standalone audit with or without `--probes` and a re-audit all take risk code from step 6 of the SKILL.md, the one place that lists the four categories and checks a `Risk code: none` line.
+// Breaks when: item F drops "(step 6)", so a standalone audit's guard check no longer reaches the `Risk code: none` check; or the kit file or the re-audit file defines risk code a second time, which can drift from step 6.
+// Not covered by: audit-verdict-contracts reads item F for "risk code" without the step it points at; audit-contracts "proof scales with risk" checks for a second definition only inside step 6 of the kit file.
+test('item F and every mode take risk code from step 6 of the SKILL.md, the one place that defines it', () => {
+  for (const name of EDITIONS) {
+    const skill = auditSkill(name);
+    const sabotage = reference('sabotage', name);
+    const reaudit = reference('reaudit', name);
+    assert.deepEqual(riskCodeProblems(skill, sabotage, reaudit), [], name);
+    const fAlone = skill.replace(/in risk code\s+\(step 6\),/, 'in risk code,');
+    assert.notEqual(fAlone, skill);
+    assert.ok(riskCodeProblems(fAlone, sabotage, reaudit).length, `${name}: item F without step 6 fails`);
+    const again = `${reaudit}\nRisk code is ${RISK_CATEGORIES}. ${RISK_NONE_CHECK}.\n`;
+    assert.ok(riskCodeProblems(skill, sabotage, again).length, `${name}: a second definition in the re-audit file fails`);
+    const kitAgain = sabotage.replace('## Report lines', `Risk code is ${RISK_CATEGORIES}.\n\n## Report lines`);
+    assert.ok(riskCodeProblems(skill, kitAgain, reaudit).length, `${name}: a second definition in the kit file fails`);
+  }
+});
+
+// The sentence that says when the kit counts as not installed, and what installs it.
+const KIT_MISSING = /When the folder is missing, the kit is not installed: (?:[^.]|\.(?!\s))*`npx setup-vibeflow@latest --(?:opencode|cursor|copilot) --force` \(setup-vibeflow 0\.1[78]\.0 or newer\) installs it\./;
+
+// Contract: in each edition, the kit counts as not installed when its folder is missing, and the hint says which command, from which installer version, installs it; every "without that file" and "with the install hint" of the steps leans on this sentence.
+// Breaks when: the hint keeps the command and its version but drops the condition, or stops saying that the command installs the kit.
+// Not covered by: audit-contracts INSTALL_HINT matches the command and its version only (the condition and "installs it." are free in Cursor and Copilot), and audit-references pins the pointers' own fallback sentences.
+test('each edition says the kit is not installed when its folder is missing, and what installs it', () => {
+  for (const name of EDITIONS) {
+    const own = flat(section(auditSkill(name), '## Independence and the loop kit'));
+    assert.match(own, KIT_MISSING, name);
+    assert.doesNotMatch(own.replace('When the folder is missing, the kit is not installed:', 'When the folder is missing, go on without it:'), KIT_MISSING, `${name}: without the condition fails`);
+    assert.doesNotMatch(own.replace(/ installs it\.$/, ' may help.').replace(/or newer\) installs it\./, 'or newer) may help.'), KIT_MISSING, `${name}: without "installs it" fails`);
   }
 });
 
