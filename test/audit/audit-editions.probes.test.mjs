@@ -798,10 +798,10 @@ test('sabotage copy: the temporary folder is deleted only after the last restore
 
 // ------------------------------------------------------------ --probes gate
 
-// Contract: every clause that makes probes or sabotage wait for `--probes` names a standalone audit, and the one loop-part clause runs both as written.
+// Contract: every clause that makes probes or sabotage wait for `--probes` names a standalone audit, and the one loop-part clause runs both with no condition on `--probes`.
 // Breaks when: the loop-part clause becomes "runs both only with `--probes` too", which takes sabotage and probes out of every loop audit.
 // Not covered by: the contract test's regex `loop part \(briefing present\) runs both` accepts any continuation of that sentence.
-test('--probes: the gate binds only a standalone audit: every clause that makes probes or sabotage wait for --probes names a standalone audit, and the loop-part clause runs both as written', () => {
+test('--probes: the gate binds only a standalone audit: every clause that makes probes or sabotage wait for --probes names a standalone audit, and the loop-part clause runs both with no condition on --probes', () => {
   for (const [name, path] of Object.entries(EDITIONS)) {
     const text = edition(path);
     // What a loop part reads of the steps: the SKILL.md from its steps to the

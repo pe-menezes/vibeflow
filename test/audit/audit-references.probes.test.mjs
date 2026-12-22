@@ -69,8 +69,8 @@ test('a standalone audit finds every rule that decides its verdict in the SKILL.
 
 // Contract: in a standalone audit, a spec that writes `Risk code: none` over a diff that touches the four categories still has its guards checked by item F, with a `spec`-cause finding for the missed risk code.
 // Breaks when: the check of a `Risk code: none` line lives only in the sabotage file, which a standalone audit without `--probes` never reads.
-// Not covered by: audit-contracts "proof scales with risk" matches the sentence in the SKILL.md joined to the kit files.
-test('a standalone audit checks a Risk code: none line against the diff', { todo: 'open finding: the Risk code: none check moved to the sabotage file, which a standalone audit does not read' }, () => {
+// Not covered by: audit-contracts "proof scales with risk" pins the sentence word for word in step 6; this reads the whole SKILL.md alone, as a standalone audit does.
+test('a standalone audit checks a Risk code: none line against the diff', () => {
   for (const name of EDITIONS) {
     const text = flat(MODE_TEXT.standalone(name));
     assert.match(text, /`Risk code: none` line is accepted but checked/, `${name}: Risk code: none is checked`);
@@ -128,15 +128,15 @@ test('a re-audit gates the fix diff before running anything and reads it without
   }
 });
 
-// Contract: a report left by a dead attempt with a sabotage in progress is restored before anything else, from the copy or from git only when the hash matches, and otherwise stops naming the file.
-// Breaks when: the SKILL.md pointer stops saying "before anything else", or the kit file writes the git version without comparing the hash first.
+// Contract: a report left by a dead attempt with a sabotage in progress has every file it records as sabotaged restored before anything else, from the copy or from git only when the hash matches, and otherwise stops naming the file.
+// Breaks when: the SKILL.md pointer stops saying "before anything else", drops "whole", restores fewer than every file the report records as sabotaged, or the kit file writes the git version without comparing the hash first.
 // Not covered by: audit-editions "sabotage copy" pins these sentences in the joined text; this follows the pointer and then the kit file in the order the model reads them.
 test('a sabotage a dead attempt left in progress is restored first, and the git version only on a matching hash', () => {
   for (const name of EDITIONS) {
     const kit = AUDIT_EDITIONS[name].kit;
     const opening = flat(auditSkill(name).split('\n## Steps\n')[1].split('\n1. **Review package**')[0]);
     const pointer = opening.slice(opening.indexOf('When a report that a dead attempt left'));
-    assert.ok(pointer.includes(`read \`${kit}/audit/sabotage-and-probes.md\` whole and restore that file before anything else`), `${name}: pointer`);
+    assert.ok(pointer.includes(`read \`${kit}/audit/sabotage-and-probes.md\` whole and, as it says, restore every file the report records as sabotaged before anything else;`), `${name}: pointer`);
     const resume = flat(reference('sabotage', name).split('## A sabotage left in progress')[1].split('## The two steps')[0]);
     const compare = resume.indexOf('compare its hash with the hash the report recorded before writing anything');
     const write = resume.indexOf('only when they match, write that version over the file');

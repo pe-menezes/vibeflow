@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AUDIT_EDITIONS, auditAsRead } from './audit-text.mjs';
+import { AUDIT_EDITIONS, auditAsRead, reference, section, skillStep, stepIn } from './audit-text.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const KIT = 'plugins/vibeflow/skills/implement/loop';
@@ -22,7 +22,8 @@ const EDITIONS = {
 };
 
 // Where each edition reaches the kit, and what it tells the user when the kit
-// is missing: `@latest` always fetches an installer that installs the kit.
+// is missing. The file editions name the minimum installer version, because an
+// older setup-vibeflow fetches these prompts but does not install the kit.
 const KIT_PATH = {
   shared: '${CLAUDE_SKILL_DIR}/../implement/loop/',
   cursor: '.cursor/skills/vibeflow-implement/loop/',
@@ -32,9 +33,9 @@ const INSTALL_HINT = {
   // In OpenCode the shared skill is installed by the CLI, not by a plugin: the
   // hint names the folder the reader's SKILL.md sits in and the command that
   // reinstalls it there.
-  shared: /When the folder is missing, the kit is not installed: updating the Vibeflow plugin installs it, and where this SKILL\.md sits in `\.opencode\/skills\/`, `npx setup-vibeflow@latest --opencode --force` installs it\./,
-  cursor: /When the folder is missing, the kit is not installed: `npx setup-vibeflow@latest --cursor --force` installs it\./,
-  copilot: /When the folder is missing, the kit is not installed: `npx setup-vibeflow@latest --copilot --force` installs it\./,
+  shared: /updating the Vibeflow plugin installs it, and where\s+this SKILL\.md sits in\s+`\.opencode\/skills\/`,\s+`npx setup-vibeflow@latest --opencode --force`\s+\(setup-vibeflow 0\.18\.0 or newer\)\s+installs it/,
+  cursor: /`npx setup-vibeflow@latest --cursor --force` \(setup-vibeflow 0\.17\.0 or newer\)/,
+  copilot: /`npx setup-vibeflow@latest --copilot --force` \(setup-vibeflow 0\.17\.0 or newer\)/,
 };
 
 const FINDING_LINE =
@@ -91,6 +92,8 @@ test('audit builds or reads a review package and refuses to pass over an empty o
     assert.match(content, /exits 1[^.]*empty/i, `${edition}: exit 1 of review-package reads as empty`);
     assert.match(content, /`Review package: none \(kit not installed\)`/, `${edition}: fallback header value`);
     assert.match(content, INSTALL_HINT[edition], `${edition}: install hint for the host`);
+    assert.match(content, /`Review package: none \(Node\.js 18\+ not found\)` with the hint to install Node\.js 18 or newer\./,
+      `${edition}: without Node.js 18, the hint names what to install`);
     assert.match(content, /- Kit not installed, or `node --version` shows no Node 18 or newer: compute the diff by hand, `git diff/,
       `${edition}: without the kit, the diff is computed by hand`);
   });
@@ -240,7 +243,6 @@ test('a withheld line is cited by path, line and rule, never by its text, in ste
   forEachEdition((content, edition, raw) => {
     const step = gateRead(raw);
     assert.ok(step.includes(`${CITE_OPENING} ${WITHHELD_CITE}`), `${edition}: step 3a says how to cite a withheld line`);
-    assert.match(CITE_OPENING, /in the report and its prompt pack/, 'the rule covers where findings are written');
     assert.equal(count(content, CITE), 1, `${edition}: the sentence, word for word, in step 3a only`);
   });
 });
@@ -327,10 +329,20 @@ test('proof scales with risk: scenarios, sabotage only in risk code, undone from
     assert.match(content, /`Risk code:`/, `${edition}: the spec's Risk code line`);
     assert.match(content, /money and totals, credentials and permissions, deleting or overwriting data, date and time boundaries/,
       `${edition}: the four risk categories`);
-    assert.match(content, /no `Risk code:` line[^.]*four categories[^.]*say(ing)? so/i, `${edition}: inferred risk code is said`);
-    assert.match(content, /`Risk code: none`[^.]*accepted but checked/i, `${edition}: Risk code: none is checked`);
-    assert.match(content, /`spec`-cause finding for the missed risk code[^.]*sabotages? there anyway/i,
-      `${edition}: missed risk code is a spec finding and still sabotaged`);
+    assert.equal(count(content, 'accepted but checked'), 1, `${edition}: the Risk code: none check is stated once`);
+    // A standalone audit reads the SKILL.md alone, and item F of step 5 takes
+    // its risk code from step 6: the definition and the check of a
+    // `Risk code: none` line live there.
+    const own = flat(skillStep(edition, 6));
+    assert.match(own, /with no such line, the changed code you classify under these four, saying so in the report\./,
+      `${edition}: inferred risk code is said, in the SKILL.md`);
+    assert.match(own, /A `Risk code: none` line is accepted but checked: when the diff touches one of the four, report a `spec`-cause finding for the missed risk code and treat it as risk code\./,
+      `${edition}: Risk code: none is checked in the SKILL.md, and missed risk code is a spec finding treated as risk code`);
+    // The kit file sabotages what step 6 names, without a second definition.
+    const kitSix = flat(stepIn(section(reference('sabotage', edition), '## The two steps'), 6));
+    assert.match(kitSix, /Sabotage the risk code that step 6 of the audit workflow names, the code a `Risk code: none` line missed included\./,
+      `${edition}: the kit sabotages the risk code step 6 names, missed risk code included`);
+    assert.doesNotMatch(kitSix, /four categories|Risk code is money/, `${edition}: the kit does not define risk code again`);
     assert.match(content, /mutation tool[^.]*runs? first/i, `${edition}: the mutation tool runs before hand sabotage`);
     assert.match(content, /undone from a copy verified by hash/i, `${edition}: undo from a hashed copy`);
     assert.match(content, /`git checkout`, `git restore`, `git stash` and `git reset` are forbidden while work is uncommitted/,
@@ -418,7 +430,7 @@ test('a standalone audit writes the probe file and sabotages only with --probes;
   forEachEdition((content, edition, raw) => {
     assert.match(content, /standalone audit \(no loop briefing\)[^.]*writes the probe file and sabotages only with `--probes`/i,
       `${edition}: the rule, with what makes an audit standalone`);
-    assert.match(content, /loop part \(briefing present\) runs both/i, `${edition}: a loop part runs both as written`);
+    assert.match(content, /loop part \(briefing present\) runs both/i, `${edition}: a loop part runs both`);
     const step6 = every(content, SABOTAGE_STEP);
     assert.match(step6, /standalone audit without `--probes`[^.]*records? `Sabotage: skipped \(standalone audit; --probes runs it\)`[^.]*skips? the stage/i,
       `${edition}: without --probes, sabotage is skipped and recorded`);

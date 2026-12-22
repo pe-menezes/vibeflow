@@ -70,7 +70,8 @@ runs the same way, never refused.
 The loop kit lives at `${CLAUDE_SKILL_DIR}/../implement/loop/` (in OpenCode,
 Codex and Hermes, the same path relative to the directory of this SKILL.md). When the folder is missing, the kit is not installed:
 updating the Vibeflow plugin installs it, and where this SKILL.md sits in
-`.opencode/skills/`, `npx setup-vibeflow@latest --opencode --force` installs it.
+`.opencode/skills/`, `npx setup-vibeflow@latest --opencode --force`
+(setup-vibeflow 0.18.0 or newer) installs it.
 
 ## Knowledge base
 
@@ -83,7 +84,7 @@ every mode, settle its state:
 - `present`: `.vibeflow/index.md` exists at the root of this checkout.
 - Not there: read `${CLAUDE_SKILL_DIR}/../implement/loop/knowledge-base.md`
   whole and follow it, which settles `none` or `missing here`; without that
-  file, the state is `none`.
+  file, say so with the install hint, and the state is `none`.
 
 ## Steps
 
@@ -104,9 +105,10 @@ with `Stage: <k>/7 <name>` and `**Verdict: pending**` until the last write, so
 a partial report never reads as finished. The last write sets `Stage: final` and the verdict; when the
 audit stops early, that stop is the last write. When a report that a dead
 attempt left is already at that path and records a sabotage as in progress,
-read `${CLAUDE_SKILL_DIR}/../implement/loop/audit/sabotage-and-probes.md` whole and restore that file
-before anything else, as it says; without that file, stop and tell the user
-which file the report records as sabotaged and which change to undo.
+read `${CLAUDE_SKILL_DIR}/../implement/loop/audit/sabotage-and-probes.md` whole and, as it says,
+restore every file the report records as sabotaged before anything else;
+without that reference, stop and tell the user which files those are and
+which changes to undo.
 
 1. **Review package** (`1/7 package`). The Critical Gate and the review
    read the change from one file. Build or read it before the report's first
@@ -139,7 +141,7 @@ which file the report records as sabotaged and which change to undo.
      nothing under `.vibeflow/` counted as a change, and record
      `Review package: none (kit not installed)` with the
      install hint above, or `Review package: none (Node.js 18+ not found)`
-     with the hint to install it.
+     with the hint to install Node.js 18 or newer.
    - A standalone audit (no loop part, no `--package`, no `--base`) whose
      default diff is empty because the work is already committed on the
      default branch first takes as base the parent of the work's first
@@ -320,7 +322,10 @@ which file the report records as sabotaged and which change to undo.
    rule covers (`6/7 sabotage`). Risk code is money and
    totals, credentials and permissions, deleting or overwriting data, date and
    time boundaries: the paths on the spec's `Risk code:` line or, with no such
-   line, the changed code you classify under these four. A standalone audit
+   line, the changed code you classify under these four, saying so in the
+   report. A `Risk code: none` line is accepted but checked: when the diff
+   touches one of the four, report a `spec`-cause finding for the missed risk
+   code and treat it as risk code. A standalone audit
    without `--probes` records `Sabotage: skipped (standalone audit; --probes runs it)`
    under `### Sabotage` and skips the stage. Each line of `### Rules` then
    says `mutants: not run (<why>)`. Otherwise read
