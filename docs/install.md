@@ -174,18 +174,56 @@ OpenCode. Its npm page is [`cli/README.md`](../cli/README.md).
 
 - **Where the files come from.** The installer downloads every file from the
   latest release of `pe-menezes/vibeflow` (the tag that
-  `https://github.com/pe-menezes/vibeflow/releases/latest` leads to), all of it
-  before the first write. If the release cannot be found, or a download fails,
-  nothing is written.
+  `https://github.com/pe-menezes/vibeflow/releases/latest` leads to), never
+  from a branch, all of it before the first write. If the release cannot be
+  found, or a download fails, nothing is written. `VIBEFLOW_BASE_URL` installs
+  from another base instead, for tests and mirrors.
 - **What it records.** `.vibeflow/install.json` holds, per edition, the version
   installed, where it came from and the installer that wrote it. It is written
   last.
 - **Running it again.** Without `--force`, it says the version installed and
-  writes nothing. An install that stopped part way exits 1 and names
-  `--force`.
+  writes nothing; a complete install made by an older installer, which kept no
+  record, gets the same answer with its version unknown. An install with files
+  missing, recorded in `.vibeflow/install.json` or made by an older version
+  with fewer files, exits 1 and names the `--force` command that brings it up
+  to date. A record with none of the edition's files in the project (a clone
+  of a repository where only `.vibeflow/` went to git, or files deleted and the
+  entry kept) is a first install: the installer installs without `--force`
+  and, without `--team`, writes the `.gitignore` block.
+- **An unfinished install.** While it writes, the installer keeps
+  `.vibeflow/install.<edition>.pending`, and removes it once the install is
+  recorded. If a write fails, the install exits 1 and the file stays, so the
+  next run without `--force` says the install stopped part way and exits 1.
+  `--force` finishes it.
 - **`--force`.** It reinstalls the edition from the latest release,
   overwriting the files it installs, and finishes an install that stopped part
   way.
+- **The `.gitignore` block.** Without `--team`, a line you take out of the
+  Vibeflow block stays out on a reinstall when `.vibeflow/install.json`
+  records the edition with its files in the project, and on a reinstall of a
+  complete install made before the record, which still gains the lines added
+  to the block after its first release, such as Copilot's
+  `.github/vibeflow/`. An install that stopped part way before it was ever
+  recorded, one with no record and files missing, and a record with none of
+  the edition's files get the block as a first install does. With a
+  `.vibeflow/.gitignore` already in the project and no `.vibeflow/` line in
+  the block, the block gets only the edition's lines, and the knowledge base
+  follows `.vibeflow/.gitignore`.
+- **`--team`.** It writes no `.gitignore` block, takes `.vibeflow/` and the
+  edition's lines out of a block that is already there (another edition's
+  lines stay), writes `.vibeflow/.gitignore` when the project has none, and
+  ends with the `git add` command to run. Without `--force`, over an install
+  already made, it changes nothing and says so, with the `--team --force`
+  command.
+- **Options.** An option the installer does not know stops it with exit 1
+  before anything is downloaded or written, naming the option and the ones
+  there are. A lone `--`, which `npx` passes on, is ignored.
+- **Exit codes.** 0 when the edition is installed or already installed, and
+  when `--help`, `--claude` or `--codex` prints its text; 1 when the run stops:
+  an unknown option or no edition, Node.js older than 18, a release or
+  download that fails, a path or file it refuses (an unreadable
+  `.vibeflow/install.json` included), an install that stopped part way or has files missing,
+  or a write that fails.
 - **`AGENTS.md`.** The Vibeflow block goes between a pair of markers, and the
   rest of the file stays as it was.
 - **Encoding.** An `AGENTS.md`, `.gitignore` or
@@ -228,17 +266,19 @@ and leaves out `prds/`, `specs/`, `prompt-packs/`, `audits/`, the rest of
 
 - **The repository is yours, or your team uses Vibeflow.** Commit the
   knowledge base with `git add .vibeflow`. With Cursor, Copilot or OpenCode,
-  install with `--team`: the installer writes no `.gitignore` block, takes
-  `.vibeflow/` and the edition's lines out of a block that is already there,
-  and writes `.vibeflow/.gitignore` itself. Then commit the edition's files and
-  `AGENTS.md` too, so a clone has what `AGENTS.md` tells the agent to read.
+  install with `--team` (`--team --force` over an install already made): the
+  installer writes no `.gitignore` block, takes `.vibeflow/` and the edition's
+  lines out of a block that is already there, and writes `.vibeflow/.gitignore`
+  itself. Then commit the edition's files and `AGENTS.md` too, so a clone has
+  what `AGENTS.md` tells the agent to read.
 - **Your team has not adopted Vibeflow.** Keep the whole folder out with
   `echo '.vibeflow/' >> .git/info/exclude`, which changes no shared file.
   Without `--team`, the installer adds the installed files and the
   `.vibeflow/` folder to `.gitignore`. For OpenCode the block lists each
   installed path, never `.opencode/` as a whole, which also holds your own
-  files. Once you take a line out of that block, a reinstall does not put it
-  back.
+  files. Once you take a line out of that block, a reinstall of a finished
+  install does not put it back ([the `.gitignore`
+  block](#what-the-installer-does)).
 
 With `.vibeflow/` out of git, a new `git worktree` starts without the
 knowledge base `analyze` wrote in the main checkout: there `gen-spec`,
