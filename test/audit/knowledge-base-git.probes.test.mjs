@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { hermeticEnv } from '../loop-helpers.mjs';
+import { guardAsRead } from '../knowledge-base-text.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 
@@ -302,8 +303,8 @@ test('the hotfix commit guidance, run with real git, versions the doc in both ca
 // Not covered by: test/knowledge-base-git.test.mjs lists one checkout; test/missing-base-contracts.test.mjs
 // pins the copy command as text. Neither checks one against the other in a real worktree.
 test('a new git worktree of a project that versions the knowledge base gets every file the missing-base guard would copy, and no paper', () => {
-  const copy = read(editions('gen-spec').shared).match(/cp -RL ((?:'<main>\/\.vibeflow\/[^']+' )+)\.vibeflow\//);
-  assert.ok(copy, 'gen-spec names the copy command of the missing-base guard');
+  const copy = guardAsRead(read(editions('gen-spec').shared), 'gen-spec', 'shared').match(/cp -RL ((?:'<main>\/\.vibeflow\/[^']+' )+)\.vibeflow\//);
+  assert.ok(copy, 'the guard gen-spec reads names the copy command of the missing-base guard');
   const copied = [...copy[1].matchAll(/'<main>\/(\.vibeflow\/[^']+)'/g)].map((m) => m[1]);
   assert.ok(copied.includes('.vibeflow/index.md'), 'the guard copies index.md');
   forEachEdition('analyze', (raw, edition) => {

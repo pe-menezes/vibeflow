@@ -8,11 +8,6 @@ agent: 'vibeflow-architect'
 
 > format-agnostic, repo-local prompt asset
 
-Show statistics from audit reports. Reads all audits and compiles
-pass/fail rates, most violated patterns, and common DoD gaps; with loop
-ledgers in `.vibeflow/loop/`, also the loop's rounds, fix rounds,
-first-audit PASS and clock from dispatch to PASS.
-
 **Usage:** Run this prompt with no input. It reads `.vibeflow/audits/`.
 
 ---
