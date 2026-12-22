@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AUDIT_EDITIONS, knowledgeBaseGuard } from '../audit-text.mjs';
+import { EDITION_NAMES, guardAsRead } from '../knowledge-base-text.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const KIT = join(ROOT, 'plugins/vibeflow/skills/implement/loop');
@@ -37,15 +37,12 @@ function flat(text) {
   return text.replace(/\s+/g, ' ');
 }
 
-// The guard of a workflow file: its `## Knowledge base` section; for an audit
-// edition, also the kit file that section points at, which holds the rest.
+// The guard of a workflow file: its `## Knowledge base` section, then the kit
+// file that section points at, which holds the rest.
 function guardOf(raw, path) {
-  const start = raw.indexOf('\n## Knowledge base\n');
-  assert.notEqual(start, -1, 'the guard section');
-  const end = raw.indexOf('\n## ', start + 5);
-  const own = raw.slice(start, end === -1 ? undefined : end);
-  const audit = Object.keys(AUDIT_EDITIONS).find((name) => AUDIT_EDITIONS[name].path === path);
-  return audit ? `${own}\n${knowledgeBaseGuard(audit)}` : own;
+  assert.notEqual(raw.indexOf('\n## Knowledge base\n'), -1, 'the guard section');
+  const workflow = WORKFLOWS.find((w) => EDITIONS(w).includes(path));
+  return guardAsRead(raw, workflow, EDITION_NAMES[EDITIONS(workflow).indexOf(path)]);
 }
 
 function cleanEnv() {
