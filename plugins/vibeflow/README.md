@@ -148,10 +148,10 @@ pipeline (phases 0 to 8) as before. With it (or `loop: true` in
 `.vibeflow/loop/config.md`; `--no-loop` turns it off for one run), the session
 becomes the orchestrator: an executor implements each part in a fresh session,
 the orchestrator checks the work from outside, an independent audit reads it
-from a review package, and at most two fix rounds follow, each re-audited on
-its own diff. With your OK, asked once per feature, every round is committed
-on the feature branch, and the loop ends with a pull request carrying the
-evidence. The agent never merges, deploys, migrates a shared environment or
+from a review package, and up to two fix rounds follow, a third only with your
+OK, each re-audited on its own diff. With your OK, asked once per feature,
+every round is committed on the feature branch, and the loop ends with a pull
+request carrying the evidence. The agent never merges, deploys, migrates a shared environment or
 reads production.
 
 In Claude Code the rounds run in the `vibeflow:executor` and `vibeflow:auditor`

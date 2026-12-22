@@ -92,10 +92,15 @@ For a shared plugin release, keep these values aligned:
 
 Change `cli/package.json` only when the CLI changes.
 
-When a release changes the CLI, publish the CLI to npm when the release
-reaches `main`: the published CLI downloads the prompts and the shared skills
-from `main`, the Cursor and Copilot prompts name the CLI version they need, and
-the shared skills name the one OpenCode needs.
+When a release changes the CLI, publish the CLI to npm as well. The published
+CLI downloads the prompts and the shared skills from the latest GitHub release,
+so a release reaches `npx` users when its release page is published, not when
+it is merged. The Cursor and Copilot prompts name the CLI version they need,
+and the shared skills name the one OpenCode needs. Publish the CLI before the
+release when it still installs the current release, since the README on `main`
+may teach an option only it has. A CLI that needs a file the current release
+lacks goes out right after the release: before that, its download fails and
+nothing is written.
 
 ## Platform notes
 
