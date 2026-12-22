@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { extractOutputFormat, extractStep } from '../fixtures/gate-languages/gate-prompt.mjs';
+import { extractOutputFormat, stepWithCatalog } from '../fixtures/gate-languages/gate-prompt.mjs';
 import { LANGUAGES } from '../fixtures/gate-languages/matrix.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
@@ -35,7 +35,7 @@ function listsExtension(text) {
 }
 
 function domainLine(step, name) {
-  return step.find((line) => new RegExp(`^\\s+_${name}_\\s+—`).test(line)) ?? null;
+  return step.find((line) => new RegExp(`^\\s*_${name}_\\s+—`).test(line)) ?? null;
 }
 
 test('probe: the extension check sees every glob form and leaves a runtime name alone', () => {
@@ -58,7 +58,7 @@ test('probe: the extension check sees every glob form and leaves a runtime name 
 // mutation of the three editions.
 test('probe: the Security and Data domain lines list no extension, in any glob form, in the three editions', () => {
   for (const [edition, raw] of editions()) {
-    const step = extractStep(raw);
+    const step = stepWithCatalog(raw);
     assert.ok(step, `${edition}: the Critical Gate step`);
     for (const name of ['Security', 'Data']) {
       const line = domainLine(step, name);
@@ -75,7 +75,7 @@ test('probe: the Security and Data domain lines list no extension, in any glob f
 function gateSentences(step) {
   const from = step.findIndex((line) => /^\s+b\.\s+\*\*Match each changed line/.test(line));
   const to = step.findIndex((line, i) => i > from && /^\s+c\.\s/.test(line));
-  const header = step.findIndex((line) => /^\s+\*\*Rules Catalog/.test(line));
+  const header = step.findIndex((line) => /^\s*\*\*Rules Catalog/.test(line));
   const headerEnd = step.findIndex((line, i) => i > header && line.trim() === '');
   assert.ok(from >= 0 && to > from && header > to && headerEnd > header, 'item b and the catalog header are found');
   const text = [...step.slice(from, to), ...step.slice(header, headerEnd)].join(' ').replace(/\*\*/g, '').replace(/\s+/g, ' ');
@@ -110,7 +110,7 @@ test('probe: the type check catches a rule tied to the file type, and leaves the
 // header say about a file's type.
 test('probe: no sentence of item b or the catalog header lets a file type, a language or a "where" choose what is scanned', () => {
   for (const [edition, raw] of editions()) {
-    const sentences = gateSentences(extractStep(raw));
+    const sentences = gateSentences(stepWithCatalog(raw));
     for (const sentence of sentences) {
       assert.equal(firingOnType(sentence), false, `${edition}: a rule fires on the file type: ${sentence}`);
       assert.equal(filtersOnType(sentence), false, `${edition}: a type, language or "where" filters the scan: ${sentence}`);
@@ -131,7 +131,7 @@ test('probe: no sentence of item b or the catalog header lets a file type, a lan
 // appear in item b, not which way the rule goes.
 test('probe: item b says the mentions do not fire and that doubt fires, in the three editions', () => {
   for (const [edition, raw] of editions()) {
-    const sentences = gateSentences(extractStep(raw));
+    const sentences = gateSentences(stepWithCatalog(raw));
     const mention = sentences.find((sentence) => /\bcomment\b/i.test(sentence) && /\btest name\b/i.test(sentence));
     assert.ok(mention, `${edition}: one sentence lists the comment and the test name`);
     assert.match(mention, /\bdo not fire\b/, `${edition}: the mentions do not fire: ${mention}`);
@@ -222,7 +222,7 @@ test('probe: the out-of-scan check catches a lockfile, a generated or a third-pa
 // any other sentence that says "generated" and "scanned" together.
 test('probe: item b takes out of the scan only what cannot hold a rule, in any words, in the three editions', () => {
   for (const [edition, raw] of editions()) {
-    const sentences = itemBBullet(extractStep(raw), 'Every changed file is scanned');
+    const sentences = itemBBullet(stepWithCatalog(raw), 'Every changed file is scanned');
     const out = outOfScanSentences(sentences);
     assert.ok(out.length > 0, `${edition}: the bullet says what stays out of the scan`);
     for (const sentence of out) {
@@ -245,7 +245,7 @@ test('probe: item b takes out of the scan only what cannot hold a rule, in any w
 test('probe: item b and the output note say what No diff scanned and Clean take the place of, in the three editions', () => {
   const REPLACES = /\bstands? in\b|\bplace of\b|\binstead of\b|\breplaces?\b/i;
   for (const [edition, raw] of editions()) {
-    const said = itemBBullet(extractStep(raw), 'Say what was scanned').find((sentence) => sentence.includes('`No diff scanned`'));
+    const said = itemBBullet(stepWithCatalog(raw), 'Say what was scanned').find((sentence) => sentence.includes('`No diff scanned`'));
     assert.ok(said, `${edition}: "Say what was scanned" names the No diff scanned line`);
     assert.match(said, REPLACES, `${edition}: item b says No diff scanned takes a line's place: ${said}`);
     const note = extractOutputFormat(raw).find((line) => line.startsWith('(') && line.includes('Clean —'));
@@ -318,7 +318,7 @@ test('probe: the negated-Clean check catches Clean said to follow in new words, 
 // word negates.
 test('probe: with no diff, item b and the output note say Clean only under a negation, in the three editions', () => {
   for (const [edition, raw] of editions()) {
-    const said = itemBBullet(extractStep(raw), 'Say what was scanned').find((sentence) => sentence.includes('`No diff scanned`'));
+    const said = itemBBullet(stepWithCatalog(raw), 'Say what was scanned').find((sentence) => sentence.includes('`No diff scanned`'));
     assert.ok(said, `${edition}: "Say what was scanned" names the No diff scanned line`);
     assert.ok(cleanIsNegated(said.replaceAll('`No diff scanned`', '``')), `${edition}: item b lets Clean follow No diff scanned: ${said}`);
     const note = extractOutputFormat(raw).find((line) => line.startsWith('(') && line.includes('No diff scanned'));
@@ -445,7 +445,7 @@ test('probe: the DAT101 exclusion check accepts a test database emptied in a tes
 // negation that follows the condition word, "nor", "except", "only" or "filtered" passes it.
 test('probe: DAT101 takes out of the rule only one record by its key, what is held in memory and a test database emptied in a test setup or teardown, in the three editions', () => {
   for (const [edition, raw] of editions()) {
-    const step = extractStep(raw);
+    const step = stepWithCatalog(raw);
     assert.ok(step, `${edition}: the Critical Gate step`);
     const behaviour = behaviourCell(step, 'DAT101');
     assert.ok(leavesOutOnlyKeyAndMemory(behaviour), `${edition}: DAT101 takes something else out of the rule: ${behaviour}`);
@@ -558,7 +558,7 @@ const LITERAL_PLACES = ['code', 'configuration', 'a data file'];
 // any other clause that takes something out of the rule.
 test('probe: item b scans a lockfile and DAT102 covers a literal in code, configuration and data, in the three editions', () => {
   for (const [edition, raw] of editions()) {
-    const step = extractStep(raw);
+    const step = stepWithCatalog(raw);
     assert.ok(step, `${edition}: the Critical Gate step`);
     assert.ok(namesLockfileOnlyAsScanned(itemBSentences(step)), `${edition}: item b does not name a lockfile only as scanned`);
     const bullet = itemBBullet(step, 'Every changed file is scanned');

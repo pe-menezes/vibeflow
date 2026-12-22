@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reauditMode } from '../audit-text.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const EDITIONS = {
@@ -128,8 +129,8 @@ test('a part with a fix round: the ALLOWED line of its audit still reaches the P
   // part's audit report itself (an "audit report" that is not a "re-audit report").
   const namesFirstAudit = /\b(every|all)\b[^.]*\breports?\b/.test(sources) || /(?<!re-)\baudit report/.test(sources);
   for (const [edition, path] of Object.entries(EDITIONS)) {
-    const raw = read(path);
-    const reaudit = raw.slice(raw.indexOf('## Re-audit mode'), raw.indexOf('## Consolidation mode'));
+    // The re-audit mode lives in the kit file the edition points at for it.
+    const reaudit = reauditMode(edition);
     assert.ok(reaudit.length > 0, `${edition}: the re-audit mode section is there`);
     assert.match(reaudit, /Critical Gate runs on the fix diff/, `${edition}: premise of this probe, the re-audit's Critical Gate reads the fix diff`);
     const reauditCarries = /\bALLOWED\b/.test(reaudit);

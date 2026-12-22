@@ -19,6 +19,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { auditAsRead } from '../audit-text.mjs';
 import { neverSubstitutedHosts } from '../kit-path-hosts.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
@@ -59,8 +60,8 @@ const kitParenProblem = (text, hosts) => {
 // Not covered by: audit-contracts pins the exact tail between the key sentence and "the kit counts as not installed" in `audit`; loop-stats checks only the order of the `stats` sentences, not the words of the Claude Code tail, so Hermes added there passes.
 test('Hermes kit path: the Claude Code and unknown-host cases of audit and stats never name Hermes', () => {
   const audit = flat(read(SKILLS.audit));
-  const auditTail = /In Claude Code before 2\.1\.69, or a host that does not know the variable,[^]*?the next case says\./.exec(audit)?.[0];
-  assert.ok(auditTail, 'audit: the old Claude Code case is one sentence group ending with "the next case says."');
+  const auditTail = /The kit counts as not installed in Claude Code before 2\.1\.69[^]*?at the resolved path\./.exec(audit)?.[0];
+  assert.ok(auditTail, 'audit: the old Claude Code and unknown-host cases are one sentence ending with "at the resolved path."');
   assert.doesNotMatch(auditTail, /Hermes/, `audit: the old Claude Code case leaves Hermes out: ${auditTail}`);
   const stats = flat(read(SKILLS.stats));
   const rule = /\* When the command still shows `\$\{CLAUDE_SKILL_DIR\}`[^*]*/.exec(stats)?.[0] ?? '';
@@ -81,7 +82,9 @@ test('Kit path: resolving ${CLAUDE_SKILL_DIR} as the directory of each SKILL.md 
     stats: [join(dirOf(SKILLS.stats), '..', 'implement', 'loop', 'scripts', 'loop-stats.mjs')],
   };
   for (const [name, scripts] of Object.entries(resolved)) {
-    const body = flat(read(SKILLS[name]));
+    // The audit names check-probes in the kit file it points at for step 7,
+    // which writes the kit as `<kit>`: read with the SKILL.md's own path for it.
+    const body = flat(name === 'audit' ? auditAsRead('shared') : read(SKILLS[name]));
     for (const script of scripts) {
       const file = script.split('/').pop();
       assert.ok(body.includes(`\${CLAUDE_SKILL_DIR}/../implement/loop/scripts/${file}`), `${name}: names the script through the variable`);

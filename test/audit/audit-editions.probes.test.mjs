@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 import { SCRIPTS_DIR, withSandbox } from '../loop-helpers.mjs';
 import { assertAudit, parseVerdict } from '../assertions.mjs';
+import { auditAsReadAt, auditSkill, reauditMode, reference, sabotageReportLines, sabotageResume, stepInFull } from '../audit-text.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const EDITIONS = {
@@ -25,7 +26,9 @@ const EDITIONS = {
   cursor: 'cursor/skills/vibeflow-audit/SKILL.md',
   copilot: 'copilot/github/prompts/vibeflow-audit.prompt.md',
 };
-const edition = (path) => readFileSync(join(ROOT, path), 'utf8');
+// An edition as the model reads it: the SKILL.md, then the kit files it points
+// at, where the re-audit and steps 6 and 7 live in full.
+const edition = (path) => auditAsReadAt(path);
 
 // The command an edition names for a script, as written between backticks, e.g.
 // `node .github/vibeflow/loop/scripts/review-package.mjs <project root> <base> <out>`.
@@ -239,7 +242,8 @@ test('empty package: the rule covers the three ways an audit reads the change: t
 // Not covered by: the contract test of the re-audit does not look at that sentence.
 test('re-audit: an empty fix diff falls under the same empty-package rule', () => {
   for (const [name, path] of Object.entries(EDITIONS)) {
-    const reaudit = section(edition(path), '## Re-audit mode', '## Consolidation mode');
+    // The re-audit mode lives in the kit file the edition points at for it.
+    const reaudit = reauditMode(name).replace(/\s+/g, ' ');
     assert.match(reaudit, /The empty-package rule of step 1 applies/, `${name}: re-audit applies the empty-package rule`);
   }
 });
@@ -251,7 +255,8 @@ test('verdict: in the verdict table and rules, risk-gap appears only in the row 
   for (const [name, path] of Object.entries(EDITIONS)) {
     const text = edition(path);
     const table = text.slice(text.indexOf('## Verdict table'), text.indexOf('## Independence and the loop kit'));
-    const rules = section(text, '## Verdict rules', '## Re-audit mode');
+    // The verdict rules are followed by the Rules Catalog; the re-audit mode moved to the kit.
+    const rules = section(text, '## Verdict rules', '## Rules Catalog');
     const rows = table.split('\n').filter((line) => line.startsWith('|'));
     const prose = table.slice(table.lastIndexOf('|') + 1).replace(/\s+/g, ' ').split(/(?<=\.)\s/);
     const naming = [...rows, ...prose, ...rules.split(/(?<=\.)\s/)].filter((piece) => piece.includes('`risk-gap`'));
@@ -340,15 +345,20 @@ test('node: a kit command that fails before the script runs exits 1 without the 
   for (const [name, path] of Object.entries(EDITIONS)) {
     const flatText = edition(path).replace(/\s+/g, ' ');
     assert.match(flatText, /Exit 1 reads as empty only when the file it wrote carries the EMPTY PACKAGE marker/, `${name}: exit 1 alone is not empty`);
-    assert.match(flatText, /`node --version`[^.]*Node\.js 18/, `${name}: Node 18 checked before the kit`);
+    assert.match(flatText, /after checking `node --version` \(18 or newer\): `node [^`]*review-package\.mjs/, `${name}: Node 18 checked before the kit`);
   }
   const shared = edition(EDITIONS.shared);
-  const bullet = section(shared, '- A command that still shows `${CLAUDE_SKILL_DIR}` literally', '- Kit not installed');
-  const unsubstituted = /^[\s\S]*?the next case says\./.exec(bullet)?.[0] ?? '';
-  assert.match(unsubstituted, /the kit counts as not installed, not as an error to fix/, 'plugin: the unsubstituted variable is the kit not installed');
-  assert.match(unsubstituted, /update Claude Code to 2\.1\.69 or newer/, 'plugin: with the Claude Code hint');
+  // The bullet on the unsubstituted variable says what it is and when the kit
+  // counts as not installed; the next bullet records that header; the sentence
+  // before them makes every other failure an error.
+  const flatShared = shared.replace(/\s+/g, ' ');
+  const unsubstituted = section(shared, '- A command that still shows `${CLAUDE_SKILL_DIR}` literally', '- Kit not installed');
+  const bullet = section(shared, '- Kit not installed', '- A standalone audit');
+  assert.match(unsubstituted, /The kit counts as not installed in Claude Code before 2\.1\.69/, 'plugin: the unsubstituted variable is the kit not installed');
+  assert.match(flatShared, /is an error, not a verdict: quote it and fix the base, the path or the install, except for the unsubstituted variable of the next case\./, 'plugin: not as an error to fix');
+  assert.match(unsubstituted, /before 2\.1\.69 \(the hint is to update it\)/, 'plugin: with the Claude Code hint');
   assert.match(bullet, /`Review package: none \(kit not installed\)`/, 'plugin: and records the kit-not-installed header');
-  assert.match(bullet, /Any other exit 1 without the marker stays an error/, 'plugin: every other exit 1 without the marker is an error');
+  assert.match(flatShared, /any other failure \(exit 2, exit 1 without the marker, 127 when `node` is missing\) is an error/, 'plugin: every other exit 1 without the marker is an error');
   const { kitPrefix } = commandOf(shared, ...STEP1);
   withSandbox((box) => {
     const out = join(box.root, 'pkg.md');
@@ -366,9 +376,12 @@ test('node: a kit command that fails before the script runs exits 1 without the 
     assert.ok(unexpanded.stderr.includes('Cannot find module') && missing.stderr.includes('Cannot find module'),
       `node says "Cannot find module" in both cases: ${missing.stderr.split('\n')[0]}`);
     assert.ok(!missingKit.startsWith('/../') && !missingKit.includes('${CLAUDE_SKILL_DIR}'), 'the resolved path shows neither sign of the unsubstituted variable');
-    assert.doesNotMatch(unsubstituted, /Cannot find module/, 'plugin: "Cannot find module" is not a sign of the unsubstituted variable');
-    assert.match(bullet.slice(unsubstituted.length), /With the path resolved, `node` answering "Cannot find module" for the kit's script means the kit folder is missing[^]*with the install hint above/,
-      'plugin: with a resolved path it is a missing kit, with the plugin install hint');
+    const signs = /^[^]*?means the variable was not substituted\./.exec(unsubstituted)?.[0] ?? '';
+    assert.ok(signs, 'plugin: one sentence gives the signs of the unsubstituted variable');
+    assert.doesNotMatch(signs, /Cannot find module/, 'plugin: "Cannot find module" is not a sign of the unsubstituted variable');
+    assert.match(unsubstituted, /when `node` answers "Cannot find module" for the script at the resolved path\./,
+      'plugin: with a resolved path it is a missing kit');
+    assert.match(bullet, /`Review package: none \(kit not installed\)` with the install hint above/, 'plugin: with the plugin install hint');
     const syntax = spawnSync(process.execPath, ['-e', 'const a = {}; a?.b; syntax error('], { encoding: 'utf8' });
     assert.equal(syntax.status, 1, 'a syntax error (what Node 12 sees in `?.`) exits 1, with no marker either');
   });
@@ -472,7 +485,8 @@ test('empty package: the standalone exit names the three cases it excludes, so a
     const bullet = step1.slice(start, step1.indexOf('- An empty package'));
     assert.match(bullet, /^- A standalone audit \(no loop part, no `--package`, no `--base`\) whose default diff is empty because the work is already committed on the default branch first takes as base the parent of the work's first commit[^]*runs over the code as before/,
       `${name}: the exit is for a standalone audit only`);
-    const reaudit = section(edition(path), '## Re-audit mode', '## Consolidation mode');
+    const reaudit = reauditMode(name).replace(/\s+/g, ' ');
+    assert.ok(reaudit.trim(), `${name}: the kit's re-audit mode`);
     assert.doesNotMatch(reaudit, /runs over the code|Review package: none \(no uncommitted/, `${name}: the re-audit has no such exit`);
   }
 });
@@ -522,7 +536,7 @@ test('artifacts: a new spec left untracked is not a change, so work committed on
   for (const [name, path] of Object.entries(EDITIONS)) {
     const text = edition(path);
     const step1 = section(text, '1. **Review package**', '2. **Spec**');
-    assert.match(step1, /A change only under `\.vibeflow\/` is an EMPTY PACKAGE, so work committed on the default branch plus a new spec left untracked takes the committed-work case below\./,
+    assert.match(step1, /Nothing under `\.vibeflow\/` counts as a change: a change only there is an EMPTY PACKAGE, so work committed on the default branch plus a new spec left untracked takes the committed-work case below\./,
       `${name}: a lone spec over committed work takes the committed-work case`);
     assert.ok(step1.indexOf('takes the committed-work case below') < step1.indexOf('already committed on the default branch first takes as base'),
       `${name}: the committed-work case comes after the sentence that points at it`);
@@ -685,8 +699,20 @@ test('left out: the line number a WITHHELD entry gives for a tracked file is the
 
 // ------------------------------------------------------------ sabotage copy
 
-const SABOTAGE_STEP = /6\. \*\*Sabotage, only in risk code\*\*.*?7\. \*\*Probes\*\*/;
-const RETRY_RULE = /When a report that a dead attempt left is already at that path.*?1\. \*\*Review package\*\*/;
+// Step 6 as a loop part reads it: the SKILL.md's part, then the step in full
+// from the kit file it points at.
+const sabotageStep = (name) => stepInFull(name, 6).replace(/\s+/g, ' ');
+// The retry rule: the SKILL.md's pointer, from its first sentence to step 1,
+// then the restore it points at in that kit file.
+const RETRY_POINTER = /When a report that a dead attempt left is already at that path.*?1\. \*\*Review package\*\*/;
+const retryRule = (name) => {
+  const pointer = RETRY_POINTER.exec(auditSkill(name).replace(/\s+/g, ' '))?.[0] ?? '';
+  const restore = sabotageResume(name).replace(/\s+/g, ' ');
+  return pointer && restore ? `${pointer} ${restore}` : '';
+};
+// The report template as a loop part fills it: the lines of steps 6 and 7 come
+// from that kit file's "Report lines".
+const sabotageTemplate = (name) => /```[^\n]*\n([\s\S]*?)\n```/.exec(sabotageReportLines(name))?.[1] ?? '';
 
 // Contract: the sabotage step and the retry rule name a folder under `.vibeflow/` only to forbid it, whatever word a sentence uses for the copy.
 // Breaks when: a sentence such as "keep a backup of each sabotaged file in `.vibeflow/audits/`" enters step 6, which brings a withheld file back into a folder the project may commit.
@@ -694,8 +720,8 @@ const RETRY_RULE = /When a report that a dead attempt left is already at that pa
 test('sabotage copy: the sabotage step and the retry rule name .vibeflow/ only to forbid it, whatever the word for the copy', () => {
   for (const [name, path] of Object.entries(EDITIONS)) {
     const text = edition(path).replace(/\s+/g, ' ');
-    const step = SABOTAGE_STEP.exec(text)?.[0] ?? '';
-    const retry = RETRY_RULE.exec(text)?.[0] ?? '';
+    const step = sabotageStep(name);
+    const retry = retryRule(name);
     assert.ok(step && retry, `${name}: step 6 and the retry rule are found`);
     assert.deepEqual(step.match(/`\.vibeflow\/[^`]*`/g), ['`.vibeflow/`'], `${name}: step 6 names .vibeflow/ once`);
     assert.match(step, /never to `\.vibeflow\/` or any other folder of the project/, `${name}: and only to forbid it`);
@@ -709,7 +735,7 @@ test('sabotage copy: the sabotage step and the retry rule name .vibeflow/ only t
 test('sabotage copy: the report template records that the copies and their temporary folder were deleted', () => {
   for (const [name, path] of Object.entries(EDITIONS)) {
     const text = edition(path);
-    const template = /## Output format\s*```[^\n]*\n([\s\S]*?)\n```/.exec(text)?.[1] ?? '';
+    const template = sabotageTemplate(name);
     const sabotage = /### Sabotage\n([\s\S]*?)\n### Probes/.exec(template)?.[1] ?? '';
     assert.ok(sabotage, `${name}: the template has a Sabotage section`);
     assert.match(sabotage, /^Copies: deleted, with their temporary folder$/m, `${name}: the template says the copies and the folder were deleted`);
@@ -723,7 +749,7 @@ test('sabotage copy: the report template records that the copies and their tempo
 test('sabotage copy: in the retry rule, git\'s version goes over a file only after its hash matches the recorded one', () => {
   const puts = /\b(write|writes|overwrite|overwrites)\b|\brestores? (it|them|the file|that version)\b/i;
   for (const [name, path] of Object.entries(EDITIONS)) {
-    const retry = RETRY_RULE.exec(edition(path).replace(/\s+/g, ' '))?.[0] ?? '';
+    const retry = retryRule(name);
     const fromGit = retry.split(/(?<=\.)\s/).filter((sentence) => /\bgit\b/.test(sentence) && puts.test(sentence));
     assert.ok(fromGit.length > 0, `${name}: the retry rule has a sentence that restores from git`);
     for (const sentence of fromGit) {
@@ -740,11 +766,11 @@ test('sabotage copy: a sabotage recorded as in progress carries the change it ap
   for (const [name, path] of Object.entries(EDITIONS)) {
     const text = edition(path);
     const flatText = text.replace(/\s+/g, ' ');
-    assert.match(RETRY_RULE.exec(flatText)?.[0] ?? '', /which change to undo, as its in-progress line in the report names them/, `${name}: the retry tells the user the change to undo`);
-    const record = /Before applying a sabotage, write it into the report[^.]*\./.exec(SABOTAGE_STEP.exec(flatText)?.[0] ?? '')?.[0] ?? '';
+    assert.match(retryRule(name), /which change to undo, as its in-progress line in the report names them/, `${name}: the retry tells the user the change to undo`);
+    const record = /Before applying a sabotage, write it into the report[^.]*\./.exec(sabotageStep(name))?.[0] ?? '';
     assert.ok(record, `${name}: step 6 says what the in-progress record holds`);
     assert.match(record, /\bchange\b/, `${name}: the in-progress record names the change: ${record}`);
-    const template = /## Output format\s*```[^\n]*\n([\s\S]*?)\n```/.exec(text)?.[1] ?? '';
+    const template = sabotageTemplate(name);
     const inProgress = template.split('\n').filter((line) => /— in progress —/.test(line));
     assert.equal(inProgress.length, 1, `${name}: the template has one in-progress line`);
     assert.match(inProgress[0], /\bchange\b/, `${name}: the in-progress line has a place for the change: ${inProgress[0]}`);
@@ -759,7 +785,7 @@ test('sabotage copy: the temporary folder is deleted only after the last restore
   const afterLast = /\blast restore\b|\b(every|all)\b[^;]*\b(sabotages?|files?)\b[^;]*\brestored\b/i;
   for (const [name, path] of Object.entries(EDITIONS)) {
     const text = edition(path).replace(/\s+/g, ' ');
-    for (const [where, part] of [['step 6', SABOTAGE_STEP.exec(text)?.[0] ?? ''], ['retry rule', RETRY_RULE.exec(text)?.[0] ?? '']]) {
+    for (const [where, part] of [['step 6', sabotageStep(name)], ['retry rule', retryRule(name)]]) {
       const clauses = part.split(/(?<=[.;])\s/).filter((clause) => deletesFolder.test(clause));
       assert.ok(clauses.length > 0, `${name}: the ${where} deletes the temporary folder`);
       for (const clause of clauses) {
@@ -778,7 +804,11 @@ test('sabotage copy: the temporary folder is deleted only after the last restore
 test('--probes: the gate binds only a standalone audit: every clause that makes probes or sabotage wait for --probes names a standalone audit, and the loop-part clause runs both as written', () => {
   for (const [name, path] of Object.entries(EDITIONS)) {
     const text = edition(path);
-    const steps = text.slice(text.indexOf('## Steps'), text.indexOf('## Consolidation mode'))
+    // What a loop part reads of the steps: the SKILL.md from its steps to the
+    // Rules Catalog, then the kit files of the knowledge base, of steps 6 and 7
+    // and of the re-audit.
+    const own = auditSkill(name);
+    const steps = [own.slice(own.indexOf('## Steps'), own.indexOf('## Rules Catalog')), reference('knowledgeBase', name), reference('sabotage', name), reauditMode(name)].join('\n\n')
       .replace(/`Sabotage: skipped \(standalone audit; --probes runs it\)`/g, '`SKIPPED-LINE`')
       .replace(/^Sabotage: skipped \(standalone audit; --probes runs it\)$/m, 'SKIPPED-LINE')
       .replace(/\s+/g, ' ');
@@ -790,7 +820,7 @@ test('--probes: the gate binds only a standalone audit: every clause that makes 
     }
     const loopPart = clauses.filter((clause) => /loop part \(briefing present\)/.test(clause));
     assert.equal(loopPart.length, 1, `${name}: one clause says what a loop part does`);
-    assert.match(loopPart[0], /runs both as written/, `${name}: ${loopPart[0]}`);
+    assert.match(loopPart[0], /runs both\./, `${name}: ${loopPart[0]}`);
     assert.doesNotMatch(loopPart[0], /--probes|only|skip/, `${name}: a loop part never waits for --probes: ${loopPart[0]}`);
   }
 });

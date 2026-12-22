@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { auditAsRead } from '../audit-text.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
@@ -26,16 +27,21 @@ const EDITIONS = {
   copilot: 'copilot/github/prompts/vibeflow-audit.prompt.md',
 };
 
+// Each edition as the model reads it in a loop part: the SKILL.md, then the
+// kit files it points at, where step 6 lives in full.
 const forEachEdition = (fn) => {
-  for (const [edition, path] of Object.entries(EDITIONS)) fn(read(path), edition);
+  for (const edition of Object.keys(EDITIONS)) fn(auditAsRead(edition), edition);
 };
 
-// A numbered step of the audit's Steps, from "<n>. **" to the next step.
+// A numbered step of the audit's Steps, from "<n>. **" to the next step; a step
+// the SKILL.md opens and a kit file gives in full is both parts.
 function step(content, n) {
-  const start = content.indexOf(`\n${n}. **`);
-  if (start === -1) return '';
-  const end = content.indexOf(`\n${n + 1}. `, start + 1);
-  return content.slice(start, end === -1 ? undefined : end);
+  const parts = [];
+  for (let start = content.indexOf(`\n${n}. **`); start !== -1; start = content.indexOf(`\n${n}. **`, start + 1)) {
+    const end = content.indexOf(`\n${n + 1}. `, start + 1);
+    parts.push(content.slice(start, end === -1 ? undefined : end));
+  }
+  return parts.join('\n');
 }
 
 // The clause of `text` that starts at `opening`, up to the first of `stops`.
