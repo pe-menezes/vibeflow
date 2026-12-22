@@ -33,11 +33,18 @@ hermes plugins install pe-menezes/vibeflow/plugins/vibeflow
 hermes plugins enable vibeflow
 ```
 
-The install scan reads the kit README's description of the secret detector as
-a secret; `--force` installs; a catalog listing removes the prompt. Start a new
-Hermes session after installation so the skills are loaded. As in Codex, the
-skills are selected from natural-language requests; Hermes has no slash
-commands for them.
+The install scan flags lines of the skills as risks, among them the kit
+README's description of the secret detector, and it holds a plugin from a
+community source on such findings. In a terminal it asks whether to install
+anyway. Without a terminal it refuses, and `--force` installs:
+
+```bash
+hermes plugins install --force pe-menezes/vibeflow/plugins/vibeflow
+```
+
+Start a new Hermes session after installation so the skills are loaded. As in
+Codex, the skills are selected from natural-language requests; Hermes has no
+slash commands for them.
 
 ### Claude Desktop
 
@@ -49,12 +56,20 @@ commands for them.
 
 ### Claude Code CLI
 
-These slash commands run inside the Claude Code terminal session:
+```bash
+claude plugin install vibeflow --marketplace pe-menezes/vibeflow
+```
+
+`--marketplace` adds the marketplace first when it is not there yet. If
+`claude plugin install --help` does not list `--marketplace`, run these two
+inside a Claude Code session in the terminal:
 
 ```text
 /plugin marketplace add pe-menezes/vibeflow
 /plugin install vibeflow@vibeflow-marketplace
 ```
+
+Updating and removing: [docs/install.md](https://github.com/pe-menezes/vibeflow/blob/main/docs/install.md#claude-code).
 
 Existing installations that use `pe-menezes/vibeflow-claude` remain
 supported. That repository is a compatibility mirror generated from this
@@ -133,10 +148,10 @@ pipeline (phases 0 to 8) as before. With it (or `loop: true` in
 `.vibeflow/loop/config.md`; `--no-loop` turns it off for one run), the session
 becomes the orchestrator: an executor implements each part in a fresh session,
 the orchestrator checks the work from outside, an independent audit reads it
-from a review package, and at most two fix rounds follow, each re-audited on
-its own diff. With your OK, asked once per feature, every round is committed
-on the feature branch, and the loop ends with a pull request carrying the
-evidence. The agent never merges, deploys, migrates a shared environment or
+from a review package, and up to two fix rounds follow, a third only with your
+OK, each re-audited on its own diff. With your OK, asked once per feature,
+every round is committed on the feature branch, and the loop ends with a pull
+request carrying the evidence. The agent never merges, deploys, migrates a shared environment or
 reads production.
 
 In Claude Code the rounds run in the `vibeflow:executor` and `vibeflow:auditor`
@@ -186,7 +201,9 @@ checked, and the folder after the last restore.
 `implement --loop` freezes the whole spec during each part: `rules-lock.mjs`
 records the sha256 of the spec's bytes at the part's dispatch and checks it on
 every outside check, so any change to the spec, its rules included, stops the
-round. A change to the spec requires a ledger line starting with `Decision:`
+round. Each part of a split feature locks its own spec in the feature's one
+ledger; recording a new part's spec waits until every other locked spec still
+holds or has a `Decision:`. A change to the spec requires a ledger line starting with `Decision:`
 that cites the spec's new hash; it accepts only the change in front of it, and
 `rules-lock.mjs record` runs again right after it. In `--loop` this lock freezes the
 spec whether or not it has `Rules:`. Outside `--loop`, specs without `Rules:`,
@@ -198,6 +215,7 @@ Vibeflow stores its durable project context in one directory:
 
 ```text
 .vibeflow/
+├── .gitignore     # written by analyze: versions the knowledge base, not each feature's papers
 ├── index.md
 ├── conventions.md
 ├── decisions.md
@@ -213,10 +231,16 @@ Vibeflow stores its durable project context in one directory:
 └── reviews/       # review packages and the PR body (working copies, not versioned)
 ```
 
-Commit `.vibeflow/` with the project, except `reviews/`: it holds working
-material, the review packages (copies of the diff and of the new files each
-audit reads, rewritten on every audit) and the PR body, so add
-`.vibeflow/reviews/` to your `.gitignore`.
+In your own repository, or one whose team uses Vibeflow, the knowledge base
+goes to git and the papers of each feature stay out: every `analyze` run writes
+a missing `.vibeflow/.gitignore`, which versions `index.md`, `conventions.md`,
+`decisions.md`, `patterns/`, `hotfixes/`, `loop/config.md` and `install.json`
+and leaves out PRDs, specs, prompt packs, audits, ledgers, briefings, progress
+files and `reviews/` (the review packages, rewritten on every audit, and the PR
+body). It is not written when a paper of a feature is already versioned or a
+rule such as `.vibeflow/*` already keeps the base out, and the close of
+`analyze` says which. In a repository whose team has not adopted Vibeflow,
+keep the whole folder out with a `.vibeflow/` line in `.git/info/exclude`.
 
 The knowledge base is what `analyze` writes (`index.md`, `conventions.md`,
 `decisions.md`, `patterns/`), signed by `.vibeflow/index.md`. When
@@ -290,7 +314,8 @@ to this package, Hermes installs it from the package's path in the
 repository, and the `setup-vibeflow` installer copies its skills and loop kit
 into a project for OpenCode. GitHub Actions publishes a Claude-only
 compatibility view to
-[`pe-menezes/vibeflow-claude`](https://github.com/pe-menezes/vibeflow-claude).
+[`pe-menezes/vibeflow-claude`](https://github.com/pe-menezes/vibeflow-claude),
+only after the checks a pull request runs pass on the same commit.
 
 ## Documentation
 

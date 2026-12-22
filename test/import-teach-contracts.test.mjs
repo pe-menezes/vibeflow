@@ -379,8 +379,8 @@ test('teach import: example count commands match their glob, symlinks and first 
     symlinkSync(join(repo, 'outside/target.md'), join(repo, '.claude/skills/linked-skill/SKILL.md'));
     forEachEdition((content, label, raw) => {
       const table = [...raw.matchAll(/^\|[^|\n]+\|\s*`([^`]+)`\s*\|\s*$/gm)].map((m) => m[1]);
-      const commands = [...content.matchAll(/`(find "\$REPO_PATH[^`]*)`/g)].map((m) => m[1]);
-      const dirs = commands.map((c) => /find "\$REPO_PATH\/([^"]+)"/.exec(c)[1]);
+      const commands = [...content.matchAll(/`(find (?:-H )?"\$REPO_PATH[^`]*)`/g)].map((m) => m[1]);
+      const dirs = commands.map((c) => /find (?:-H )?"\$REPO_PATH\/([^"]+)"/.exec(c)[1]);
       assert.ok(dirs.includes('.cursor/rules'), `${label}: an example for .cursor/rules/*.mdc`);
       for (const [i, command] of commands.entries()) {
         const glob = table.find((g) => g.startsWith(`${dirs[i]}/`));

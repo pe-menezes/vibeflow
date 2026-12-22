@@ -10,8 +10,23 @@ on:
       - 'LICENSE'
       - '.github/workflows/sync-claude-code.yml'
 
+# The push to the mirror uses its own token; the workflow token only reads.
+permissions:
+  contents: read
+
+# One copy at a time, in push order. A run already copying is never cancelled;
+# a newer push waits, and replaces any run still waiting.
+concurrency:
+  group: sync-claude-code
+  cancel-in-progress: false
+
 jobs:
+  # The same verification a pull request runs, on this commit.
+  validate:
+    uses: ./.github/workflows/validate-distributions.yml
+
   sync:
+    needs: validate
     runs-on: ubuntu-latest
     steps:
       - name: Checkout vibeflow (source)

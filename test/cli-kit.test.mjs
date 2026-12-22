@@ -179,10 +179,11 @@ test('--opencode installs the three agents, the ten commands and the ten shared 
       assert.ok(server.requests.includes(src), `${dest} not fetched from ${src}`);
     }
     // nothing else of the edition: .opencode/ holds those files and the kit, and the project root
-    // holds AGENTS.md and .gitignore beside it
+    // holds AGENTS.md, .gitignore and the install record beside it
     const kit = manifestFiles().map((file) => `${KIT_DEST.opencode}/${file}`);
     assert.deepEqual(walk(join(workspace.project, '.opencode')).map((path) => `.opencode/${path}`).sort(), [...expected.map(([dest]) => dest), ...kit].sort());
-    assert.deepEqual(readdirSync(workspace.project).sort(), ['.gitignore', '.opencode', 'AGENTS.md']);
+    assert.deepEqual(readdirSync(workspace.project).sort(), ['.gitignore', '.opencode', '.vibeflow', 'AGENTS.md']);
+    assert.deepEqual(walk(join(workspace.project, '.vibeflow')), ['install.json']);
     assert.ok(server.requests.includes('opencode/AGENTS.md'), result.out);
     const agents = readFileSync(join(workspace.project, 'AGENTS.md'), 'utf8');
     assert.ok(agents.includes('<!-- vibeflow:start -->') && agents.includes('<!-- vibeflow:end -->'), agents);
@@ -297,6 +298,25 @@ test('Claude and Codex still print plugin instructions and download nothing', as
   }
 });
 
+// The README, docs/install.md and the plugin's README teach one command for Claude Code, with the two
+// /plugin commands only for an older Claude Code whose `claude plugin install` has no --marketplace.
+test('Claude prints claude plugin install with --marketplace first, and the two /plugin commands after it, for an older Claude Code', async () => {
+  const workspace = makeWorkspace();
+  try {
+    const result = await runCli(workspace, ['--claude'], {});
+    assert.equal(result.status, 0, result.out);
+    const lines = result.out.split('\n');
+    const at = (text) => lines.findIndex((line) => line.includes(text));
+    const install = at('claude plugin install vibeflow --marketplace pe-menezes/vibeflow');
+    const older = lines.findIndex((line) => /older Claude Code/.test(line) && line.includes('--marketplace'));
+    const add = at('/plugin marketplace add pe-menezes/vibeflow');
+    const plugin = at('/plugin install vibeflow@vibeflow-marketplace');
+    assert.ok(install >= 0 && older > install && add > older && plugin > add, result.out);
+  } finally {
+    workspace.cleanup();
+  }
+});
+
 test('--help documents the base-URL override', async () => {
   const workspace = makeWorkspace();
   try {
@@ -308,16 +328,16 @@ test('--help documents the base-URL override', async () => {
   }
 });
 
-test('cli/package.json is 0.18.1 with no new dependency, and the lockfile agrees', () => {
+test('cli/package.json is 0.19.0 with no new dependency, and the lockfile agrees', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'cli/package.json'), 'utf8'));
-  assert.equal(pkg.version, '0.18.1');
+  assert.equal(pkg.version, '0.19.0');
   assert.deepEqual(pkg.dependencies, { picocolors: '^1.1.0' });
   assert.equal(pkg.devDependencies, undefined);
   assert.equal(pkg.optionalDependencies, undefined);
   assert.equal(pkg.peerDependencies, undefined);
   const lock = JSON.parse(readFileSync(join(ROOT, 'cli/package-lock.json'), 'utf8'));
-  assert.equal(lock.version, '0.18.1');
-  assert.equal(lock.packages[''].version, '0.18.1');
+  assert.equal(lock.version, '0.19.0');
+  assert.equal(lock.packages[''].version, '0.19.0');
   assert.deepEqual(lock.packages[''].dependencies, { picocolors: '^1.1.0' });
 });
 
@@ -638,6 +658,33 @@ for (const edition of ['cursor', 'copilot', 'opencode']) {
     }
   });
 }
+
+// A BOM that an editor put at the head of the file does not hide a start delimiter on the first
+// line: --force updates that block in place, and the BOM and every byte around the block stay.
+test('an AGENTS.md that opens with a BOM right before the start delimiter keeps one block, and its BOM, on --force', async () => {
+  const server = await startServer();
+  const workspace = makeWorkspace();
+  try {
+    const mine = '\uFEFF<!-- vibeflow:start -->\n## Vibeflow Methodology\n\nold text\n<!-- vibeflow:end -->\n\n## After\n\nkept\n';
+    writeFileSync(join(workspace.project, 'AGENTS.md'), mine);
+    for (let run = 0; run < 2; run += 1) {
+      const result = await runCli(workspace, ['--cursor', '--force'], { [BASE_ENV]: server.url });
+      assert.equal(result.status, 0, result.out);
+      assert.ok(!/remove the old vibeflow block/.test(result.out), result.out);
+      const bytes = readFileSync(join(workspace.project, 'AGENTS.md'));
+      assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'the BOM stays');
+      const after = bytes.toString('utf8');
+      assert.equal(after.split('<!-- vibeflow:start -->').length - 1, 1, after);
+      assert.equal(after.split('<!-- vibeflow:end -->').length - 1, 1, after);
+      assert.ok(!after.includes('old text'), after);
+      assert.ok(after.startsWith('\uFEFF<!-- vibeflow:start -->\n## Vibeflow Methodology\n'), after);
+      assert.ok(after.endsWith('<!-- vibeflow:end -->\n\n## After\n\nkept\n'), after);
+    }
+  } finally {
+    workspace.cleanup();
+    await server.close();
+  }
+});
 
 test('an AGENTS.md written by an older CLI, with the block wrapped twice, is rewritten to one pair of delimiters', async () => {
   const server = await startServer();

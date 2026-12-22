@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // The lock on a spec during a part. `record` appends to the ledger a `Spec lock:` line with the
-// sha256 of the spec's bytes at dispatch; `check` compares the spec with the last such line at
-// every outside check, so the spec the person approved cannot change during a part without a
-// recorded decision. Nothing in the spec is parsed: any byte that changes is a change.
+// sha256 of the spec's bytes at dispatch; `check` compares the spec with the last such line for
+// its path at every outside check, so the spec the person approved cannot change during a part
+// without a recorded decision. Each part of a split feature locks its own spec in the feature's
+// one ledger. Nothing in the spec is parsed: any byte that changes is a change.
 
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
@@ -18,17 +19,17 @@ const USAGE = `usage: rules-lock.mjs record <spec> <ledger>
        rules-lock.mjs check <spec> <ledger>
 
 Freezes the whole spec during a part: the lock is the sha256 of the spec file's bytes, with
-nothing normalized, so any change (a letter, a space, a line ending) is a change.
+nothing normalized, so any change is a change. Each part locks its own spec in the same ledger.
 
-record  appends "Spec lock: <sha256> <spec>" to the ledger, the spec's path as given;
-        it creates the ledger when it does not exist and never rewrites a line in it.
-        Recording again requires the spec to be unchanged or a "Decision:" line after
-        the last lock that cites the spec's current hash whole.
-check   reads the last "Spec lock:" line. Same path and same hash: holds. Another path, a
-        missing spec or another hash: refused, unless the hash changed and a line after the
-        lock starts with "Decision:" and cites the new hash whole; that check passes and says
-        to run record now, so the next change needs a decision of its own. The decision lives
-        in the ledger, never in the spec, where it would change the hash.
+record  appends "Spec lock: <sha256> <spec>" to the ledger, the spec's path as given, and never
+        rewrites a line. Again for a locked path: the spec unchanged, or a "Decision:" line after
+        its last lock citing its current hash whole. A path with no lock: every other locked
+        spec still holds (unchanged, or such a Decision: with its current hash, or with the
+        locked hash when it is gone), so a renamed or copied spec needs a decision.
+check   reads the last "Spec lock:" line for that path. Same hash: holds. A missing spec or
+        another hash: refused, unless the hash changed and a later "Decision:" line cites the
+        new hash whole; that check passes and says to run record now. A path with no lock:
+        refused, listing the locked paths. The decision lives in the ledger, never in the spec.
 
 exit 0 recorded or holds · 1 changed without a decision, or no lock · 64 bad arguments`;
 
@@ -74,30 +75,27 @@ function shellQuoted(path) {
   return /[^\w./-]/.test(path) ? `'${path.replaceAll("'", "'\\''")}'` : path;
 }
 
+// Each part of a split feature locks its own spec in the same ledger: every path is held to its
+// own last lock, and a path with no lock records only while every other locked spec still holds.
 function lockSpec(command, specPath, ledgerPath) {
   const recording = command === 'record';
   const before = readBytes(ledgerPath, 'ledger', { missing: recording ? 'null' : 'fail' });
   const ledger = before ? before.toString('utf8').split(/\r?\n/) : [];
   const recordAgain = `node ${shellQuoted(process.argv[1])} record ${shellQuoted(specPath)} ${shellQuoted(ledgerPath)}`;
 
-  let lockAt = -1;
-  for (let i = 0; i < ledger.length; i += 1) if (LOCK.test(ledger[i])) lockAt = i;
-  if (lockAt === -1) {
-    if (recording) return record(specPath, ledgerPath, before, sha256(readBytes(specPath, 'spec')));
-    console.log('no Spec lock recorded: this ledger has no "Spec lock:" line (a line of the older per-rule lock does not count).');
-    console.log(`Record it at the part's dispatch: ${recordAgain}`);
-    return 1;
+  const locks = [];
+  for (let i = 0; i < ledger.length; i += 1) {
+    if (!LOCK.test(ledger[i])) continue;
+    const value = LOCK.exec(ledger[i])[1];
+    const lock = /^([0-9a-f]{64}) (.+)$/.exec(value);
+    if (!lock) fail(`${ledgerPath}:${i + 1}: a Spec lock line this script does not write: ${value.slice(0, 80)}`);
+    locks.push({ at: i, recorded: lock[1], path: lock[2] });
   }
-  const value = LOCK.exec(ledger[lockAt])[1];
-  const lock = /^([0-9a-f]{64}) (.+)$/.exec(value);
-  if (!lock) fail(`${ledgerPath}:${lockAt + 1}: a Spec lock line this script does not write: ${value.slice(0, 80)}`);
-  const [, recorded, lockedPath] = lock;
+  const own = locks.filter((lock) => lock.path === specPath).at(-1);
+  if (!own) return firstLock(recording, specPath, ledgerPath, before, ledger, locks, recordAgain);
+  const { at: lockAt, recorded } = own;
   const where = `ledger line ${lockAt + 1}`;
 
-  if (lockedPath !== specPath) {
-    console.log(`The lock at ${where} is for ${lockedPath}, not ${specPath}: use the spec path from dispatch, or take the path change to the person.`);
-    return 1;
-  }
   const bytes = readBytes(specPath, 'spec', { missing: 'null' });
   if (bytes === null) {
     console.log(`The spec ${specPath} locked at ${where} (sha256 ${recorded}) is gone: restore it, or take its removal to the person.`);
@@ -109,9 +107,7 @@ function lockSpec(command, specPath, ledgerPath) {
     console.log(`Spec lock holds: ${specPath} is as recorded (${where}).`);
     return 0;
   }
-  // A Decision: line after the lock that cites the new hash whole, as a hex run of its own.
-  const cites = new RegExp(`(^|[^0-9a-f])${now}(?![0-9a-f])`);
-  const decisionAt = ledger.findIndex((line, i) => i > lockAt && DECISION.test(line) && cites.test(line.toLowerCase()));
+  const decisionAt = decidedAt(ledger, now, lockAt);
   if (decisionAt !== -1) {
     if (recording) return record(specPath, ledgerPath, before, now);
     console.log(`The spec ${specPath} changed after the lock (${where}); the Decision: at ledger line ${decisionAt + 1} cites its new hash ${now} and accepts the change.`);
@@ -121,10 +117,55 @@ function lockSpec(command, specPath, ledgerPath) {
   }
   console.log(`The spec ${specPath} changed after the lock (${where}): recorded sha256 ${recorded}, now ${now}.`);
   console.log(`Undo the change, or, with the person's OK, add a Decision: line to the ledger ${ledgerPath} that cites the new hash ${now} and the reason. The decision goes in the ledger, never in the spec, where it would change the hash. After adding the decision, run ${recordAgain}`);
-  if (ledger.slice(lockAt + 1).some((line) => DECORATED_DECISION.test(line) && cites.test(line.toLowerCase()))) {
+  if (ledger.slice(lockAt + 1).some((line) => DECORATED_DECISION.test(line) && citing(now).test(line.toLowerCase()))) {
     console.log('An indented or bulleted example cites the new hash. The decision must start the line with `Decision:`.');
   }
   return 1;
+}
+
+// A hash as a hex run of its own, so a longer or a truncated run does not count.
+const citing = (hash) => new RegExp(`(^|[^0-9a-f])${hash}(?![0-9a-f])`);
+
+// The first line after `after` that starts with Decision: and cites the hash whole, or -1.
+function decidedAt(ledger, hash, after) {
+  const cites = citing(hash);
+  return ledger.findIndex((line, i) => i > after && DECISION.test(line) && cites.test(line.toLowerCase()));
+}
+
+// A path with no lock of its own. With no lock in the ledger, as before. With other locks, check
+// lists them; record waits until every other locked spec still holds: its bytes match its last
+// lock, or a later Decision: cites its current hash (the locked hash, when the file is gone). So a
+// spec renamed, copied over or written under another path cannot change the agreement in silence.
+function firstLock(recording, specPath, ledgerPath, before, ledger, locks, recordAgain) {
+  if (!recording) {
+    if (locks.length === 0) {
+      console.log('no Spec lock recorded: this ledger has no "Spec lock:" line (a line of the older per-rule lock does not count).');
+    } else {
+      const last = new Map(locks.map((lock) => [lock.path, lock]));
+      const listed = [...last.values()].map((lock) => `${lock.path} (ledger line ${lock.at + 1})`).join(', ');
+      console.log(`no Spec lock recorded for ${specPath}. Each part locks its own spec in the same ledger, and this one locks ${listed}. If ${specPath} is one of them under another path, use the spec path from dispatch, or take the path change to the person.`);
+    }
+    console.log(`Record it at the part's dispatch: ${recordAgain}`);
+    return 1;
+  }
+  const bytes = readBytes(specPath, 'spec');
+  const last = new Map(locks.map((lock) => [lock.path, lock]));
+  for (const lock of last.values()) {
+    const where = `ledger line ${lock.at + 1}`;
+    const other = readBytes(lock.path, 'spec', { missing: 'null' });
+    if (other === null) {
+      if (decidedAt(ledger, lock.recorded, lock.at) !== -1) continue;
+      console.log(`Cannot lock ${specPath} yet: the spec ${lock.path} locked at ${where} (sha256 ${lock.recorded}) is gone. Each part locks its own spec in the same ledger, and a new lock waits until every other locked spec still holds.`);
+      console.log(`Restore it, or, with the person's OK, add a Decision: line to the ledger ${ledgerPath} that cites its locked hash ${lock.recorded} and the reason. After that, run ${recordAgain}`);
+      return 1;
+    }
+    const now = sha256(other);
+    if (now === lock.recorded || decidedAt(ledger, now, lock.at) !== -1) continue;
+    console.log(`Cannot lock ${specPath} yet: the spec ${lock.path} changed after its lock (${where}): recorded sha256 ${lock.recorded}, now ${now}. Each part locks its own spec in the same ledger, and a new lock waits until every other locked spec still holds.`);
+    console.log(`Undo the change, or, with the person's OK, add a Decision: line to the ledger ${ledgerPath} that cites the new hash ${now} and the reason. After that, run ${recordAgain}`);
+    return 1;
+  }
+  return record(specPath, ledgerPath, before, sha256(bytes));
 }
 
 function main(argv) {

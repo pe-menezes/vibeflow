@@ -121,7 +121,7 @@ test('prompt-pack: the reading rule in step 2', () => {
 
 test('audit: the reading rule in step 2 (2/7 spec)', () => {
   forEachEdition('audit', (raw, label) => {
-    const step2 = between(raw, '2. **Spec** (`2/7 spec`)', '3. **Tests** (`3/7 tests`)', label);
+    const step2 = between(raw, '2. **Spec** (`2/7 spec`)', '3. **Critical Gate — destructive-op safety scan** (`3/7 critical-gate`)', label);
     assert.equal(count(step2, RULE), 1, `${label}: the rule in step 2`);
     assert.match(flat(step2), /`Documents to read:` line/, `${label}: the spec's list is the one read`);
   });
@@ -360,17 +360,20 @@ test('Language: `Documents to read:` in gen-spec and the receipt labels in audit
     const text = language(raw, label);
     const list = text.slice(text.indexOf("The report's machine-read labels stay literally in English in any output language"));
     assert.match(list, /^The report's machine-read labels[\s\S]*the read receipt's labels \(`Read in full`, `Not read whole`, `none`\)/, `${label}: the receipt labels are exempt`);
-    const step2 = flat(between(raw, '2. **Spec** (`2/7 spec`)', '3. **Tests** (`3/7 tests`)', label));
+    const step2 = flat(between(raw, '2. **Spec** (`2/7 spec`)', '3. **Critical Gate — destructive-op safety scan** (`3/7 critical-gate`)', label));
     assert.match(step2, /read receipt, its labels in English in any language, right after its `Knowledge base:` line/, `${label}: step 2 says it too`);
   });
 });
 
 // Finding L7: a re-audit keeps "the same header", receipt included, and says
-// the receipt is what the re-audit itself read.
+// the receipt is what the re-audit itself read, by the receipt rule step 2
+// states once (its two criteria, word for word).
 test('audit: the re-audit header carries the receipt of what the re-audit read', () => {
   forEachEdition('audit', (raw, label) => {
     const reaudit = flat(between(raw, '## Re-audit mode', '## Consolidation mode', label));
-    assert.ok(reaudit.includes(`the same header, its read receipt listing what this re-audit itself read (${NOT_TO_LAST}, and ${OVER_READS})`), `${label}: the re-audit's receipt`);
+    assert.ok(reaudit.includes('the same header, its read receipt listing what this re-audit itself read by the receipt rule of step 2,'), `${label}: the re-audit's receipt`);
+    const step2 = flat(between(raw, '2. **Spec** (`2/7 spec`)', '3. **Critical Gate — destructive-op safety scan** (`3/7 critical-gate`)', label));
+    assert.ok(step2.includes(NOT_TO_LAST) && step2.includes(OVER_READS), `${label}: step 2 carries the receipt rule the re-audit points at`);
   });
 });
 
@@ -420,7 +423,7 @@ test('consumers: a spec without the Documents to read line finds its list as bef
   const points = {
     implement: ['## Phase 2: Load context from .vibeflow/', '## Phase 3'],
     'prompt-pack': ['2. Read `.vibeflow/conventions.md`', '3. Read the codebase files'],
-    audit: ['2. **Spec** (`2/7 spec`)', '3. **Tests** (`3/7 tests`)'],
+    audit: ['2. **Spec** (`2/7 spec`)', '3. **Critical Gate — destructive-op safety scan** (`3/7 critical-gate`)'],
   };
   for (const [workflow, [from, to]] of Object.entries(points)) {
     forEachEdition(workflow, (raw, label) => {
