@@ -104,9 +104,9 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 
 ## Risk and sabotage
 * risk code of this part: <paths, from the spec's "Risk code:" line, or inferred from the four categories and said so>
-* sabotage only there, outside the mutation check on the code a rule covers (next item), each undone from a copy checked by hash; each sabotage runs only the tests of its code, and the full suite runs once at the end
+* sabotage only there, outside the mutation check on the code a rule covers (next item), each undone from a copy checked by hash
 * rules of this part: <list each rule id `R<n>` with the functions its oracle driver calls (or its example tests call) and the project's functions they call, down to each decision the rule depends on>, or `none` when the part has no rules. These ids scope item D and the mutation check in step 6 of the audit.
-* <if the repository has a mutation tool: its report of survivors on the part's lines and on the functions the rules cover>
+* <if the repository has a mutation tool: its report of survivors on the part's lines and on the functions the rules cover, run without this feature's probe files>
 
 ## Probes
 * in one new test file written like the project's tests (their folder, a name their runner picks up, their framework), with the marker `vibeflow-probe: <feature>-<part>` in a comment; behavior only, pinned by content, each with its three answers and its catch in the report (pruning rule of `principles.md`)

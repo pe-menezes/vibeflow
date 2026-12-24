@@ -50,7 +50,8 @@ Knowledge base: .vibeflow/index.md | none (no .vibeflow/index.md); patterns and 
 
 <!-- from: the Probes sections of the reports, and check-probes.mjs before the PR; only probes in the PR, each at its current path -->
 - <path::case> — contract: <...> — regression: <...> — missed by the implementer's tests because: <...> — catch: <...>
-- removed before the PR: <n> (no catch, state, or duplicate)
+- removed before the PR: <n> of this feature (no catch, state, or duplicate)
+- removed, already on the default branch: <path::case> — <pins state | duplicates <test>>
 
 ## Sabotage
 

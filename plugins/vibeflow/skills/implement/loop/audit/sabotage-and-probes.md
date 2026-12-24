@@ -1,8 +1,6 @@
 # Audit steps 6 and 7 in full: sabotage, the mutation check and the probes
 
-For a loop part, a standalone audit with `--probes`, and a sabotage that a
-dead attempt left in progress. The steps, items and sections named here are
-the audit workflow's. `<kit>` is the loop kit's folder, the parent of the folder that holds this file.
+The steps, items and sections named here are the audit workflow's. `<kit>` is the loop kit's folder, the parent of the folder that holds this file.
 
 ## A sabotage left in progress
 
@@ -28,6 +26,9 @@ restore.
    Where the project has a mutation tool (such as Stryker, mutmut, cargo-mutants or PIT, or the equivalent in the project's stack), it
    runs first on the changed lines, and hand sabotage covers what it cannot
    express (SQL inside a string, a constant from another file, a domain rule).
+   The tool runs without this feature's probe files, so a mutant only they
+   kill survives; then run them on each survivor. Sabotage by hand each guard
+   (item F) whose only test is one of them.
    - The mutation check uses the rule scope of item D. For each rule in scope,
      the target also takes the functions the rule's oracle driver calls (or its
      example tests call), changed in the part or not, and the project's own
@@ -59,8 +60,7 @@ restore.
      the four is reported with the sequences tried and what they showed, as a
      `risk-gap`.
    - Each sabotage is a small wrong change that a sound suite should catch,
-     undone from a copy verified by hash: copy the file, record its hash,
-     restore from the copy and compare. The copy goes to a temporary folder
+     undone from a copy verified by hash. The copy goes to a temporary folder
      created for this audit outside the project (`mktemp -d` on macOS and
      Linux, a new folder under the user's `TEMP` folder on Windows), never to
      `.vibeflow/` or any other folder of the project, so no `git add` reaches
@@ -76,9 +76,9 @@ restore.
      sabotages only files without uncommitted changes and lists the others as
      not sabotaged, with the reason.
    - Each sabotage runs only the tests of that code; the full suite runs once
-     at the end, after the last restore. A sabotage that only a probe of this
-     feature kills, an earlier part's included, survived, and is that probe's
-     catch: write it on the probe's own line under this report's `### Probes`.
+     at the end, after the last restore. A sabotage or mutant that only a probe
+     of this feature kills, an earlier part's included, survived, and is that
+     probe's catch: write it on the probe's own line under this report's `### Probes`.
    - A survivor is a proof gap: a `risk-gap` finding, unless a probe kills
      it outside code a rule covers. In code a rule covers, your probe does not
      close it: only extending the rule's proof in a fix round does (an action
@@ -103,9 +103,8 @@ restore.
    stays in the report as a check you ran, never in the project's test suite.
    - Run the probe file, then
      `node <kit>/scripts/check-probes.mjs <project root> --base <base>`
-     before the final stage; it finds the probe file by its marker. The report states how many probe files it read, from its
-     summary line. Its exit 1 means suspects only when that summary lists
-     them; any other exit is an error, quoted as such. Each suspect leaves the probe file or is rewritten to pin behavior. When the script cannot run,
+     before the final stage; it finds the probe file by its marker. The report states how many probe files it read.
+     Exit 1 means suspects only when its summary line lists them; any other exit is an error, quoted as such. Each suspect leaves the probe file or is rewritten to pin behavior. When the script cannot run,
      check the probe file against the state list above.
    - Old audit probes of the same module that duplicate implementer tests or
      pin state go under `### Probes`, recommended for removal with the reason.

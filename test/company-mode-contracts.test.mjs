@@ -330,7 +330,7 @@ test('pr-body.md: every section the reviewer reads before the diff', () => {
   for (const group of ['Open', 'Closed', 'Follow-ups']) assert.match(get('Findings'), new RegExp(`\\*\\*${group}\\*\\*`), `findings: ${group}`);
   assert.match(get('Findings'), /<severity> · <cause>/, 'findings carry severity and cause');
   assert.match(get('Probes'), /contract:[^|]*regression:[^|]*missed by[^|]*catch:/, 'the probes that stay, with their three answers and their catch');
-  assert.match(get('Probes'), /only probes in the PR, each at its current path --> .* - removed before the PR: <n> \(no catch, state, or duplicate\)\s*$/, 'only probes in the PR, and the removed ones as a number');
+  assert.match(get('Probes'), /only probes in the PR, each at its current path --> .* - removed before the PR: <n> of this feature \(no catch, state, or duplicate\) - removed, already on the default branch: <path::case> — <pins state \| duplicates <test>>\s*$/, 'only probes in the PR, the removed ones of the feature as a number, and an old one with its name and reason');
   assert.match(get('Sabotage'), /survived/, 'sabotages and survivors');
   assert.match(get('Critical Gate'), /Critical Gate/, 'the Critical Gate result');
   for (const command of ['Suite', 'Types', 'Perimeter', 'CI-environment suite']) {
