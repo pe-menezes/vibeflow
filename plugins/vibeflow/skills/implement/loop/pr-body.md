@@ -10,12 +10,12 @@ The body of the pull request that ends a loop in company mode (`orchestrator.md`
 
 ## Verdict per part
 
-<!-- from: the ledger's rounds table and the last audit or re-audit report of each part; the Knowledge base line from the header of those reports -->
+<!-- from: the ledger's rounds table and the last audit or re-audit report of each part, its verdict as it came: a part that ended with accepted findings is not a PASS; the Knowledge base line from the header of those reports -->
 Knowledge base: .vibeflow/index.md | none (no .vibeflow/index.md); patterns and conventions were not checked
 
 | Part | Verdict | Rounds | Last report | Round commit |
 |---|---|---|---|---|
-| <n> | PASS | <audit, fix 1, reaudit 1> | <path> | <sha> |
+| <n> | <PASS, or PARTIAL or FAIL with <k> accepted findings> | <audit, fix 1, reaudit 1> | <path> | <sha> |
 
 ## Definition of Done
 
@@ -24,9 +24,12 @@ Knowledge base: .vibeflow/index.md | none (no .vibeflow/index.md); patterns and 
 
 ## Findings
 
-<!-- from: the Findings sections of every audit and re-audit report, and the ledger's follow-ups -->
+<!-- from: the Findings sections of every audit and re-audit report, and the ledger's `Triage:` lines and follow-ups; a finding under Accepted is not repeated under Open -->
 **Open**
 - [<id>] <severity> · <cause> · confidence <level> — <what> — evidence: <...> — probe: <...> (or "None.")
+
+**Accepted**
+- [<id>] <severity> · <cause> — <what> — <limit | follow-up> — <the reason of its `Triage:` line>
 
 **Closed**
 - [<id>] <severity> · <cause> — <what> — closed by <fix round and commit, or closed-by-probe>
