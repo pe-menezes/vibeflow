@@ -171,7 +171,7 @@ test('the share image HTML has no colour literal other than the token values', (
   }
   const og = buildOgHtml(sources);
   assert.ok(og.includes(sources.palette.accent), 'the accent is used');
-  assert.ok(og.includes(sources.mark), 'the mark is the favicon stroke');
+  assert.ok(og.includes(sources.mark), 'the mark is the favicon path');
   for (const text of ['no spec', 'with a spec', 'PASS', 'Spec-driven', 'for AI agents']) assert.ok(og.includes(text), text);
   assert.ok(buildIconHtml(32, sources).includes(sources.mark));
 });
