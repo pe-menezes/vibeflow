@@ -224,7 +224,7 @@ test('the oracle rules walkthrough shows both test outcomes under the diff and e
 
   const [en, pt] = rulesLocales.map(rulesCopy);
   assert.deepEqual(en.oraclePageReportColumns, ['Rule', 'Test', 'Sabotage case', 'Mutants killed', 'Mutants survived']);
-  assert.equal(pt.oracleHomeTitle, 'Você aprova as regras. O VibeFlow prova que elas valem.');
+  assert.equal(pt.oracleHomeTitle, 'Você aprova as regras. O Vibeflow prova que elas valem.');
   for (const [lang, copy] of [['en', en], ['pt-br', pt]]) {
     assert.match(copy.oraclePageRuleTestResult, /\b4\b.*\b16\b/, lang);
     assert.match(copy.oraclePageReportNote, /(Rules section|seção Rules).*(pull request.*`--loop`|`--loop`.*pull request)/, lang);
@@ -232,6 +232,12 @@ test('the oracle rules walkthrough shows both test outcomes under the diff and e
     assert.match(original, /^- total = max\(0, subtotal - /, lang);
     assert.equal(mutated, '+' + original.slice(1).replace('subtotal - ', 'subtotal + '), lang);
   }
+});
+
+test('the site writes the name one way: Vibeflow', () => {
+  const files = readdirSync(join(root, 'site/src'), { recursive: true }).filter((f) => /\.(astro|ts|js)$/.test(f));
+  for (const lang of rulesLocales) assert.ok(files.includes(join('i18n', lang + '.ts')), lang);
+  assert.deepEqual(files.filter((f) => read(join('site/src', f)).includes('VibeFlow')), []);
 });
 
 test('the oracle rules page is routed and linked in both languages', () => {
