@@ -226,10 +226,10 @@ function orchestratorSection(heading) {
 test('orchestrator.md: every round is committed once it passes, by explicit path, on the confirmed feature branch, only with the OK', () => {
   const text = flatOrchestrator();
   const commits = orchestratorSection('Round commits');
-  // Every round, not only the ones below PASS, so a passing part is the next part's base.
+  // Every round, not only the ones below PASS, so the part that ended is the next part's base.
   assert.match(commits, /Every round is committed on the feature branch once it passes/, 'every round is committed once it passes');
   assert.match(commits, /the executor's or a fix round's files after the outside check, the audit's probe file before any fix, the re-audit's new probes at the end of its round/, 'what each round commits, and when');
-  assert.match(commits, /last commit of a part that passes is the next part's base/, 'a passing part is the next part\'s base');
+  assert.match(commits, /last commit of a part that ended is the next part's base/, 'the part that ended is the next part\'s base');
   // The branch is checked inside the commit step itself.
   assert.match(commits, /Confirm the current branch is the feature branch recorded in the ledger, never the default branch; on any other branch, stop and ask/, 'the branch is confirmed before every commit');
   assert.match(commits, /Read the full `git status`/, 'the full status before the commit');
@@ -275,7 +275,7 @@ test('orchestrator.md: the fix loop, the round commit and the ceiling', () => {
   const text = flatOrchestrator();
   const fix = orchestratorSection('Fix loop');
   assert.match(fix, /Write the fix briefing from the Fix template into `[^`]+`, from the report that opened the round: the initial audit or the previous re-audit \(`\.vibeflow\/audits\/<feature>-<part>-reaudit-<r - 1>\.md`\)/, 'the fix reads the report that opened its round');
-  assert.match(fix, /PASS ends the part\. Below PASS loops to step 1 within the ceiling/, 'only a PASS completes the part');
+  assert.match(fix, /PASS ends the part\. So does a verdict below PASS whose open findings are all `limit` or `follow-up`: [^.]*\. Any other verdict below PASS loops to step 1 within the ceiling/, 'only a PASS, or every open finding accepted, completes the part');
   assert.match(fix, /The outside check runs on the fix round[^.]*before the re-audit/, 'the outside check runs before the re-audit');
   assert.match(fix, /re-auditor briefing from the Re-auditor template into `[^`]+`; it passes `check-briefing\.mjs`[^.]*before the dispatch/, 'the re-auditor briefing is checked before dispatch');
   assert.match(text, /`git commit -- <paths>`/, 'commit by explicit path');
@@ -295,6 +295,21 @@ test('orchestrator.md: the fix loop, the round commit and the ceiling', () => {
   assert.doesNotMatch(text, /400k[^.]*(next fix proceeds|is noted)/, 'a round above 400k never lets the next fix go');
   assert.ok(text.includes('## Rounds'), 'the rounds table heading');
   assert.ok(orchestrator().includes('| Part | Role | Round | Started | Ended | Verdict |'), 'the rounds table columns (loop-stats contract)');
+});
+
+test('orchestrator.md: a finding is triaged by two questions before a fix, and accepting one never makes a PASS', () => {
+  const fix = orchestratorSection('Fix loop');
+  const route = /1\. Route each finding\..*?(?= 2\. Write the fix briefing)/.exec(fix)?.[0] ?? '';
+  // What stays out of the triage, so no finding of these is ever accepted by it.
+  assert.match(route, /A red test and a Critical Gate finding, which only the user's override clears, go to the fix round with no triage/, 'red tests and the gate are never triaged');
+  // The two questions, in this order, each with where its answer leads.
+  assert.match(route, /Is it reached in normal use, or can someone outside cause it \([^)]*\)\? If not, [^?]*: `limit`\. In doubt, the answer is yes\. \* When it happens, does it lose or expose data, touch money, send something, give access, stop someone's work, or leave what the spec asked not working\? Yes: `fix`\. No: `follow-up`\./, 'the two questions and the three destinations');
+  assert.match(route, /A `limit` is written in the spec [^.]*by the amendment above[^:]*: no fix, no new test, no re-audit/, 'a limit is a recorded amendment and opens nothing');
+  assert.ok(route.includes('`Triage: <part> <finding id> — <fix | limit | follow-up> — <reason, with how it is reached>`'), 'the Triage line');
+  assert.match(route, /Of the triaged findings, only `fix` goes to the fix round/, 'only fix opens the round');
+  // The verdict stays the auditor's, in the ledger and in the PR body.
+  assert.match(fix, /the rounds table keeps the report's verdict, because accepting a finding does not make it a PASS/, 'accepting is not a PASS');
+  assert.match(flat(read(`${KIT}/pr-body.md`)), /\*\*Accepted\*\* - \[<id>\] <severity> · <cause> — <what> — <limit \| follow-up> — <the reason of its `Triage:` line>/, 'the PR body lists what was accepted, and why');
 });
 
 test('orchestrator.md: the end of a round is the final marker, read with watch-round.mjs', () => {

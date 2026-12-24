@@ -55,7 +55,7 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 # <feature> · part <n> · fix <round>
 
 ## Findings to fix
-* <finding id>: fix it this way: <decision>; or leave it, because <reason>
+* <finding id>: fix it this way: <decision>
 * a probe pinned to form rather than behavior: record it in the progress file, and the re-audit decides
 
 ## Read first

@@ -265,7 +265,7 @@ test('company mode: a state probe and a probe with no catch leave the suite befo
 
 test('company mode: a red check or a red CI-environment suite restarts the ending from step 1, never straight to the push', () => {
   const text = section();
-  hasSentence(text, 'A fix round opened at step 2 or step 6 restarts the ending once its part is back at PASS: from step 1, the probes, the CI-environment suite, the body rewritten, then the push and the watch, never straight to the push.', 'the restart rule');
+  hasSentence(text, 'A fix round opened at step 2 or step 6 restarts the ending once its part ends again: from step 1, the probes, the CI-environment suite, the body rewritten, then the push and the watch, never straight to the push.', 'the restart rule');
   assert.match(step(2), /and the ending restarts as below\./, 'step 2 routes its fix round to the restart');
   assert.match(step(6), /a failure the change caused is a finding for a fix round of its part, and the ending restarts as below;/, 'step 6 routes its fix round to the restart');
   // Every sentence that leads from a re-audit or a fix round to the push goes through step 1 first.
