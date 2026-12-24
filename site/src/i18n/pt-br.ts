@@ -53,7 +53,7 @@ export default {
   pipelineFlowLabel: 'O trabalho passa por quatro portas, analyze, gen-spec, implement e audit, e fica mais ordenado a cada uma.',
 
   // Regras com oracle
-  oracleHomeTitle: 'Você aprova as regras. O VibeFlow prova que elas valem.',
+  oracleHomeTitle: 'Você aprova as regras. O Vibeflow prova que elas valem.',
   oracleHomeSubtitle: 'Revise o que o código faz sem ler linha por linha.',
   oracleHomeSpec: 'Aprove as regras na spec, que descreve o que o código deve fazer. Cada regra é uma frase com fonte e limites.',
   oracleHomeTest: 'O agente prova cada regra com um teste.',
@@ -62,7 +62,7 @@ export default {
   oracleHomeLink: 'Acompanhe uma regra do carrinho da spec ao relatório',
 
   oraclePageTitle: 'Regras com oracle',
-  oraclePageIntro: 'A IA escreve mais código do que qualquer pessoa consegue revisar linha por linha. Você aprova os comportamentos na spec, o documento que descreve o que o código deve fazer. O VibeFlow prova que cada regra aprovada vale.',
+  oraclePageIntro: 'A IA escreve mais código do que qualquer pessoa consegue revisar linha por linha. Você aprova os comportamentos na spec, o documento que descreve o que o código deve fazer. O Vibeflow prova que cada regra aprovada vale.',
   oraclePageExample: 'Acompanhe da spec ao relatório de auditoria a regra de que o total do carrinho nunca fica negativo.',
   oraclePageIndex: 'Nesta página',
   oraclePageSpecTitle: 'A regra na spec',

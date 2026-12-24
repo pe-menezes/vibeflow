@@ -53,7 +53,7 @@ export default {
   pipelineFlowLabel: 'The work goes through four gates, analyze, gen-spec, implement and audit, and comes out more ordered at each one.',
 
   // Rules with an oracle
-  oracleHomeTitle: 'You approve the rules. VibeFlow proves they hold.',
+  oracleHomeTitle: 'You approve the rules. Vibeflow proves they hold.',
   oracleHomeSubtitle: 'Review what the code does without reading it line by line.',
   oracleHomeSpec: 'Approve the rules in the spec, which describes what the code should do. Each rule is a sentence with a source and limits.',
   oracleHomeTest: 'The agent proves each rule with a test.',
@@ -62,7 +62,7 @@ export default {
   oracleHomeLink: 'Follow a cart rule from spec to report',
 
   oraclePageTitle: 'Rules with an oracle',
-  oraclePageIntro: 'AI writes more code than anyone can review line by line. You approve behaviors in the spec, the document that describes what the code should do. VibeFlow proves that each approved rule holds.',
+  oraclePageIntro: 'AI writes more code than anyone can review line by line. You approve behaviors in the spec, the document that describes what the code should do. Vibeflow proves that each approved rule holds.',
   oraclePageExample: 'Follow the rule that the cart total is never negative from the spec to the audit report.',
   oraclePageIndex: 'On this page',
   oraclePageSpecTitle: 'The rule in the spec',
