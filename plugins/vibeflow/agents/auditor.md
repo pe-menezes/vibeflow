@@ -29,6 +29,6 @@ Five lines, in the user's language:
 
 1. verdict: PASS, PARTIAL or FAIL, or BLOCKED with the stage reached
 2. findings: the count by severity (`defect`, `risk-gap`, `low`) and the ids that open a fix round
-3. probes: the probe file, its cases passing, and the full suite's score
+3. probes: the probe file, its cases passing, how many have a catch, and the full suite's score
 4. sabotage: how many, and which survived
 5. the report's path

@@ -27,12 +27,12 @@ The checks that must always run are scripts in `scripts/` (see `README.md`); the
 6. **Proof scales with risk.**
    * Red before green, run by the executor. The written exception is a hardening test, which is proven by killing a sabotage that had survived.
    * Sabotage is done only by the auditor, outside the mutation check on the code a rule covers, and only in risk code: money and totals, credentials and permissions, deleting or overwriting data, date and time boundaries. Each sabotage is undone from a copy checked by hash; `git checkout`, `restore`, `stash` and `reset` are off limits while work is uncommitted.
-   * Where the repository has a mutation tool (such as Stryker, mutmut, cargo-mutants or PIT, or the equivalent in the project's stack), it runs on the part's lines and on the functions each rule's oracle driver calls (or its example tests call), changed or not, and the project's functions they call, down to each decision the rule depends on, before the audit, and the survivors go to the auditor, who settles each as the audit workflow's step 6 says (without a tool, the auditor mutates that rule code by hand, under the same copy and hash); hand sabotage covers what the tool cannot express, such as SQL inside a string, a constant from another file or a domain rule.
+   * Where the repository has a mutation tool (such as Stryker, mutmut, cargo-mutants or PIT, or the equivalent in the project's stack), it runs on the part's lines and on the functions each rule's oracle driver calls (or its example tests call), changed or not, and the project's functions they call, down to each decision the rule depends on, before the audit and without this feature's probe files, and the survivors go to the auditor, who settles each as the audit workflow's step 6 says.
    * Every finding has a severity: `defect`, `risk-gap` or `low`. Only the first two open a fix round; a `low` finding becomes a follow-up item. A differential oracle is used when a reference implementation exists.
    * A red gate gets fixed, never recalibrated: no raised baseline, no `skip`, no loosened assertion. The one skip the loop writes is the auditor's, on a probe of an open finding and naming it (audit, step 7): that probe was never green, and the fix that closes the finding removes the marker. A test that compares the real clock does not enter. When quota runs short, the work pauses and the proof stays as strong.
 
-7. **Behavior probes join the suite; state probes stay in the report.**
-   * A state probe pins the repository instead of a behavior: a diff against the base, the list of files touched, today's version, a sentence of a document, "still pending", a line number, the real clock. It stays out of the test suite, and `check-probes.mjs` lists the suspects before the PR.
+7. **A probe stays in the suite only for a defect it caught; the report keeps the rest** (pruning rule, below).
+   * A state probe pins the repository instead of a behavior: a diff against the base, today's version, a sentence of a document, a line number, the real clock. It never enters the suite, and `check-probes.mjs` lists the suspects.
    * A probe pins by content. The executor does not shape code to please a probe; it records the conflict and the re-audit decides.
    * An old probe that the part makes false (a defect now fixed, a sentence rewritten) is rewritten only with written permission in the briefing, by the fact and with equal strength.
    * A rule over a space of inputs (a date window, an amount, a time zone) goes in the spec's `Rules:` field with its id `R<n>`, and is proven as the implement workflow says in its phase 4: by an oracle test where the repository has a property-testing library (such as fast-check, Hypothesis, jqwik, FsCheck or proptest, or the equivalent in the project's stack), by example tests that cite the id where it has none.
@@ -61,8 +61,12 @@ Signals to measure when the user asks for a review: new lines and principles per
 
 ## Pruning rule for audit probes
 
-The suite grows with every audit, because probes become tests. Three gates keep it honest:
+The probe file runs with the suite during the part, because that makes the re-audit cheap. Before the PR opens, a probe stays only for its catch:
 
-* On entry, each probe answers in the report: which contract it protects, which plausible regression breaks it, and why the executor's tests do not catch it. A probe without the three answers stays in the report.
-* Before the PR, `check-probes.mjs <repo> --base <default branch>`; a state probe leaves the suite before the PR opens.
-* The next part that touches the module has its auditor list the old probes that duplicate an executor test or pin state; they leave in the same PR, with the reason in the report. The size of the audit probe folder is part of the front's measurement.
+* A catch: the probe went red on a real defect of the delivered code, or on a planted one (a sabotage or a mutant) in risk code or code a rule covers, and no other test, the fix's own included, catches that defect. The auditor quotes the case, what broke and the output on the probe's report line. A probe that only confirmed the code has none.
+* Every other probe leaves the suite, and its report line is its record. Of two that catch the same defect, one stays.
+* One that stays moves to the test file of its module, where it fits, as an ordinary test without the probe marker.
+* A probe of an open finding stays under its expected-failure marker, because it reproduces a real defect.
+* Old probes that duplicate a test or pin state are listed, with the reason, by the auditor of the next part that touches their module, and leave in the same PR.
+
+After a standalone audit with `--probes`, the user applies this rule.

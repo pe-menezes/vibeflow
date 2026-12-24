@@ -1,8 +1,8 @@
 # Briefing templates
 
-One briefing per round, in a file: `.vibeflow/briefings/<feature>-<part>-<role>[-<n>].md`, with the role `executor`, `fix`, `auditor` or `reauditor` in the name and the round number for fix and re-audit rounds. Before the dispatch it passes `scripts/check-briefing.mjs <file>`, which reads the required sections from the templates below, so a section renamed here is renamed for the check too. An auditor briefing also passes `--pair <executor briefing>`: every criterion the auditor will check is in the executor's "Done when".
+One briefing per round, in a file: `.vibeflow/briefings/<feature>-<part>-<role>[-<n>].md`, with the role `executor`, `fix`, `auditor` or `reauditor` in the name and the round number for fix and re-audit rounds. Before the dispatch it passes `scripts/check-briefing.mjs <file>`, which reads the required sections from the templates below, so a section renamed here is renamed for the check too.
 
-A briefing points at rules ("loop principle 7", from `principles.md`) and at the project knowledge in `.vibeflow/`; it writes only what belongs to the round. Placeholders are in angle brackets.
+A briefing points at rules and project knowledge, and writes only what belongs to the round (loop principle 2). Placeholders are in angle brackets.
 
 In a project with no knowledge base (the preflight's `[attention] knowledge base: none` line), the "project knowledge" item of every template below is `* project knowledge: none in this project (analyze has not run)`, and the briefing names no path of the knowledge base under `.vibeflow/` (`index.md`, `conventions.md`, `decisions.md`, `patterns/`), because `check-briefing.mjs` stops on a knowledge file that does not exist: the auditor's first `Read first` item drops `.vibeflow/index.md` and keeps the spec and the progress file. The round then reads the spec and the code, and the audit report says so in its `Knowledge base:` line.
 
@@ -104,12 +104,12 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 
 ## Risk and sabotage
 * risk code of this part: <paths, from the spec's "Risk code:" line, or inferred from the four categories and said so>
-* sabotage only there, outside the mutation check on the code a rule covers (next item), each undone from a copy checked by hash; each sabotage runs only the tests of its code, and the full suite runs once at the end
+* sabotage only there, outside the mutation check on the code a rule covers (next item), each undone from a copy checked by hash
 * rules of this part: <list each rule id `R<n>` with the functions its oracle driver calls (or its example tests call) and the project's functions they call, down to each decision the rule depends on>, or `none` when the part has no rules. These ids scope item D and the mutation check in step 6 of the audit.
-* <if the repository has a mutation tool: its report of survivors on the part's lines and on the functions the rules cover>
+* <if the repository has a mutation tool: its report of survivors on the part's lines and on the functions the rules cover, run without this feature's probe files>
 
 ## Probes
-* in one new test file written like the project's tests (their folder, a name their runner picks up, their framework), with the marker `vibeflow-probe: <feature>-<part>` in a comment; behavior only, pinned by content, each with the three answers of the pruning rule
+* in one new test file written like the project's tests (their folder, a name their runner picks up, their framework), with the marker `vibeflow-probe: <feature>-<part>` in a comment; behavior only, pinned by content, each with its three answers and its catch in the report (pruning rule of `principles.md`)
 * a state probe stays in the report
 * <if the part makes an old probe false: permission to rewrite `<file::case>`, by the fact and with equal strength, with before and after in the report>
 
@@ -128,6 +128,7 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 
 ## What to re-audit
 * open findings: <finding ids>, and the fix decision for each
+* <each audit probe that went red in the outside check: the case, what broke and the output (measured HH:MM by `<command>`)>
 
 ## Read first
 * the audit report, the fix briefing, the progress file and the spec: `.vibeflow/specs/<spec file>`
@@ -143,5 +144,5 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 
 ## Delivery
 * `.vibeflow/audits/<feature>-<part>-reaudit-<n>.md` with `Round: reaudit <n>`: each finding closed or still open, with its proof; any new defect in the fix diff; the verdict; the line `Stage: final` when done
-* Carry every line of the previous report's `### Rules` into this report's `### Rules`. Update the lines for the rules re-checked and keep the other lines as written.
+* Carry every line of the previous report's `### Rules` and `### Probes` into this report. Update the lines for what was re-checked and keep the other lines as written.
 ```
