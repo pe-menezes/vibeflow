@@ -1,6 +1,6 @@
 // Audit probes for the 1.20.1 release (vibeflow-release-1201, part 1): the
 // version numbers and the changelog entry. The plugin side is already held by
-// test/audit/vibeflow-leitura-4.probes.test.mjs (newest CHANGELOG entry ==
+// test/audit/changelog-version.probes.test.mjs (newest CHANGELOG entry ==
 // every manifest); nothing holds the CLI version the newest entry names to the
 // CLI this tree would publish.
 import { test } from 'node:test';

@@ -2,9 +2,9 @@
 // Audit probes for the 1.22.0 release (vibeflow-agnostico, the cut): a rule of
 // CHANGELOG.md's content that the release probes before this one do not hold.
 // Already held elsewhere, and not repeated here: entry order and one entry per
-// version and the [#N] links (release-1210.probes), the CLI version the newest
-// entry names (release-1201.probes), the newest entry's version against every
-// manifest (vibeflow-leitura-4.probes). Each probe runs its check on the file
+// version and the [#N] links (changelog-shape.probes), the CLI version the newest
+// entry names (changelog-cli-version.probes), the newest entry's version against every
+// manifest (changelog-version.probes). Each probe runs its check on the file
 // and on a copy with the regression it guards against, so it shows it bites
 // without touching the tree.
 import { test } from 'node:test';

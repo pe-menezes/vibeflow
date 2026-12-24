@@ -1,7 +1,7 @@
 // Audit probes for vibeflow-import, part 2 (teach --from). Each probe pins a
 // behavior of the import contract (I1 naming, discovery counts, what the
 // import may write or delete) in every edition of the teach workflow. Run with
-// `node --test test/audit/vibeflow-import-2.probes.test.mjs`.
+// `node --test test/audit/import-teach.probes.test.mjs`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

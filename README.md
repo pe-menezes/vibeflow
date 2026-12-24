@@ -1,14 +1,37 @@
-# Vibeflow
+<p align="center">
+  <a href="https://vibeflow.run">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/assets/logo-dark-still.svg">
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/logo-light-still.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+      <img src="docs/assets/logo-light.svg" width="838" alt="Vibeflow">
+    </picture>
+  </a>
+</p>
 
-[![npm version](https://img.shields.io/npm/v/setup-vibeflow)](https://www.npmjs.com/package/setup-vibeflow)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Website](https://img.shields.io/badge/vibeflow.run-docs%20%26%20examples-8A2BE2)](https://vibeflow.run)
+<p align="center">
+  <strong>Spec-driven development for AI agents</strong><br>
+  You write the spec, the agent builds inside it, and an audit checks the result.
+</p>
 
-### Stop vibe-coding blind. Spec it, then ship it.
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#your-first-feature">Your first feature</a> ·
+  <a href="docs/example/">A real run</a> ·
+  <a href="https://vibeflow.run">Website</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/pe-menezes/vibeflow/actions/workflows/validate-distributions.yml"><img src="https://img.shields.io/github/actions/workflow/status/pe-menezes/vibeflow/validate-distributions.yml?branch=main&amp;label=tests" alt="Tests on main"></a>
+  <a href="https://github.com/pe-menezes/vibeflow/releases/latest"><img src="https://img.shields.io/github/v/release/pe-menezes/vibeflow?label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+</p>
 
 AI agents write code fast. Without a spec, they write the **wrong** code fast, and then they grade their own work. Vibeflow gives the agent you already use three things: a spec you read before any code exists, limits while it writes, and an audit that checks the result against that spec.
 
 It is a set of prompts and a few Node.js scripts. There is no service and no account. It runs inside Claude Code, Codex, Cursor, GitHub Copilot, OpenCode and Hermes Agent.
+
+**What the audit caught in [a real run](docs/example/).** The task was a due date. The code was right, its 14 tests passed, and the verdict was still PARTIAL: take one letter out of the date check and every test still passes in São Paulo, while in Tokyo valid dates are refused. The report wrote the missing test, and with its gaps closed the second audit gave PASS.
 
 ## Install
 
@@ -21,40 +44,47 @@ It is a set of prompts and a few Node.js scripts. There is no service and no acc
 | **OpenCode** | `npx setup-vibeflow@latest --opencode` |
 | **Hermes Agent** | `hermes plugins install pe-menezes/vibeflow/plugins/vibeflow`<br>`hermes plugins enable vibeflow` |
 
-Claude Desktop, older Claude Code, the Hermes scan, updates and removal: [docs/install.md](docs/install.md).
-
-`npx setup-vibeflow` downloads every file from the latest release, all of it before the first write, so a failed download leaves the project as it was, and records the version in `.vibeflow/install.json`. Rerun without `--force`, it says what is installed; [what the installer does](docs/install.md#what-the-installer-does).
+Claude Desktop, older Claude Code, the Hermes scan, updates and removal are in [docs/install.md](docs/install.md), with [what the `npx` installer writes](docs/install.md#what-the-installer-does) into a project.
 
 ## Your first feature
 
 ```
-/vibeflow:analyze                             reads the codebase into .vibeflow/, once per project
-/vibeflow:gen-spec "due dates on tasks"       writes the spec: what done means, what stays out
-/vibeflow:implement .vibeflow/specs/<name>.md writes the code and tests within the spec's limits
-/vibeflow:audit .vibeflow/specs/<name>.md     checks the diff against the spec: PASS, PARTIAL or FAIL
+/vibeflow:analyze                              # reads the codebase, once per project
+/vibeflow:gen-spec "due dates on tasks"        # writes the spec: what done means, what stays out
+/vibeflow:implement .vibeflow/specs/<name>.md  # writes code and tests within the spec's limits
+/vibeflow:audit .vibeflow/specs/<name>.md      # checks the diff: PASS, PARTIAL or FAIL
 ```
 
 That is Claude Code's spelling. Cursor, Copilot and OpenCode use `/vibeflow-analyze`; in Codex and Hermes, ask in plain words: "analyze this project with Vibeflow".
 
-Read the spec before you run `implement`. It is the cheapest place to catch a wrong assumption.
+Read the spec before you run `implement`. It is the cheapest place to catch a wrong assumption. Run `audit` in a new session, one that did not write the code. The report's `Independence` line records it.
 
-On PARTIAL or FAIL, the audit report ends with an incremental prompt pack that covers only the gaps: have your agent apply it, then run `audit` again.
-
-A spec can carry `Rules:`, promises the code keeps in every case. `implement` proves them with oracle tests, which check the code's results against a simple model of the answer, or, when the project has no property-testing library, with example tests that cite the rule's id. Inside the loop, or run by hand with `--probes`, `audit` also runs a mutation check: small wrong changes to that code, each one a test must catch. [More on rules](https://vibeflow.run/en/oracle-rules).
+On PARTIAL or FAIL, the report ends with a prompt pack that covers only the gaps: have your agent apply it, then run `audit` again.
 
 ## What you get
 
-One real run, kept whole in [docs/example/](docs/example/). The request: tasks get an optional due date, and a day that does not exist, such as 2026-02-30, is refused. Part of the spec that `gen-spec` wrote, with `...` where lines are left out:
+The spec and the first audit of one real run, cut to fit. The words are the run's; the highlight is ours. The whole run, from the request to the second audit, is in [docs/example/](docs/example/).
+
+<p align="center">
+  <a href="docs/example/">
+    <picture>
+      <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/assets/example-dark-narrow.png">
+      <source media="(max-width: 600px)" srcset="docs/assets/example-light-narrow.png">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/example-dark.png">
+      <img src="docs/assets/example-light.png" width="838" alt="Two documents side by side. The spec, written before any code, says which dates are accepted, which are refused and what stays out. The audit, written after the code, reports 14 tests passing and the verdict PARTIAL, because no test sets a time zone.">
+    </picture>
+  </a>
+</p>
+
+<details>
+<summary>Read more of both as text</summary>
+
+From the spec, with `...` where lines are left out:
 
 ```
 ## Objective
 
 A task can be created with an optional due date, a calendar day such as `2026-03-10`, and a day that does not exist is refused with nothing saved.
-...
-1. `createTask` accepts an existing day and refuses anything else — new tests in `test/createTask.test.js` pass.
-   Scenarios:
-   WHEN `dueDate` is `'2026-03-10'` THE SYSTEM SHALL return `ok` with `data.dueDate` equal to `'2026-03-10'`
-   WHEN `dueDate` is `'2026-02-30'` THE SYSTEM SHALL return `INVALID_INPUT`
 ...
 2. A refused due date saves nothing — a new test in `test/createTask.test.js` passes, comparing `listTasks()` before and after the call.
    Rules:
@@ -68,16 +98,18 @@ A task can be created with an optional due date, a calendar day such as `2026-03
 - Filtering or sorting by due date in `listTasks`; overdue status, reminders and recurrence.
 ```
 
-Part of the first audit, which found the code right and two guards without a test:
+From the first audit:
 
 ```
 **Verdict: PARTIAL**
 Rows applied: an open `defect` or `risk-gap` (F1, F2)
+
+The code is correct in every scenario tried. Two guards in the date check have no test that would fail if they were removed.
 ...
 - [F2] risk-gap · proof · confidence high — no test sets a time zone, so the UTC guard is only proven on machines east of UTC. Without the `Z`, the suite still passes in UTC and on this machine (UTC-3), and fails in Asia/Tokyo, where valid days would be refused — evidence: src/validate.js:36 — probe: report only
 ```
 
-A session applied the report's prompt pack to the tests, and the second audit gave PASS.
+</details>
 
 ## Commands
 
@@ -100,28 +132,34 @@ Flags and details: [command reference](https://vibeflow.run/en/commands).
 
 A change you can describe in two sentences needs no spec: ask your agent, or use `quick`. The pipeline costs more time and tokens than a direct request. It is for work where a wrong assumption is expensive.
 
-## What goes into git
+## Going further
 
-`analyze` writes `.vibeflow/.gitignore`, which versions the knowledge base and leaves out each feature's PRDs, specs, audits and review packages.
+**Rules.** A spec can carry `Rules:`, promises the code keeps in every case. `implement` proves them with oracle tests, which check the code's results against a simple model of the answer, or, when the project has no property-testing library, with example tests that cite the rule's id. Inside the loop, or run by hand with `--probes`, `audit` also runs a mutation check: small wrong changes to that code, each one a test must catch. [More on rules](https://vibeflow.run/en/oracle-rules).
 
-* **The repository is yours, or your team uses Vibeflow:** `git add .vibeflow`. Install Cursor, Copilot or OpenCode with `--team`, so the installer does not ignore the folder.
-* **Your team has not adopted Vibeflow:** `echo '.vibeflow/' >> .git/info/exclude` keeps the folder out, and no shared file changes.
+**The execution loop.** `implement --loop` splits the work between sessions that cannot grade themselves: one orchestrates, a fresh one writes each part, another audits it, with up to two rounds of fixes, and a third only with your OK. It ends in a pull request carrying the evidence (off GitHub, a pushed branch and a body file) and never merges or deploys. It is off by default. [More on the loop](docs/loop.md).
 
-[More on git](docs/install.md#what-goes-into-git).
+**What goes into git.** If the repository is yours, or your team uses Vibeflow, `git add .vibeflow` commits the knowledge base and leaves each feature's specs and audits out; install Cursor, Copilot or OpenCode with `--team`. If your team has not adopted it, `echo '.vibeflow/' >> .git/info/exclude` keeps the whole folder out and changes no shared file. [More on git](docs/install.md#what-goes-into-git).
 
-## The execution loop
+## How it is tested
 
-`implement --loop` splits the work between sessions that cannot grade themselves: one orchestrates, a fresh one writes each part, another audits it, with up to two rounds of fixes, and a third only with your OK. It ends in a pull request carrying the evidence (off GitHub, a pushed branch and a body file) and never merges or deploys. Off by default; requirements and setup in [docs/loop.md](docs/loop.md).
+Every pull request runs more than 2,400 tests, with no dependencies, over the scripts, the installer, the site and the rules each prompt has to keep. A test marked `todo` describes a known gap.
 
-## Tested on
+The prompts are measured with real models too, on projects with planted defects. On 15 planted cases, v1.25.0's `audit` gave the expected verdict in 21 of 21 runs with Claude Opus 5.6 and in 20 of 21 with Claude Haiku 5.5. The [changelog](CHANGELOG.md) has the other measurements, and says when a version was not measured.
 
-macOS and Linux (the kit's scripts and the test suite); Windows has not been measured. Node.js 18 or newer.
-
-The prompts are written for current frontier models ([style guide](proposals/unhobbling-style.md)). A command that misbehaves on an older model is worth an issue.
+Vibeflow runs on macOS and Linux with Node.js 18 or newer; Windows has not been measured. The prompts are written for current frontier models ([style guide](proposals/unhobbling-style.md)), and a command that misbehaves on an older one is worth an issue.
 
 ## Documentation
 
-[vibeflow.run](https://vibeflow.run) (command reference and examples), [MANUAL.md](MANUAL.md) (in Portuguese), [docs/](docs/), [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md).
+- [vibeflow.run](https://vibeflow.run): command reference and examples, in English and Portuguese
+- [docs/install.md](docs/install.md): installing, updating and removing, per agent
+- [docs/loop.md](docs/loop.md): the execution loop
+- [docs/example/](docs/example/): one run, from the request to the second audit
+- [MANUAL.md](MANUAL.md): the whole method, in Portuguese
+- [CHANGELOG.md](CHANGELOG.md): what changed in each version
+
+## Contributing
+
+Bug reports, questions and ideas are welcome in the [issues](https://github.com/pe-menezes/vibeflow/issues). [CONTRIBUTING.md](CONTRIBUTING.md) has the project map, how to run the tests and how a change reaches the six agents. For a vulnerability, follow [SECURITY.md](SECURITY.md).
 
 ## License
 
