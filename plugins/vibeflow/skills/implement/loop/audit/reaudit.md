@@ -30,4 +30,4 @@ the receipt rule of step 2, the stage
 rule with five stages (`1/5 package`, `2/5 critical-gate`, `3/5 tests`,
 `4/5 findings`, `5/5 new defects`) and the same verdict table. Carry the previous report's
 `### Rules` and `### Probes` lines into the new one, updated for what you re-checked.
-When the fix's own test catches the defect, the probe's line becomes `catch: none`.
+When a test other than the probe catches its defect, the probe's line becomes `catch: none`.
