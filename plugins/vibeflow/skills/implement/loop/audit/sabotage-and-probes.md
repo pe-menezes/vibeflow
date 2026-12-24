@@ -65,8 +65,7 @@ restore.
      Linux, a new folder under the user's `TEMP` folder on Windows), never to
      `.vibeflow/` or any other folder of the project, so no `git add` reaches
      it. `git checkout`, `git restore`, `git stash` and `git reset` are
-     forbidden while work is uncommitted, because they throw away the
-     implementer's work.
+     forbidden while work is uncommitted, because they throw it away.
    - Before applying a sabotage, write it into the report under
      `### Sabotage` as in progress: the file and line, the wrong change, the
      path of its copy in that temporary folder, and the copy's hash. Once the
@@ -79,14 +78,13 @@ restore.
    - Each sabotage runs only the tests of that code; the full suite runs once
      at the end, after the last restore. A sabotage that only a probe of this
      feature kills, an earlier part's included, survived, and is that probe's
-     catch.
+     catch: write it on the probe's own line under this report's `### Probes`.
    - A survivor is a proof gap: a `risk-gap` finding, unless a probe kills
      it outside code a rule covers. In code a rule covers, your probe does not
      close it: only extending the rule's proof in a fix round does (an action
      sequence that reaches the change, an observation that sees it, or a new
      rule), so it is never `closed-by-probe` and holds the verdict below PASS;
-     your example probe may enter as the probe of that open finding, marked
-     and named as step 7 says. List every sabotage and every survivor under `### Sabotage`; with no
+     your example probe may enter as that open finding's probe (step 7). List every sabotage and every survivor under `### Sabotage`; with no
      risk code in the diff and no rule in scope, say so and skip the stage.
 
 7. **Probes** (`7/7 probes`). Behavior probes go in one new test file for
@@ -108,7 +106,7 @@ restore.
      before the final stage; it finds the probe file by its marker. The report states how many probe files it read, from its
      summary line. Its exit 1 means suspects only when that summary lists
      them; any other exit is an error, quoted as such. Each suspect leaves the probe file or is rewritten to pin behavior. When the script cannot run,
-     check the probe file against the state list above by reading it.
+     check the probe file against the state list above.
    - Old audit probes of the same module that duplicate implementer tests or
      pin state go under `### Probes`, recommended for removal with the reason.
 

@@ -2,9 +2,8 @@
 
 The steps and sections named here are the audit workflow's. `<kit>` is the loop kit's folder, the parent of the folder that holds this file.
 
-A re-audit checks one fix round against the audit it answers. Here `<n>` is
-the fix round (the briefing's number; standalone, one more than the re-audit
-reports already there).
+Here `<n>` is the fix round (the briefing's number; standalone, one more than
+the re-audit reports already there).
 
 1. Read the audit report, its open findings and, when there is one, the fix
    round's section of the progress file.
@@ -20,7 +19,7 @@ reports already there).
    diff only, with cause `fix` when the fix introduced them. A probe still under its skip or expected-failure marker is no proof that its finding closed: run it without the marker, and the finding closes only when it passes. It appends its
    new probes to the audit's probe file (a new file after the pruning). A standalone re-audit follows the
    `--probes` rule of a standalone audit. Before the first sabotage or probe,
-   read `<kit>/audit/sabotage-and-probes.md` whole: its rules hold here.
+   read `<kit>/audit/sabotage-and-probes.md` whole.
 5. Do a full audit only when the fix left the findings' scope, saying why
    (it changed code no finding pointed at).
 
@@ -31,3 +30,4 @@ the receipt rule of step 2, the stage
 rule with five stages (`1/5 package`, `2/5 critical-gate`, `3/5 tests`,
 `4/5 findings`, `5/5 new defects`) and the same verdict table. Carry the previous report's
 `### Rules` and `### Probes` lines into the new one, updated for what you re-checked.
+When the fix's own test catches the defect, the probe's line becomes `catch: none`.

@@ -259,6 +259,8 @@ test('orchestrator.md: a red outside check goes back to a fresh executor session
   assert.match(check, /A red suite or type check sends the round back to a fresh executor session with the failure/, 'red goes back to the executor');
   assert.match(check, /another `executor` row of round 0[^.]*at most once; a second red check stops the part and asks the user/, 'once, then the user');
   assert.match(check, /not a fix round and calls no `--reaudit`: the audit always reads a round that passed the outside check, and every fix round follows an audit or re-audit report/, 'not a fix round, no re-audit');
+  assert.ok(check.includes("An audit probe that goes red here caught a real defect: record the case, what broke and the output in the ledger and in the facts of the next auditor or re-auditor briefing. That session judges the catch and writes it under its report's `### Probes`."), 'a probe red here reaches the session that judges its catch');
+  assert.match(flat(read(`${KIT}/briefings.md`)), /## What to re-audit [^#]*each audit probe that went red in the outside check: the case, what broke and the output/, 'the re-auditor template has its place');
   assert.doesNotMatch(flatOrchestrator(), /becomes a fix round with the failure/, 'a red check never becomes a fix round');
 });
 
