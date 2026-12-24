@@ -1,8 +1,8 @@
 # Briefing templates
 
-One briefing per round, in a file: `.vibeflow/briefings/<feature>-<part>-<role>[-<n>].md`, with the role `executor`, `fix`, `auditor` or `reauditor` in the name and the round number for fix and re-audit rounds. Before the dispatch it passes `scripts/check-briefing.mjs <file>`, which reads the required sections from the templates below, so a section renamed here is renamed for the check too. An auditor briefing also passes `--pair <executor briefing>`: every criterion the auditor will check is in the executor's "Done when".
+One briefing per round, in a file: `.vibeflow/briefings/<feature>-<part>-<role>[-<n>].md`, with the role `executor`, `fix`, `auditor` or `reauditor` in the name and the round number for fix and re-audit rounds. Before the dispatch it passes `scripts/check-briefing.mjs <file>`, which reads the required sections from the templates below, so a section renamed here is renamed for the check too.
 
-A briefing points at rules ("loop principle 7", from `principles.md`) and at the project knowledge in `.vibeflow/`; it writes only what belongs to the round. Placeholders are in angle brackets.
+A briefing points at rules and project knowledge, and writes only what belongs to the round (loop principle 2). Placeholders are in angle brackets.
 
 In a project with no knowledge base (the preflight's `[attention] knowledge base: none` line), the "project knowledge" item of every template below is `* project knowledge: none in this project (analyze has not run)`, and the briefing names no path of the knowledge base under `.vibeflow/` (`index.md`, `conventions.md`, `decisions.md`, `patterns/`), because `check-briefing.mjs` stops on a knowledge file that does not exist: the auditor's first `Read first` item drops `.vibeflow/index.md` and keeps the spec and the progress file. The round then reads the spec and the code, and the audit report says so in its `Knowledge base:` line.
 
@@ -128,6 +128,7 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 
 ## What to re-audit
 * open findings: <finding ids>, and the fix decision for each
+* <each audit probe that went red in the outside check: the case, what broke and the output (measured HH:MM by `<command>`)>
 
 ## Read first
 * the audit report, the fix briefing, the progress file and the spec: `.vibeflow/specs/<spec file>`

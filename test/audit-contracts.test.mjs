@@ -467,8 +467,8 @@ test('a probe stays in the suite only for its catch, by the rule principles.md s
       `${edition}: the three answers`);
     assert.match(content, /quotes its catch or says `none` \(pruning rule of the kit's `principles\.md`\)/, `${edition}: each probe quotes its catch, and points at the rule`);
     assert.match(content, /because: <\.\.\.> — catch: <finding or sabotage, what broke, output> \| none/, `${edition}: the catch has its place on the report line`);
-    assert.match(content, /A sabotage that only a probe of this feature kills, an earlier part's included, survived, and is that probe's catch\./, `${edition}: a kill that leaves with the probe is not a kill of the suite`);
-    assert.match(content, /Carry the previous report's `### Rules` and `### Probes` lines into the new one/, `${edition}: the re-audit carries the catches`);
+    assert.match(content, /A sabotage that only a probe of this feature kills, an earlier part's included, survived, and is that probe's catch: write it on the probe's own line under this report's `### Probes`\./, `${edition}: a kill that leaves with the probe is not a kill of the suite, and its catch has a line in this report`);
+    assert.match(content, /Carry the previous report's `### Rules` and `### Probes` lines into the new one, updated for what you re-checked\. When the fix's own test catches the defect, the probe's line becomes `catch: none`\./, `${edition}: the re-audit carries the catches, and drops one the fix's test took over`);
     assert.match(content, /state probe[^.]*stays? in the report/i, `${edition}: state probes stay in the report`);
     assert.match(content, /diff against the base, today's version, a doc sentence, a line number, the real clock/,
       `${edition}: what a state probe pins`);
