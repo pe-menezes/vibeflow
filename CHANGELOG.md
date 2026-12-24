@@ -1,6 +1,6 @@
 # Changelog
 
-### Unreleased
+### v1.27.0 (2026-12-24)
 
 `discover` now ends with the behaviors the first version promises, confirmed by you in plain language, and `gen-spec` turns each one into a rule, a scenario or a check of the spec.
 
@@ -17,16 +17,15 @@ In `implement --loop`, a finding of the audit no longer opens a fix round by its
 - **Accepting a finding does not make a PASS** ([#88](https://github.com/pe-menezes/vibeflow/pull/88)): a part also ends when every open finding of its last report was accepted. The rounds table and the pull request's body keep the report's verdict, and the body lists each accepted finding with its reason.
 - **The auditor says how each finding is reached** ([#88](https://github.com/pe-menezes/vibeflow/pull/88)): in normal use, by someone outside, or only by editing by hand. It lowers no severity and leaves nothing out of the report.
 - **The probe of a finding accepted as a `limit` leaves the suite** ([#88](https://github.com/pe-menezes/vibeflow/pull/88)).
-- The verdict table and the severities of `audit` are the same, in every edition. The loop lives in the shared plugin, and OpenCode runs the same skill; Cursor and Copilot have no loop and did not change.
-- **Documentation**: `MANUAL.md` and the site describe the triage's place in the loop.
+- The verdict table and the severities of `audit` are the same, in every edition. The triage lives in the loop of the shared plugin, which OpenCode runs too; Cursor and Copilot have no loop.
 - The word ceilings of `discover` and `gen-spec` go up in the three editions to fit the two additions (`test/skill-size.test.mjs`, [#87](https://github.com/pe-menezes/vibeflow/pull/87)).
 - All 3 editions updated (shared plugin, Cursor, Copilot) for [#87](https://github.com/pe-menezes/vibeflow/pull/87); OpenCode runs the shared skill.
-- **Documentation**: `MANUAL.md` describes the section and how `gen-spec` reads it.
+- **Documentation**: `MANUAL.md` describes the `## Behaviors` section, how `gen-spec` reads it, and the triage; the site says when the loop opens the pull request.
 
 **Known limits**
 
 - `stats` shows a part that ended with accepted findings as "no PASS yet" and leaves its clock out of the median ([#88](https://github.com/pe-menezes/vibeflow/pull/88)).
-- This version was not measured with a model: tests hold the text of the rule, and how closely a model follows it in a real loop is not known ([#88](https://github.com/pe-menezes/vibeflow/pull/88)).
+- The triage was not measured with a model: tests hold the text of the rule, and how closely a model follows it in a real loop is not known ([#88](https://github.com/pe-menezes/vibeflow/pull/88)).
 
 ### v1.26.0 (2026-12-24)
 
