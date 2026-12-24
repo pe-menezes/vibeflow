@@ -64,7 +64,7 @@ export function readStrings(source) {
   return strings;
 }
 
-// The stroke of the mark: the d attribute of the path in favicon.svg.
+// The mark: the d attribute of the path in favicon.svg.
 export function readMark(svg) {
   const found = /<path d="([^"]+)"/.exec(svg);
   if (!found) throw new Error('favicon.svg has no path');
@@ -224,7 +224,7 @@ export function buildOgHtml({ content, palette: c, mark, fonts }) {
   .top { position: absolute; top: 76px; left: ${margin}px; right: ${margin}px; display: flex; align-items: center; justify-content: space-between; }
   .brand { display: flex; align-items: center; gap: 18px; font-size: 40px; font-weight: 600; letter-spacing: -0.02em; }
   .brand svg { width: 60px; height: 60px; }
-  .brand path { fill: none; stroke: ${c.accent}; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+  .brand path { fill: ${c.accent}; }
   .domain { font-family: 'JetBrains Mono', monospace; font-size: 24px; letter-spacing: 0.06em; color: ${c.ink3}; }
   h1 { position: absolute; top: 196px; left: ${margin}px; font-family: Newsreader, serif; font-weight: 400; font-size: 132px; line-height: 0.98; letter-spacing: -0.032em; }
   h1 em { font-style: italic; }
@@ -256,8 +256,8 @@ export function buildIconHtml(size, { palette: c, mark }) {
   return `<!doctype html><meta charset="utf-8"><style>
   html, body { margin: 0; width: ${size}px; height: ${size}px; overflow: hidden; background: transparent; }
   div { width: 100%; height: 100%; border-radius: ${radius}px; background: ${c.accent}; display: grid; place-items: center; }
-  svg { width: 74%; height: 74%; }
-  path { fill: none; stroke: ${c.accentInk}; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+  svg { width: 87%; height: 87%; }
+  path { fill: ${c.accentInk}; }
   </style><div><svg viewBox="0 0 32 32"><path d="${mark}"/></svg></div>`;
 }
 
