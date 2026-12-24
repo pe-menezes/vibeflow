@@ -77,7 +77,13 @@ the plugin.
    your job is translating them into technical decisions, binary DoD checks,
    and applicable patterns. Anything else is a feature description. When the
    PRD has a `## Clarifications` section, carry its entries into the spec's own
-   `## Clarifications`, so the answers travel with the contract.
+   `## Clarifications`, so the answers travel with the contract. When it has a
+   `## Behaviors` section, the user confirmed each line there, and each one in
+   this spec's scope reaches the DoD: as a rule when it predicts a new case,
+   with `Source: the PRD, section "Behaviors"` and what it does not promise
+   under `Limits:`; otherwise as a scenario or a check. Keep the promise as
+   confirmed: a rule that says more or less than the line is a new decision,
+   and you ask. Name in your reply each behavior that no check covers.
 2. Load context from `.vibeflow/` when the knowledge base is `present`:
    - `index.md` — project context. Its `Suggested budget: ≤ N` line is this
      spec's budget; without it, ≤6 files.
@@ -179,7 +185,7 @@ questions about the failures, then generate with the answers. One round only.
      WHEN the id is unknown THE SYSTEM SHALL return not-found and change nothing
      Rules:
      - R1 For every sequence of creates and deletes, the store holds exactly the tasks created and not yet deleted.
-       Source: the PRD, section "Deleting a task"
+       Source: the PRD, section "Behaviors"
        Limits: says nothing about the order in which the store lists the tasks
   ```
 - **Scope** — What's in.

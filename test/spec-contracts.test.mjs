@@ -122,6 +122,41 @@ test('gen-spec self-checks the draft before saving, one round of at most 2 quest
   });
 });
 
+// A PRD line under Behaviors becomes the written source of a rule, so the two
+// sides are held together: discover lets in only what the user confirmed, and
+// gen-spec neither drops a behavior nor changes its promise in silence.
+test('discover puts only confirmed behaviors in the PRD, in plain language', () => {
+  forEachEdition('discover', (content, label, raw) => {
+    const template = fenceAfter(raw, '## PRD generation');
+    assert.match(template, /^## Behaviors$/m, `${label}: PRD template has Behaviors`);
+    assert.ok(template.indexOf('## Anti-scope') < template.indexOf('## Behaviors')
+      && template.indexOf('## Behaviors') < template.indexOf('## Open Questions'),
+      `${label}: Behaviors after the scope and before Open Questions`);
+    assert.match(template, /Edges:[\s\S]*Does not promise:/, `${label}: each line carries its edges and its limit`);
+    const language = flat(section(raw, '## Language'));
+    assert.match(language, /`## Behaviors` heading/, `${label}: the heading stays in English`);
+    const dialogue = flat(section(raw, '## Dialogue flow'));
+    assert.match(dialogue, /edge they have not decided goes as a question/i, `${label}: an open edge is asked`);
+    assert.match(dialogue, /user confirms, fixes or drops each one before the PRD/i, `${label}: confirmed before the PRD`);
+    const quick = flat(section(raw, '## Clarity evaluation (fast-track)'));
+    assert.match(quick, /behaviors list below goes with the summary/i, `${label}: the quick round shows the list too`);
+    const generation = flat(section(raw, '## PRD generation'));
+    assert.match(generation, /holds only what the user stated or confirmed/i, `${label}: no guess in the section`);
+    assert.match(generation, /the rest goes under `## Open Questions`/i, `${label}: the rest is an open question`);
+  });
+});
+
+test('gen-spec takes every confirmed behavior of the PRD to the DoD, with its promise as confirmed', () => {
+  forEachEdition('gen-spec', (content, label, raw) => {
+    const before = flat(section(raw, '## Before writing the spec'));
+    assert.match(before, /`## Behaviors` section[^:]*reaches the DoD/i, `${label}: each one reaches the DoD`);
+    assert.match(before, /`Source: the PRD, section "Behaviors"`/, `${label}: the PRD is the rule's source`);
+    assert.match(before, /more or less than the line is a new decision, and you ask/i, `${label}: the promise is not changed in silence`);
+    assert.match(before, /Name in your reply each behavior that no check covers/i, `${label}: a dropped behavior is named`);
+    assert.match(content, /Source: the PRD, section "Behaviors" Limits:/, `${label}: the example cites a section the PRD has`);
+  });
+});
+
 test('discover records the decisive questions under Clarifications in the PRD', () => {
   forEachEdition('discover', (content, label, raw) => {
     const template = fenceAfter(raw, '## PRD generation');
