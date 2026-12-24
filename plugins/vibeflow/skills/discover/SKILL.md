@@ -24,7 +24,8 @@ Detect the language of the user's current request or conversation.
 Write ALL output in that same language.
 Technical terms in English are acceptable regardless of the detected language.
 The `## Clarifications` heading stays literally in English in any output
-language — gen-spec matches that exact heading when it reads the PRD.
+language — gen-spec matches that exact heading when it reads the PRD. The
+`## Behaviors` heading does too.
 
 ## Web Search Policy
 
@@ -52,7 +53,8 @@ the scope closable into a v0 you can picture.
 All three → **quick round**: summarize what you understood in 3–4 lines
 (problem, audience, probable scope), challenge 1–2 specific points — can the
 scope be smaller, is the anti-scope clear — and generate the PRD once the user
-confirms. That turns a 3–5 round discovery into 1–2.
+confirms. That turns a 3–5 round discovery into 1–2. The behaviors list below
+goes with the summary.
 
 Otherwise → the full flow below.
 
@@ -79,6 +81,14 @@ which existing patterns the solution should follow, and whether the idea
 conflicts with the current architecture. Challenge a minimum scope that is
 still large, a missing anti-scope, and wanting everything in v0.
 
+**Behaviors.** Once the scope is closed, show the user what v0 promises: one
+plain sentence per behavior whose break would be a defect, which they can judge
+without reading code, with its edges (empty, the boundary value, the first and
+the last item, time) and what it does not promise. An edge they have not
+decided goes as a question with your recommendation, never as a settled line.
+The user confirms, fixes or drops each one before the PRD; the list is part of
+a round, not an extra one.
+
 **Round 4 — consolidate, if needed.** Enough clarity after 3 rounds → go to the
 PRD; otherwise one final round of targeted questions on what is still
 ambiguous. Five rounds is the ceiling: still short after them, generate the PRD
@@ -93,6 +103,10 @@ to `.vibeflow/prds/<slug>.md` (create the directory if it doesn't exist).
 
 Match the PRD's length to what the idea needs: cover the substance, without
 filler sections, redundant summaries, or boilerplate.
+
+`## Behaviors` holds only what the user stated or confirmed, because gen-spec
+takes it as the written source of rules; the rest goes under
+`## Open Questions`. Keep it in plain language, without rule ids.
 
 Record the decisive questions of the dialogue under `## Clarifications`: the
 ones whose answers settled the problem, the audience, the scope or the
@@ -122,6 +136,11 @@ is not asked again there.
 
 ## Anti-scope
 <What does NOT go in. Be explicit and aggressive.>
+
+## Behaviors
+- <What v0 promises, in one plain sentence.> Edges: <what happens at each edge
+  the user decided>. Does not promise: <what a reader could wrongly assume>.
+<If there is none, write "None.">
 
 ## Technical Context
 <Summary of what already exists in the codebase that is relevant.
