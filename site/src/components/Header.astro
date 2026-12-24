@@ -199,8 +199,9 @@ const github = 'https://github.com/pe-menezes/vibeflow';
 
   /* Narrow screen: without scripts the phone menu stays open under the header, and the menu button,
      which only a script can work, stays out of view; with scripts (html.js, set before the first
-     paint) the menu is closed until the button opens it. */
-  @media (max-width: 859px) {
+     paint) the menu is closed until the button opens it. The wide menu takes over at 1080px: in
+     Portuguese its links need 1036px to stay on one line, and a scrollbar can take 17px of that. */
+  @media (max-width: 1079px) {
     .desktop-only {
       display: none;
     }
@@ -212,6 +213,14 @@ const github = 'https://github.com/pe-menezes/vibeflow';
     }
     :global(html.js) .mobile-only {
       display: inline-flex;
+    }
+  }
+
+  /* Past the width of a phone, the button of the open menu keeps its own width instead of crossing
+     the window. */
+  @media (min-width: 600px) {
+    .mobile-menu .gx-btn {
+      align-self: flex-start;
     }
   }
 </style>
