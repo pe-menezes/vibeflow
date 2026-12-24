@@ -152,7 +152,7 @@ export default {
   ],
   loopCompanyTitle: 'Company mode',
   loopCompanyItems: [
-    'With every part in PASS, the orchestrator pushes the branch and opens the pull request with `gh`, with the evidence in its body, then watches the checks.',
+    'When every part has ended, the orchestrator pushes the branch and opens the pull request with `gh`, with the evidence in its body, then watches the checks.',
     'Draft or ready by your repository\'s convention; draft when there is none.',
     'The agent never merges, deploys, applies a migration to a shared environment or reads production.',
     'It needs a remote on GitHub (or GitHub Enterprise) and `gh auth status` ok. Without it, the loop pushes the branch and writes the body to `.vibeflow/reviews/<feature>-pr-body.md` for you to open the pull request by hand.',

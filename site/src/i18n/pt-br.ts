@@ -152,7 +152,7 @@ export default {
   ],
   loopCompanyTitle: 'Modo empresa',
   loopCompanyItems: [
-    'Com todas as partes em PASS, a orquestradora empurra a branch e abre o pull request com o `gh`, com a evidência no corpo, e depois vigia as checagens.',
+    'Quando todas as partes terminam, a orquestradora empurra a branch e abre o pull request com o `gh`, com a evidência no corpo, e depois vigia as checagens.',
     'Em rascunho ou pronto, pela convenção do repositório; em rascunho quando não há convenção.',
     'O agente nunca faz merge, nunca faz deploy, nunca aplica migração em ambiente compartilhado e nunca lê produção.',
     'Pede um remoto no GitHub (ou GitHub Enterprise) e `gh auth status` ok. Sem isso, o loop empurra a branch e grava o corpo em `.vibeflow/reviews/<feature>-pr-body.md`, para você abrir o pull request à mão.',
