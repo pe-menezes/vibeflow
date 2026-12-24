@@ -93,13 +93,13 @@ test('a loop part finds the sabotage and probe rules in the kit file its trigger
   }
 });
 
-// Contract: each probe written into the suite answers, in the report, the contract it protects, the regression that breaks it and why the implementer's tests miss it, or stays in the report.
-// Breaks when: the pruning answers drop out of step 7 of the sabotage file, the only place a loop part reads them.
+// Contract: each probe answers, in the report, the contract it protects, the regression that breaks it and why the implementer's tests miss it, and quotes its catch or says it has none.
+// Breaks when: the answers or the catch drop out of step 7 of the sabotage file, the only place a loop part reads them.
 // Not covered by: no test pinned this sentence after it moved to the kit file (a sentence-deletion map found it loose).
-test('a probe that enters the suite carries its three answers in the report', () => {
+test('a probe carries its three answers and its catch in the report', () => {
   for (const name of EDITIONS) {
     const seven = flat(stepIn(reference('sabotage', name), 7));
-    assert.match(seven, /In the report, each probe answers the contract it protects, the plausible regression that breaks it and why the implementer's tests miss it; a probe without the three answers stays in the report\./, name);
+    assert.match(seven, /In the report, each probe answers the contract it protects, the plausible regression that breaks it and why the implementer's tests miss it, and quotes its catch or says `none` \(pruning rule of the kit's `principles\.md`\)\./, name);
   }
 });
 
