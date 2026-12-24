@@ -29,8 +29,8 @@ const SKILL_CEILINGS = {
   shared: {
     analyze: 4290,
     audit: 6040,
-    discover: 950,
-    'gen-spec': 2710,
+    discover: 1120,
+    'gen-spec': 2790,
     hotfix: 1840,
     implement: 2540,
     'prompt-pack': 1480,
@@ -41,8 +41,8 @@ const SKILL_CEILINGS = {
   cursor: {
     analyze: 4120,
     audit: 5860,
-    discover: 840,
-    'gen-spec': 2550,
+    discover: 1010,
+    'gen-spec': 2630,
     hotfix: 1720,
     implement: 2390,
     'prompt-pack': 1370,
@@ -53,8 +53,8 @@ const SKILL_CEILINGS = {
   copilot: {
     analyze: 4110,
     audit: 5840,
-    discover: 830,
-    'gen-spec': 2530,
+    discover: 1000,
+    'gen-spec': 2620,
     hotfix: 1690,
     implement: 2360,
     'prompt-pack': 1360,

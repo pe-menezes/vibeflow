@@ -1,5 +1,20 @@
 # Changelog
 
+### Unreleased
+
+`discover` now ends with the behaviors the first version promises, confirmed by you in plain language, and `gen-spec` turns each one into a rule, a scenario or a check of the spec.
+
+**Added**
+
+- **`## Behaviors` in the PRD** (`discover`, [#87](https://github.com/pe-menezes/vibeflow/pull/87)): once the scope is closed, `discover` shows one plain sentence per behavior whose break would be a defect, with its edges and what it does not promise. You confirm, fix or drop each one before the PRD; an edge you have not decided comes as a question. Only what you stated or confirmed enters the section, because `gen-spec` takes it as the written source of a rule; the rest goes under `## Open Questions`. The heading stays in English in any output language, as `## Clarifications` does.
+- **Behaviors reach the Definition of Done** (`gen-spec`, [#87](https://github.com/pe-menezes/vibeflow/pull/87)): each behavior in the spec's scope becomes a rule with `Source: the PRD, section "Behaviors"` when it predicts a new case, and a scenario or a check otherwise. A rule that would say more or less than the confirmed line is asked about, and a behavior no check covers is named in the reply. A PRD without the section works as before.
+
+**Changed**
+
+- The word ceilings of `discover` and `gen-spec` go up in the three editions to fit the two additions (`test/skill-size.test.mjs`, [#87](https://github.com/pe-menezes/vibeflow/pull/87)).
+- All 3 editions updated (shared plugin, Cursor, Copilot) for [#87](https://github.com/pe-menezes/vibeflow/pull/87); OpenCode runs the shared skill.
+- **Documentation**: `MANUAL.md` describes the section and how `gen-spec` reads it.
+
 ### v1.26.0 (2026-12-24)
 
 In `implement --loop`, a test the audit writes now stays in your suite only if it caught a defect no other test catches, and the audit report keeps the case of every other one. After an audit run by hand with `--probes`, you apply that rule; without `--probes`, it still writes no test.

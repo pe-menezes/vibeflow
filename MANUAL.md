@@ -190,6 +190,8 @@ Diálogo interativo que transforma uma ideia vaga em um PRD (Product Requirement
 
 **Se a ideia já estiver clara:** o agente detecta e faz fast-track (1-2 rodadas).
 
+**Comportamentos (`## Behaviors`):** com o escopo fechado, o agente mostra a lista do que a v0 promete, uma frase comum por comportamento, com as bordas (vazio, o valor do limite, o primeiro e o último item, o tempo) e o que ela não promete. Você confirma, corrige ou tira cada uma antes do PRD, e a borda que você ainda não decidiu vem como pergunta. Só o que você disse ou confirmou entra na seção; o resto vai para `## Open Questions`. O PRD fica em linguagem comum: quem transforma comportamento em regra (`Rules:`), com id, fonte e limites, é o `gen-spec`.
+
 **Clarifications:** as perguntas decisivas do diálogo e as respostas vão para a seção `## Clarifications` do PRD, e o `gen-spec` as leva para a spec.
 
 ---
@@ -216,6 +218,8 @@ Gera uma spec técnica a partir de um PRD ou descrição de feature.
 - Clarifications (opcional): cada pergunta feita nesta sessão e a resposta, no máximo 5 por sessão, mais as que vieram do PRD
 
 **Cenários e regras (`Rules:`):** um check funcional do DoD pode levar `Scenarios:`, de 1 a 3 linhas na forma EARS (`WHEN <condição> THE SYSTEM SHALL <comportamento>`), que o implementador transforma no teste vermelho; e `Rules:`, cada regra com um id `R<n>` único na spec, uma frase `For every <domain>, <promise>.`, uma linha `Source:` (documento e seção, teste existente, PRD ou decisão com quem e quando) e uma linha `Limits:` (o que a regra não afirma). A regra precisa prever caso novo e nomear as bordas do domínio; regra sem fonte escrita, que só repete o código atual ou borda não decidida pelo input nunca entra em `Rules:` — vira `[NEEDS CLARIFICATION]` para ser perguntada na rodada da auto-checagem. Regras são escritas com ou sem biblioteca de property testing; a biblioteca muda só como o `implement` as prova. Ao reescrever uma spec que ainda traz a linha de propriedade antiga ("for any <input space>, <invariant>", escrita antes de `Rules:`), o `gen-spec` a converte para `Rules:` e pergunta a fonte pelo mesmo marcador, sem barrar a execução. São campos de um check, não checks a mais: o DoD continua com 3 a 7.
+
+**Comportamentos do PRD:** quando o PRD tem a seção `## Behaviors`, cada comportamento dentro do escopo da spec chega ao DoD: como regra, com `Source: the PRD, section "Behaviors"`, quando prevê caso novo; como cenário ou check quando não prevê. A regra não promete mais nem menos do que a frase que você confirmou: mudar a promessa é decisão nova, e o `gen-spec` pergunta. Comportamento que nenhum check cobre é citado na resposta. PRD sem a seção continua valendo como antes.
 
 **Dúvidas abertas e auto-checagem:** o que a spec não consegue decidir vira um marcador `[NEEDS CLARIFICATION: <pergunta>]`, a meta é no máximo 3 abertos; mais do que isso, o gen-spec pergunta antes de salvar. Antes de salvar, ele confere o rascunho em quatro regras: todo check binário, todo check funcional nomeando seu teste ou com cenário, os marcadores contados (incluindo os de regra sem fonte ou borda aberta) e toda regra com `Source:` (fonte escrita ou decisão do usuário, nunca o código atual), `Limits:` e caso novo. Se falhar, faz até 2 perguntas numa rodada só, e nunca uma segunda: o marcador que continua aberto fica na spec salva e é citado na resposta, e com mais de 3 abertos a resposta recomenda rodar o `discover` antes do `implement`. Tudo isso é opcional: spec sem essas seções continua valendo.
 
