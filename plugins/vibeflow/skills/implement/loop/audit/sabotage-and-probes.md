@@ -40,8 +40,7 @@ restore.
      below. At least one mutant targets each of those decisions, from the
      tool or by hand. The mutation check on the code a rule covers is the
      same technique as sabotage, with its own target. A spec without
-     `Rules:` keeps this stage on risk code only. Real defects come from
-     reading code and testing scenarios (step 5, item C); in code no rule
+     `Rules:` keeps this stage on risk code only. In code no rule
      covers, mutation mostly finds weak tests of correct code, while in code
      a rule covers a survivor is a gap in the rule's proof.
    - A survivor in code a rule covers has one of four outcomes, written next
@@ -76,11 +75,12 @@ restore.
      both were deleted.
      With `--probes`, a standalone audit
      sabotages only files without uncommitted changes and lists the others as
-     not sabotaged, with the reason: for those, an interrupted sabotage would
-     leave nothing in git to fall back on.
+     not sabotaged, with the reason.
    - Each sabotage runs only the tests of that code; the full suite runs once
-     at the end, after the last restore.
-   - A survivor is a proof gap: a `risk-gap` finding, unless your probe closes
+     at the end, after the last restore. A sabotage that only a probe of this
+     feature kills, an earlier part's included, survived, and is that probe's
+     catch.
+   - A survivor is a proof gap: a `risk-gap` finding, unless a probe kills
      it outside code a rule covers. In code a rule covers, your probe does not
      close it: only extending the rule's proof in a fix round does (an action
      sequence that reaches the change, an observation that sees it, or a new
@@ -99,8 +99,8 @@ restore.
    the kit finds its probes. Probes are pinned by content: each asserts a
    behavior through the code's interface. A probe that reproduces an open finding carries the test framework's expected-failure marker naming the finding (for example `todo` in node:test, `xfail` in pytest, `test.failing` in Jest, `withKnownIssue` in Swift Testing); in a framework with no such marker, its skip marker naming the finding (`Skip` in xUnit, `@Disabled` in JUnit, `t.Skip` in Go); where the marker takes no reason (`expectedFailure` in unittest), a comment beside it names the finding. A probe under a skip marker never runs in the suite: run it once without the marker before you mark it, and quote that failure in the report. So an audit never turns the project's suite red, and the fix that closes the finding removes the marker. In the report, each probe answers the contract it protects, the
    plausible regression that breaks it and why the implementer's tests miss
-   it; a probe without the three answers stays in the report. A state probe —
-   one that pins the repository instead of a behavior: a diff against the
+   it, and quotes its catch or says `none` (pruning rule of the
+   kit's `principles.md`). A state probe — one that pins the repository instead of a behavior: a diff against the
    base, today's version, a doc sentence, a line number, the real clock —
    stays in the report as a check you ran, never in the project's test suite.
    - Run the probe file, then
@@ -129,7 +129,7 @@ Copies: deleted, with their temporary folder
 (or "No risk code in the diff.", with how it was classified)
 
 ### Probes
-- <path::case> — contract: <...> — regression: <...> — missed by the implementer's tests because: <...>
+- <path::case> — contract: <...> — regression: <...> — missed by the implementer's tests because: <...> — catch: <finding or sabotage, what broke, output> | none
 - state check (report only): <what was checked> — <result>
 - old probe recommended for removal: <path::case> — <duplicates <test> | pins state>
 ```

@@ -18,7 +18,7 @@ reports already there).
 4. The re-audit closes or keeps each open finding with its proof (the test,
    the sabotage that now dies, the line), and looks for new defects in the fix
    diff only, with cause `fix` when the fix introduced them. A probe still under its skip or expected-failure marker is no proof that its finding closed: run it without the marker, and the finding closes only when it passes. It appends its
-   new probes to the audit's probe file. A standalone re-audit follows the
+   new probes to the audit's probe file (a new file after the pruning). A standalone re-audit follows the
    `--probes` rule of a standalone audit. Before the first sabotage or probe,
    read `<kit>/audit/sabotage-and-probes.md` whole: its rules hold here.
 5. Do a full audit only when the fix left the findings' scope, saying why
@@ -30,4 +30,4 @@ the same header, its read receipt listing what this re-audit itself read by
 the receipt rule of step 2, the stage
 rule with five stages (`1/5 package`, `2/5 critical-gate`, `3/5 tests`,
 `4/5 findings`, `5/5 new defects`) and the same verdict table. Carry the previous report's
-`### Rules` lines into the new one, updated for the rules you re-checked.
+`### Rules` and `### Probes` lines into the new one, updated for what you re-checked.
