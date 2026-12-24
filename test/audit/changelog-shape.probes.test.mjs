@@ -1,8 +1,8 @@
 // Audit probes for the 1.21.0 release (vibeflow-release-1210, part 1): the
 // shape of CHANGELOG.md that every cut relies on. Already held elsewhere, and
 // not repeated here: the newest entry carries the manifests' version
-// (vibeflow-leitura-4.probes) and names no CLI later than cli/package.json
-// (release-1201.probes). Each probe runs its check on the file and on a copy
+// (changelog-version.probes) and names no CLI later than cli/package.json
+// (changelog-cli-version.probes). Each probe runs its check on the file and on a copy
 // of the file with the regression it guards against, so the probe shows it
 // bites without touching the tree.
 import { test } from 'node:test';
