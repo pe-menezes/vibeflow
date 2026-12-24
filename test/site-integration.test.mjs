@@ -207,7 +207,7 @@ function headerRules() {
 function displayOf(classes, { narrow, js, open }) {
   let display = null;
   for (const { selector, body, at } of headerRules()) {
-    if (at.some((a) => a !== '@media (max-width: 859px)')) continue;
+    if (at.some((a) => a !== '@media (max-width: 1079px)')) continue;
     if (at.length && !narrow) continue;
     const value = /(?:^|;)\s*display\s*:\s*([^;]+)/.exec(body)?.[1]?.trim();
     if (!value) continue;
