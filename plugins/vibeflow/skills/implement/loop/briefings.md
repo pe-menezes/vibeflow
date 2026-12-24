@@ -109,7 +109,7 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 * <if the repository has a mutation tool: its report of survivors on the part's lines and on the functions the rules cover>
 
 ## Probes
-* in one new test file written like the project's tests (their folder, a name their runner picks up, their framework), with the marker `vibeflow-probe: <feature>-<part>` in a comment; behavior only, pinned by content, each with the three answers of the pruning rule
+* in one new test file written like the project's tests (their folder, a name their runner picks up, their framework), with the marker `vibeflow-probe: <feature>-<part>` in a comment; behavior only, pinned by content, each with its three answers and its catch in the report (pruning rule of `principles.md`)
 * a state probe stays in the report
 * <if the part makes an old probe false: permission to rewrite `<file::case>`, by the fact and with equal strength, with before and after in the report>
 
@@ -143,5 +143,5 @@ In a project with no knowledge base (the preflight's `[attention] knowledge base
 
 ## Delivery
 * `.vibeflow/audits/<feature>-<part>-reaudit-<n>.md` with `Round: reaudit <n>`: each finding closed or still open, with its proof; any new defect in the fix diff; the verdict; the line `Stage: final` when done
-* Carry every line of the previous report's `### Rules` into this report's `### Rules`. Update the lines for the rules re-checked and keep the other lines as written.
+* Carry every line of the previous report's `### Rules` and `### Probes` into this report. Update the lines for what was re-checked and keep the other lines as written.
 ```

@@ -42,7 +42,7 @@ const FINDING_LINE =
   '- [<id>] <severity> · <cause> · confidence <high|medium|low> — <what> — evidence: <file:line or failing test> — probe: <path::case | report only>';
 // What it does to the verdict is said once, in the verdict table.
 const COVERED_GAP =
-  'a proof gap that the auditor\'s own probe already closes, with the probe entering the suite with its three pruning answers, is reported as `closed-by-probe`.';
+  'a survivor in risk code that an audit probe kills, with that failure quoted in the report as the probe\'s catch, is reported as `closed-by-probe`.';
 
 function read(path) {
   return readFileSync(join(ROOT, path), 'utf8');
@@ -454,7 +454,7 @@ test('a standalone audit writes the probe file and sabotages only with --probes;
 
 // -------------------------------------------------------- probes and reaudit
 
-test('behavior probes go to the suite with three answers, state probes stay in the report', () => {
+test('a probe stays in the suite only for its catch, by the rule principles.md says whole; state probes stay in the report', () => {
   forEachEdition((content, edition) => {
     // The probe goes where the project's own tests go, found by its marker; no folder or suffix is fixed.
     assert.match(content, /in the folder where they live, with the file name its test runner picks up and the same test framework/,
@@ -464,7 +464,11 @@ test('behavior probes go to the suite with three answers, state probes stay in t
     assert.doesNotMatch(content, /<test dir>\/audit\/|\.test\.<ext>/, `${edition}: no fixed probe folder or suffix`);
     assert.match(content, /pinned by content/i, `${edition}: probes pin by content`);
     assert.match(content, /the contract it protects, the plausible regression that breaks it and why the implementer's tests miss it/,
-      `${edition}: the three pruning answers`);
+      `${edition}: the three answers`);
+    assert.match(content, /quotes its catch or says `none` \(pruning rule of the kit's `principles\.md`\)/, `${edition}: each probe quotes its catch, and points at the rule`);
+    assert.match(content, /because: <\.\.\.> — catch: <finding or sabotage, what broke, output> \| none/, `${edition}: the catch has its place on the report line`);
+    assert.match(content, /A sabotage that only a probe of this feature kills, an earlier part's included, survived, and is that probe's catch\./, `${edition}: a kill that leaves with the probe is not a kill of the suite`);
+    assert.match(content, /Carry the previous report's `### Rules` and `### Probes` lines into the new one/, `${edition}: the re-audit carries the catches`);
     assert.match(content, /state probe[^.]*stays? in the report/i, `${edition}: state probes stay in the report`);
     assert.match(content, /diff against the base, today's version, a doc sentence, a line number, the real clock/,
       `${edition}: what a state probe pins`);
@@ -472,6 +476,17 @@ test('behavior probes go to the suite with three answers, state probes stay in t
     assert.match(content, /old audit probes[^.]*duplicate implementer tests or pin state[^.]*removal[^.]*reason/i,
       `${edition}: old probes listed for removal with the reason`);
   });
+  const principles = flat(read(`${KIT}/principles.md`));
+  const rule = principles.slice(principles.indexOf('## Pruning rule for audit probes'));
+  for (const sentence of [
+    'Before the PR opens, a probe stays only for its catch:',
+    "the probe went red on a real defect of the delivered code, or on a planted one (a sabotage or a mutant) in risk code or code a rule covers, and no other test, the fix's own included, catches that defect.",
+    "The auditor quotes the case, what broke and the output on the probe's report line. A probe that only confirmed the code has none.",
+    'Every other probe leaves the suite, and its report line is its record. Of two that catch the same defect, one stays.',
+    'One that stays moves to the test file of its module, where it fits, as an ordinary test without the probe marker.',
+    'A probe of an open finding stays under its expected-failure marker, because it reproduces a real defect.',
+  ]) assert.ok(rule.includes(sentence), `the pruning rule says: "${sentence}"`);
+  assert.doesNotMatch(principles, /probes? (join|enter)s? the suite/i, 'no principle sends every probe to the suite');
 });
 
 test('a probe of an open finding carries the expected-failure marker, and check-probes finds the probe file by its marker', () => {

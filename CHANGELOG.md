@@ -1,5 +1,15 @@
 # Changelog
 
+### Unreleased
+
+**Changed**
+
+- **An audit probe stays in the suite only for what it caught**: in `implement --loop`, every scenario the auditor tested used to become a permanent test, and the pruning took out almost none: in a project that uses the loop, the suite reached about 6 lines of test per line of product. The probe file still runs with the suite during the part, which keeps the re-audit cheap. Before the pull request opens, a probe stays only when it went red on a real defect of the delivered code, or on a planted one (a sabotage or a mutant) in risk code or code a rule covers, and no other test catches that defect. Of two that catch the same defect, one stays; the one that stays goes into its module's own test file where it fits; a probe of an open finding stays under its expected-failure marker. Every other probe leaves the suite, and the audit report keeps its case. The rule is written once, in the loop kit's `principles.md` ("Pruning rule for audit probes"), and the other files point at it.
+- **The report says what each probe caught**: each line of `### Probes` ends with `catch:`, the case with what broke and its output, or `none`; a re-audit carries these lines forward with the `### Rules` lines, the auditor's final answer counts the probes with a catch, and the pull request's body gives the number of probes removed without one.
+- **`closed-by-probe` needs a survivor**: it now names a survivor in risk code that an audit probe kills, with that failure quoted, instead of any proof gap the auditor's probe closes. A sabotage that only a probe of the same feature kills, an earlier part's included, counts as a survivor and as that probe's catch, so no kill leaves the suite with a removed probe.
+- All 3 editions updated (shared plugin, Cursor, Copilot); OpenCode runs the shared skill. An audit run by hand without `--probes` still writes no test.
+- **Documentation**: `MANUAL.md`, `CONTRIBUTING.md`, `docs/loop.md`, `plugins/vibeflow/README.md` and the loop kit's `README.md` describe the changes above; the kit's `README.md` points at the comment in `check-probes.mjs` for the forms each family reads instead of repeating it.
+
 ### v1.25.0 (2026-12-22)
 
 Seven of the ten skills are shorter: in the shared plugin the ten go from 29,340 words to 22,906, and `audit` from 8,660 to 6,038, so an ordinary run spends less of the model's context on instructions. What only one mode or a rare state reads (a re-audit, a hotfix consolidation, an import, a scoped or satellite analysis, the sabotage and probe steps, a knowledge base missing from a worktree) now lives in a file of the loop kit that the skill reads whole when that mode comes up. Without the loop kit installed, `audit --reaudit`, `audit --consolidate-hotfixes`, `teach --from`, `analyze --scope` and `analyze --satellite` stop before writing and say how to install it.

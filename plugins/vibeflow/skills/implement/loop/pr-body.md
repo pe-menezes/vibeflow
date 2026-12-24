@@ -49,7 +49,8 @@ Knowledge base: .vibeflow/index.md | none (no .vibeflow/index.md); patterns and 
 ## Probes
 
 <!-- from: the Probes sections of the reports, and check-probes.mjs before the PR -->
-- <path::case> — contract: <...> — regression: <...> — missed by the implementer's tests because: <...>
+- <path::case> — contract: <...> — regression: <...> — missed by the implementer's tests because: <...> — catch: <...>
+- removed before the PR: <n> with no catch, in <report>
 - removed before the PR: <path::case> — <pins state | duplicates <test>>
 
 ## Sabotage

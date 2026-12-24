@@ -12,6 +12,10 @@ machine differs from it (when that run is not possible, the PR opens anyway
 and says why). The agent never merges, deploys, migrates a shared environment
 or reads production.
 
+An audit writes its scenarios as tests (probes) that run with the suite during
+the part. Before the pull request opens, only the ones that caught a defect no
+other test catches stay in the suite, and the report keeps the rest.
+
 ## The spec lock
 
 `implement --loop` freezes the whole spec during each part with `rules-lock.mjs` (the sha256 of the spec's bytes, rules included) and checks the lock on every round: changing the spec requires a ledger line starting with `Decision:` that cites the spec's new hash, accepting only that change, followed immediately by `rules-lock.mjs record` again. Each part of a split feature locks its own spec in the same ledger, and a new part records only while every other locked spec still holds. Outside `--loop`, specs without `Rules:`, including older specs with property lines, run as before; in `--loop`, the lock freezes the spec whether or not it has `Rules:`.

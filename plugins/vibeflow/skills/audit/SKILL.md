@@ -374,8 +374,8 @@ Every finding is one line:
   `implementation` (the spec asked, the code did not do it), `proof` (code
   right, test missing or weak), `fix` (introduced by an earlier fix round of
   the same part).
-- Covered gap: a proof gap that the auditor's own probe already closes, with
-  the probe entering the suite with its three pruning answers, is reported as
+- Covered gap: a survivor in risk code that an audit probe kills, with that
+  failure quoted in the report as the probe's catch, is reported as
   `closed-by-probe`. A survivor in code a rule covers is never `closed-by-probe`: the auditor's probe does not
   close it (step 6).
 

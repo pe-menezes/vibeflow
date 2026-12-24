@@ -195,6 +195,10 @@ merge request by hand. On GitHub Enterprise, the watch of the checks takes the
 `origin` host in `--repo`; that host form was checked only against a fake
 `gh`, not against a real GitHub Enterprise.
 
+The audit's probes run with the suite during the part. Before the pull request
+opens, only a probe that caught a defect no other test catches stays, in its
+module's own test file where it fits; the report keeps the others.
+
 A standalone `audit` writes the probe file, sabotages risk code and runs the
 mutation check on code covered by `Rules:` only with `--probes`; without it,
 the report lists the probe cases as code and records
