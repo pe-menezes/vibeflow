@@ -3,6 +3,7 @@
   "files": [
     "README.md",
     "analyze/architect-memory.md",
+    "analyze/rules.md",
     "analyze/satellite.md",
     "analyze/scope.md",
     "audit/consolidate-hotfixes.md",

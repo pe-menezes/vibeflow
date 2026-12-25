@@ -74,7 +74,7 @@ Technical terms in English are acceptable (endpoint, middleware, deploy, etc.).
 
 See `.github/prompts/` for the full set of Vibeflow prompts:
 - `vibeflow-discover` — Turn a vague idea into a PRD
-- `vibeflow-analyze` — Deep-analyze codebase, build `.vibeflow/` (flags: `--fresh`, `--scope`, `--interactive`, `--satellite`, `--measure`)
+- `vibeflow-analyze` — Deep-analyze codebase, build `.vibeflow/` (flags: `--fresh`, `--scope`, `--interactive`, `--satellite`, `--rules`, `--measure`)
 - `vibeflow-gen-spec` — Generate grounded spec with DoD
 - `vibeflow-prompt-pack` — Self-contained prompt for any coding agent
 - `vibeflow-implement` — Implement a feature from its spec with guardrails (flags: `--loop`, `--no-loop`)

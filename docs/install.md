@@ -271,7 +271,8 @@ the rest of `loop/`, `briefings/`, `progress/` and `reviews/`. `rules.md` is the
 rule book, an optional file with the rules the product promises. Once it has the line
 `<!-- vibeflow:rules -->`, `gen-spec` and `implement` keep it up to date, and `implement`,
 `audit`, `hotfix`, `quick` and `prompt-pack` keep each change from breaking it; its format
-is in the loop kit's `rule-book.md`.
+is in the loop kit's `rule-book.md`. `analyze --rules <area>` creates it, with what an area of
+the project already does.
 
 - **The repository is yours, or your team uses Vibeflow.** Commit the
   knowledge base with `git add .vibeflow`. With Cursor, Copilot or OpenCode,
