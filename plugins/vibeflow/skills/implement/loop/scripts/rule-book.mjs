@@ -14,10 +14,16 @@ if (Number(process.versions.node.split('.')[0]) < 18) {
   process.exit(64);
 }
 
+// What one run of the analyze workflow maps, and how long a line is before it counts as more than
+// one: a paragraph on a single line takes as long to read as the same words on ten.
+const AREA_LINES = 2000;
+const LINE_CHARS = 100;
+
 const USAGE = `usage: rule-book.mjs find <repo> <path>...
        rule-book.mjs find <repo> --base <commit>
        rule-book.mjs show <repo> <id>...
        rule-book.mjs check <repo> [--base <commit>]
+       rule-book.mjs size <repo> <place>...
 
 Reads .vibeflow/rules.md, on only with the line <!-- vibeflow:rules --> in it. Revoked rules are
 never listed.
@@ -41,14 +47,21 @@ check   one finding per line: a block that breaks the format, a path that git do
         changed in an approved rule since <commit> with no new Decision: (its sentence, its
         Limits:, a new Broken:, no test any more, a status that is no longer active), a rule
         that is gone, a new active one with no Approved:, and the test of a revoked rule that
-        is still there. When <commit> has no rule book, a linked worktree is compared with the
-        main checkout's copy as it is now. A rule younger than either is compared with the first
-        commit since that has it approved. When that copy was written after this worktree was
-        made, or either is in git, what differs may be of either, and is told apart: newer
-        there, the rules that changed in it; not here, the ones it has and this one lacks; not
-        the same here, the ones it revoked, or where only it has the decision, the approval or
-        the test that explains the difference.
+        is still there; and, by id, the rules that are new, the ones promised (undecided at
+        <commit>, active now), and the ones changed or revoked. When <commit> has no rule book,
+        a linked worktree is compared with the main checkout's copy as it is now. A rule younger
+        than either is compared with the first commit since that has it approved. When that copy
+        was written after this worktree was made, or either is in git, what differs may be of
+        either, and is told apart: newer there, the rules that changed in it; not here, the ones
+        it has and this one lacks; not the same here, the ones it revoked, or where only it has
+        the decision, the approval or the test that explains the difference.
         It does not say whether a sentence is true, nor who approved it.
+size    how much there is to read in each place, a path or a path «text of one line»: the lines
+        written by hand, a line of more than ${LINE_CHARS} characters counting as the lines it would take,
+        and the rules it already has. Tests, generated files, locks, binaries, links and the
+        folders of code copied from somebody else stay out; the last line names them, but for the
+        tests. One run of the analyze workflow maps up to ${AREA_LINES} lines: for a single path
+        over that, the parts it splits into. It needs no rule book.
 
 exit 0 listed, or sound · 1 findings, or an id that is not there · 2 no rule book, or it is off ·
      64 bad arguments`;
@@ -61,7 +74,7 @@ const RULE_BOOK = '.vibeflow/rules.md';
 const ruleBookOn = (text) => /^\s*<!--\s*vibeflow:rules\s*-->\s*$/m.test(text ?? '');
 // rule book mark: end
 
-const FIELDS = ['Source', 'Limits', 'Covers', 'Proof', 'Status', 'Approved', 'Checked', 'Broken', 'Supersedes', 'Decision'];
+const FIELDS = ['Source', 'Limits', 'Covers', 'Proof', 'Status', 'Approved', 'Checked', 'Broken', 'Question', 'Supersedes', 'Decision'];
 const STATUSES = ['active', 'undecided', 'revoked'];
 // A word with a letter that ends in a digit: late-first.R1, todos-04, R12.
 const ID = /^(?=.*\p{L})[\p{L}\p{N}][\p{L}\p{N}._-]*\d$/u;
@@ -261,6 +274,14 @@ function namesInGit(top) {
   return names;
 }
 
+function walk(top, folder = '') {
+  return readdirSync(join(top, folder), { withFileTypes: true }).filter(({ name }) => !name.startsWith('.')).flatMap((entry) => {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) return walk(top, path);
+    return entry.isFile() ? [clean(path)] : [];
+  });
+}
+
 // The files of the checkout, by their exact name: a path in another letter case is not there, on
 // any file system, because git names the file one way and a rule written the other never matches.
 function checkout(top) {
@@ -290,6 +311,9 @@ function checkout(top) {
     has: (path) => onDisk(path) !== null && (!inGit || inGit.has(path)),
     onDiskOnly: (path) => onDisk(path) !== null && Boolean(inGit) && !inGit.has(path),
     isLink: (path) => lstatSync(join(top, onDisk(path))).isSymbolicLink(),
+    // The files git has; outside git, every file under the folder but the hidden ones. A link is
+    // not one: what it points at has its own name, or is not of this repository.
+    list: () => (inGit ? [...inGit].filter((path) => lstatSync(join(top, onDisk(path) ?? path), { throwIfNoEntry: false })?.isFile()) : walk(top)),
     lines(path) {
       if (!lines.has(path)) lines.set(path, readText(join(top, onDisk(path) ?? path))?.split(/\r?\n/) ?? null);
       return lines.get(path);
@@ -329,6 +353,8 @@ function findingsOf(book, files) {
     const status = statusOf(rule);
     if (!rule.fields.has('Status')) say('no Status:');
     else if (status && !STATUSES.includes(status)) say(`Status: is "${status}", and not ${STATUSES.join(', ')}`, lineOf('Status'));
+    if (status === 'active' && /^the code\W*$/i.test(valueOf(rule, 'Source'))) say('active, and its Source: is only the code: name the document or the decision that promises it', lineOf('Source'));
+    if (status === 'active' && valueOf(rule, 'Question')) say('active, and still has Question: (take it out if the user settled it)', lineOf('Question'));
     if (valueOf(rule, 'Decision') && !/\b\d{4}-\d{2}-\d{2}\b/.test(valueOf(rule, 'Decision'))) say('Decision: has no date, as in 2026-12-24', lineOf('Decision'));
     if (status === 'revoked') {
       if (!rule.fields.has('Decision')) say('revoked, and no Decision:');
@@ -401,17 +427,20 @@ function lockOf(earlier, younger, now, files) {
   const found = [];
   const was = new Map(earlier.book.filter((rule) => rule.id).map((rule) => [rule.id, rule]));
   const is = new Map(now.filter((rule) => rule.id).map((rule) => [rule.id, rule]));
-  const done = { new: [], 'changed with a decision': [], revoked: [], 'newer there': [], 'not here': [], 'not the same here': [] };
+  const done = { new: [], promised: [], 'changed with a decision': [], revoked: [], 'newer there': [], 'not here': [], 'not the same here': [] };
   const kept = [];
   const fewer = [];
   for (const rule of is.values()) {
-    if (earlier.nothing || was.has(rule.id)) continue;
+    const old = was.get(rule.id);
+    if (earlier.nothing || (old && statusOf(old) !== 'undecided')) continue;
+    const active = statusOf(rule) === 'active';
+    if (old && active) done.promised.push(rule.id);
+    else if (!old && isLive(rule)) done.new.push(rule.id);
     // One that left after it was approved is among the revoked ones, below.
-    if (isLive(rule)) done.new.push(rule.id);
-    else if (!younger.has(rule.id)) done.new.push(`${rule.id} (already revoked)`);
-    if (statusOf(rule) === 'active' && !valueOf(rule, 'Approved')) found.push({ line: rule.line, text: `${rule.id}: new since ${earlier.from} and active, with no Approved:` });
+    else if (!old && !younger.has(rule.id)) done.new.push(`${rule.id} (already revoked)`);
+    if (active && !valueOf(rule, 'Approved')) found.push({ line: rule.line, text: `${rule.id}: ${old ? 'active' : 'new'} since ${earlier.from}${old ? '' : ' and active'}, with no Approved:` });
   }
-  const olds = [...[...was.values()].map((old) => ({ old, from: earlier.from, copy: earlier.copied && earlier })), ...younger.values()];
+  const olds = [...[...was.values()].filter((old) => !younger.has(old.id)).map((old) => ({ old, from: earlier.from, copy: earlier.copied && earlier })), ...younger.values()];
   for (const { old, from, copy } of olds) {
     const rule = is.get(old.id);
     if (!rule) {
@@ -437,10 +466,7 @@ function lockOf(earlier, younger, now, files) {
         else say(`revoked, and its test is still there: ${place.text} (take it out, or name it in the Proof: of the rule that took its place)`);
       }
     }
-    if (statusOf(old) === 'undecided') {
-      if (statusOf(rule) === 'active' && !valueOf(rule, 'Approved')) say(`active since ${from}, with no Approved:`);
-      continue;
-    }
+    if (statusOf(old) === 'undecided') continue;
     const { own, there, given } = changesOf(old, rule, copy, files);
     if (there) done[there].push(rule.id);
     if (testsOf(rule) && testsOf(rule) < testsOf(old) - given) fewer.push(rule.id);
@@ -493,11 +519,12 @@ function writtenSince(top, main) {
   return !made || statSync(join(main, RULE_BOOK)).ctimeMs > made.mtimeMs;
 }
 
-// The rules approved after the base that <book> lacks, each as the first commit that has it approved
-// wrote it. A promise younger than the base is one too, and without this a change to it would pass
-// for one more new rule. The full history has the commit whose rule a merge then dropped.
+// The rules approved after the base, which <book> lacks or has undecided, each as the first commit
+// that has it approved wrote it. A promise younger than the base is one too, and without this a
+// change to it would pass for one more new rule. The full history has the commit whose rule a merge
+// then dropped.
 function approvedSince(top, base, { book }) {
-  const known = new Set(book.map((rule) => rule.id));
+  const known = new Set(book.filter((rule) => statusOf(rule) !== 'undecided').map((rule) => rule.id));
   const younger = new Map();
   const commits = git(top, ['rev-list', '--reverse', '--full-history', `${base}..HEAD`, '--', RULE_BOOK]) ?? '';
   for (const commit of commits.split('\n').filter(Boolean)) {
@@ -535,6 +562,8 @@ function check(files, book, base) {
   note('proven by reading', live.filter((rule) => proofOf(rule).kind === 'reading'));
   note('proven outside the repository', live.filter((rule) => proofOf(rule).kind === 'outside'));
   note('broken on record', live.filter((rule) => valueOf(rule, 'Broken')));
+  // One with a Decision: already got a no.
+  note('undecided, with something only the user can settle', live.filter((rule) => statusOf(rule) === 'undecided' && !valueOf(rule, 'Decision') && (valueOf(rule, 'Broken') || valueOf(rule, 'Question'))));
   note('active and never approved', live.filter((rule) => statusOf(rule) === 'active' && !valueOf(rule, 'Approved')));
   for (const text of notes) console.log(`note: ${text}`);
   const lines = files.lines(RULE_BOOK) ?? [];
@@ -855,7 +884,7 @@ function findSince(files, book, base) {
       console.log(titleOf(rule, mark));
       if (name === 'REACHED') {
         console.log(`  ${rule.sentence}`);
-        for (const label of ['Limits', 'Broken', 'Proof']) if (valueOf(rule, label)) console.log(`  ${label}: ${valueOf(rule, label)}`);
+        for (const label of ['Limits', 'Broken', 'Question', 'Proof']) if (valueOf(rule, label)) console.log(`  ${label}: ${valueOf(rule, label)}`);
         console.log(`  at: ${some(at)}`);
       }
       if (test.length) console.log(`  test changed: ${some(test)}`);
@@ -869,7 +898,7 @@ function findSince(files, book, base) {
 
 function titleOf(rule, mark = false) {
   const { kind } = proofOf(rule);
-  const marks = [mark, statusOf(rule) === 'undecided' && 'undecided', valueOf(rule, 'Broken') && 'broken', kind === 'none' ? 'no test' : kind !== 'test' && kind];
+  const marks = [mark, statusOf(rule) === 'undecided' && 'undecided', valueOf(rule, 'Broken') && 'broken', valueOf(rule, 'Question') && 'question', kind === 'none' ? 'no test' : kind !== 'test' && kind];
   return [rule.id, ...marks.filter(Boolean).map((mark) => `[${mark}]`), rule.title].filter(Boolean).join(' ');
 }
 
@@ -914,6 +943,150 @@ function show(book, ids) {
     for (const rule of rules) console.log(`${rule.text.join('\n').trim()}\n`);
   }
   return code;
+}
+
+// -------------------------------------------------------------------------- size
+
+// What is left out of the count, by its name in any language: a test, what a tool writes, and code
+// copied from somebody else.
+const TEST_FOLDER = /(?:^|[/.])(?:tests?|testdata|fixtures?|e2e|cypress)\/|(?:^|\/)(?:__\w+__|androidTest|spec\/(?:support|factories))\//i;
+const TEST_FILE = /(?:^|\/)tests?[._-][^/]*$|[._-]tests?\.[^/]*$|[._]spec\.[^/]*$|[a-z0-9](?:Tests?|Spec)\.\w+$/;
+const TOOL_FILE = /\.lockb?$|[._-]lock\.(?:json|ya?ml|hcl|toml)$|(?:^|\/)(?:npm-shrinkwrap\.json|gradle\.lockfile)$|\.(?:sum|snap|map|svg|csv|tsv|jsonl|log)$|\.min\.\w+$/i;
+const OTHERS_FOLDER = /^vendor\/|(?:^|\/)(?:node_modules|third[_-]?party)\//i;
+// Nobody edits by hand a file whose first lines say so, or say that it was written automatically, or
+// name the file of the project that writes it. A bare "Generated by X" says none of these: a command
+// that starts a project leaves it, and so does a model, in a file that people go on editing.
+const HEADER_LINES = 5;
+const HEADER_CHARS = 200;
+const ITSELF = '^\\W*(?:(?:do not (?:edit|modify)|warning|note)\\W+)*(?:this (?:is|(?:\\w+ )?(?:file|code|module|class|script|source|header|package) (?:is|was|has been)) (?:an? |code )*|(?:code|file) )?';
+const AUTOMATICALLY = '(?:auto(?:matically)?|machine)[- ]?';
+const WRITTEN_BY_TOOL = new RegExp([
+  '@generated\\b',
+  `${ITSELF}${AUTOMATICALLY}generated(?: (?:code|file))?\\s*(?:$|[^\\w\\s=(]|(?:by|from|with|using)\\b)`,
+  `${ITSELF}generated (?:automatically|(?:code|file)\\s*(?:$|[^\\w\\s=(]))`,
+].join('|'), 'i');
+const GENERATED = new RegExp(`${ITSELF}(?:${AUTOMATICALLY})?generated\\b(?!\\s*[=(])(?: (?:by|from|with|using) (.*?)(?:\\.(?:\\s|$)|$))?`, 'i');
+const NOT_BY_HAND = /(?:do(?: not|n't)|(?:should|must) not be)(?: manually)? (?:edit|modif|chang)\w*(?: (?:this (?:\w+ )?\w+|it|manually|directly|by hand))*\s*(?:[^\w\s]|$)/i;
+const MAX_LEFT = 5;
+const MAX_PARTS = 20;
+const MAX_OPENED = 8;
+
+const number = (value) => value.toLocaleString('en-US');
+const overLimit = (lines) => (lines > AREA_LINES ? `; over ${number(AREA_LINES)}, so ${number(Math.ceil(lines / AREA_LINES))} runs or more` : '');
+
+function isWrittenByTool(lines, path, names) {
+  const head = lines.slice(0, HEADER_LINES).map((line) => line.slice(0, HEADER_CHARS));
+  // After the line that opens a block, a comment speaks of what is in it, and not of the file.
+  const opens = head.findIndex((line) => /^\s*\w.*[{([:]\s*$/.test(line));
+  if (opens !== -1) head.length = opens + 1;
+  if (head.some((line) => WRITTEN_BY_TOOL.test(line))) return true;
+  const notice = head.map((line) => GENERATED.exec(line)).find(Boolean);
+  if (!notice) return false;
+  if (head.some((line) => NOT_BY_HAND.test(line))) return true;
+  const named = (notice[1]?.match(/[\w./-]+/g) ?? []).filter((word) => /\w[./]\w/.test(word) && !word.startsWith('//'));
+  return named.some((word) => names.has(basename(word)) && basename(word) !== basename(path));
+}
+
+// The lines of a file, or why it is not counted.
+function linesOrWhy(top, path, names) {
+  if (TEST_FOLDER.test(path) || TEST_FILE.test(path)) return { why: 'test' };
+  if (TOOL_FILE.test(path)) return { why: 'generated or data' };
+  if (OTHERS_FOLDER.test(path)) return { why: 'of somebody else' };
+  const text = readText(join(top, path)) ?? '\0';
+  if (text.includes('\0')) return { why: 'binary' };
+  const lines = text.replace(/\r?\n$/, '').split(/\r?\n/);
+  if (isWrittenByTool(lines, path, names)) return { why: 'generated or data' };
+  return { lines };
+}
+
+function size(files, book, given) {
+  const places = given.map((text) => (isAbsolute(text) ? text.replace(/^[^«]*[^«\s]/, (path) => fromRoot(files.top, path)) : text)).flatMap(placesIn);
+  const bad = places.find((place) => !usable(place));
+  if (bad) fail(`${bad.bad ?? 'size takes places of the repository'}: ${bad.text}`);
+  const all = files.list().filter((path) => !under(path, '.vibeflow'));
+  const names = new Set(all.map((path) => basename(path)));
+  const read = new Map();
+  const readOnce = (path) => read.get(path) ?? read.set(path, linesOrWhy(files.top, path, names)).get(path);
+  // What each file adds to the total: once, though two places hold it.
+  const counted = new Map();
+  const left = new Map();
+  for (const place of places) {
+    const paths = all.filter((path) => under(path, place.path));
+    if (!paths.length) console.log(`attention: no file to count in ${place.path}: git does not have it by this name, from the root of the repository, or it is a link`);
+    let sum = 0;
+    let held = 0;
+    let block = null;
+    for (const path of paths) {
+      const { lines, why } = readOnce(path);
+      if (why) {
+        left.set(path, why);
+        continue;
+      }
+      let own = lines;
+      if (place.quoted !== undefined) {
+        const document = DOCUMENT.test(path);
+        const at = lines.findIndex((line) => line.includes(place.quoted));
+        if (at === -1) console.log(`attention: no line of ${path} holds «${place.quoted}»`);
+        const [first, last] = at === -1 ? [0, -1] : blockOf(lines, at, textLines(lines, document), document);
+        own = lines.slice(first, last + 1);
+        block = own;
+      }
+      const long = (some) => some.reduce((all, line) => all + Math.max(1, Math.ceil(line.length / LINE_CHARS)), 0);
+      counted.set(path, Math.min(long(lines), (counted.get(path) ?? 0) + long(own)));
+      sum += long(own);
+      held += 1;
+    }
+    // As find with paths does, plus the block: a rule about another block of the file is not of it.
+    const holds = (one) => usable(one) && (under(one.path, place.path) || under(place.path, one.path))
+      && !(block && one.quoted !== undefined && !block.some((line) => line.includes(one.quoted)));
+    const rules = book.filter((rule) => rule.id && isLive(rule) && coversOf(rule).some(holds));
+    const undecided = rules.filter((rule) => statusOf(rule) === 'undecided').length;
+    console.log(`${place.text}: ${number(sum)} line(s) in ${held} file(s); ${rules.length} rule(s)${undecided ? `, ${undecided} undecided` : ''}${overLimit(sum)}`);
+  }
+  const total = [...counted.values()].reduce((all, lines) => all + lines, 0);
+  if (places.length > 1) console.log(`total: ${number(total)} line(s)${overLimit(total)}`);
+  if (left.size) {
+    // By name, but for the tests: a file left out by mistake is code that nobody would read.
+    const whys = [...new Set(left.values())].map((why) => {
+      const paths = [...left.keys()].filter((path) => left.get(path) === why);
+      const more = paths.length > MAX_LEFT ? ` and ${number(paths.length - MAX_LEFT)} more` : '';
+      return `${number(paths.length)} ${why}${why === 'test' ? '' : ` (${paths.slice(0, MAX_LEFT).join(', ')}${more})`}`;
+    });
+    console.log(`left out of the count: ${whys.join(', ')}`);
+  }
+  if (places.length === 1 && total > AREA_LINES) printParts(counted, places[0].path);
+  return 0;
+}
+
+// What a place over the limit splits into: the largest folder is opened again and again, and the
+// largest parts are listed.
+function printParts(counted, root) {
+  const inside = (folder) => {
+    const start = folder === '.' ? 0 : folder.length + 1;
+    const sums = new Map();
+    for (const [path, lines] of counted) {
+      if (!under(path, folder)) continue;
+      const end = path.indexOf('/', start);
+      const part = end === -1 ? path : path.slice(0, end);
+      sums.set(part, (sums.get(part) ?? 0) + lines);
+    }
+    return [...sums];
+  };
+  const isFolder = ([path]) => !counted.has(path);
+  let parts = inside(root);
+  for (let opened = 0; opened < MAX_OPENED; opened += 1) {
+    const largest = parts.filter((part) => isFolder(part) && part[1] > AREA_LINES).sort((a, b) => b[1] - a[1])[0];
+    if (!largest) break;
+    parts = [...parts.filter((part) => part !== largest), ...inside(largest[0])];
+  }
+  parts.sort((a, b) => b[1] - a[1]);
+  console.log('\nPARTS, the largest first\n');
+  for (const [path, lines] of parts.slice(0, MAX_PARTS)) {
+    const folder = isFolder([path]);
+    console.log(`${path}${folder ? '/' : ''}: ${number(lines)}${folder || lines <= AREA_LINES ? overLimit(lines) : `; over ${number(AREA_LINES)} in one file, so take a subject of it`}`);
+  }
+  const rest = parts.slice(MAX_PARTS);
+  if (rest.length) console.log(`and ${rest.length} more, with ${number(rest.reduce((all, [, lines]) => all + lines, 0))} line(s)`);
 }
 
 // ------------------------------------------------------------------ on, off, main
@@ -982,21 +1155,23 @@ function main(argv) {
     return 0;
   }
   const [command, repo, ...rest] = argv;
-  if (!['find', 'show', 'check'].includes(command)) fail(`expected find, show or check, got ${command ?? 'nothing'}\n\n${USAGE}`);
+  if (!['find', 'show', 'check', 'size'].includes(command)) fail(`expected find, show, check or size, got ${command ?? 'nothing'}\n\n${USAGE}`);
   if (!repo || !statSync(repo, { throwIfNoEntry: false })?.isDirectory()) fail(`${command} takes the folder of the repository first, got ${repo ?? 'nothing'}`);
   let base = null;
   const at = rest.indexOf('--base');
-  if (at !== -1 && command !== 'show') [, base = ''] = rest.splice(at, 2);
+  if (at !== -1 && ['find', 'check'].includes(command)) [, base = ''] = rest.splice(at, 2);
   const flag = rest.find((arg) => arg.startsWith('--'));
   if (flag) fail(`${command} does not take ${flag}`);
   if (base === '') fail('--base takes a commit');
   if (command === 'find' && Boolean(base) === rest.length > 0) fail('find takes paths, or --base <commit>');
   if (command === 'show' && !rest.length) fail('show takes the ids of the rules');
+  if (command === 'size' && !rest.length) fail('size takes the places to count, or . for the whole repository');
   if (command === 'check' && rest.length) fail(`check takes no ${rest[0]}`);
 
   const top = git(repo, ['rev-parse', '--show-toplevel'])?.trim() ?? realpathSync(resolve(repo));
   if (base && git(top, ['rev-parse', '--verify', '--quiet', `${base}^{commit}`]) === null) fail(`base ${base} is not a commit in ${top}`);
   const text = bookText(top);
+  if (command === 'size') return size(checkout(top), ruleBookOn(text) ? parse(text) : [], rest);
   if (!ruleBookOn(text)) {
     console.log(offReason(top, text));
     const on = base && (bookAt(top, base) ? base : [...approvedSince(top, base, { book: [] }).values()][0]?.from);

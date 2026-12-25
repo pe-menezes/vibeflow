@@ -76,7 +76,7 @@ OpenCode does not read Claude Code plugins (`~/.claude/plugins/`), so the Claude
 Type `/` in OpenCode's interactive terminal and pick the command (`opencode run` does not expand it, and the expansion in that terminal was not checked for this edition):
 
 **Core:**
-- `/vibeflow-analyze` — analyzes the codebase and generates `.vibeflow/` (flags: `--fresh`, `--scope`, `--interactive`, `--satellite`, `--measure`)
+- `/vibeflow-analyze` — analyzes the codebase and generates `.vibeflow/` (flags: `--fresh`, `--scope`, `--interactive`, `--satellite`, `--rules`, `--measure`)
 - `/vibeflow-gen-spec` — generates a spec with DoD (including optional `Rules:` with source and limits), scope, anti-scope and applicable patterns
 - `/vibeflow-implement` — implements the spec with guardrails (budget, DoD, patterns, oracle tests for `Rules:` or example tests citing the rule id without a property-testing library); `--loop` turns on the execution loop (below), `--no-loop` turns it off for one run
 - `/vibeflow-prompt-pack` — generates a self-contained prompt pack with embedded patterns

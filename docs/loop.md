@@ -45,8 +45,8 @@ and `auditor` subagents.
   kit, records `Review package: none (kit not installed)` and computes the
   diff as before, and updating Claude Code, not the plugin, fixes it. On that
   version, `audit --reaudit`, `audit --consolidate-hotfixes`, `teach --from`,
-  `analyze --scope` and `analyze --satellite` stop and say to update Claude
-  Code. In
+  `analyze --scope`, `analyze --satellite` and `analyze --rules` stop and say to
+  update Claude Code. In
   OpenCode, Codex and Hermes the variable is never substituted, and the skills
   resolve the kit path from their own folder.
 - For the pull request at the end: a remote on GitHub (or GitHub Enterprise)

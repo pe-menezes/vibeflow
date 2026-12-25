@@ -10,8 +10,9 @@ this page did not exist.
 
 `gen-spec` shows the user what a feature changes in it, and `implement` keeps the old
 rules while it works and writes the new ones when it ends. Each one reads this page
-whole and follows its section below. `audit`, `hotfix`, `quick` and `prompt-pack` only
-keep the rules, and read `keep-rules.md` instead.
+whole and follows its section below. `analyze --rules` writes what an area already
+does, by its own page, `analyze/rules.md`. `audit`, `hotfix`, `quick` and `prompt-pack`
+only keep the rules, and read `keep-rules.md` instead.
 
 ## A rule
 
@@ -48,12 +49,13 @@ branches that add rules rarely touch the same lines.
 | `Limits:` | What the rule does not promise, when a reader would take it for granted. |
 | `Covers:` | The places that keep the promise. |
 | `Proof:` | The tests that prove it, as places; or `reading`, when only a reader can tell, as in a rule about a prompt; or both. With `none: <why>`, a reason with no `;` in it, or with no `Proof:`, the rule counts as having no test. |
-| `Status:` | `active`: promised. `undecided`: the code does it and nobody decided it; it is shown and stops nothing. `revoked`: promised no longer. |
+| `Status:` | `active`: promised. `undecided`: the code does it, or a document says it, and the user has not decided it; it is shown and stops nothing. `revoked`: promised no longer. |
 | `Approved:` | Who, by role; when; and where. |
-| `Checked:` | Who read the sentence against the code, and at which commit, for a rule written from code that already existed. |
-| `Broken:` | What the code does instead, for a promise that holds and that the code is known to miss. |
+| `Checked:` | Who read what the rule says of the code, and at which commit, for a rule written from code that already existed. |
+| `Broken:` | What the code does instead, for a promise that the code is known to miss. |
+| `Question:` | What only the user can settle about an `undecided` rule, with each reading and where it comes from. |
 | `Supersedes:` | The ids of the rules this one replaces. |
-| `Decision:` | The date, who decided and why, when an approved rule changes or leaves. |
+| `Decision:` | The date, who decided and why, when an approved rule changes or leaves, or when the user does not want an `undecided` one as a promise. |
 
 No field names a person: a role stands for them, since the file may be public.
 
@@ -78,11 +80,24 @@ as a setting in a provider's console.
 - The rule leaves: `Status: revoked` and a dated `Decision:`. Its `Covers:` and
   `Proof:` go, with the test, unless another rule names it. The block stays.
 - Places, `Checked:`, a better test and a defect fixed need no decision.
+- An `undecided` rule becomes a promise with the user's yes to its words, which they saw
+  whole, in their own language: `Status: active` and `Approved:`, `Question:` leaves, and
+  that yes takes the place of `the code` in `Source:`. When it says what code that already
+  existed does, a session that did not write it reads it against the code first, and goes
+  in `Checked:`.
+- An `undecided` rule that a change made false needs no decision: its sentence says what
+  the code does now, without the old `Question:`, or, with nothing left of it, it is
+  revoked and its `Decision:` names the change.
+- `Checked:` is about the words it read. When the sentence, the `Limits:` or the `Broken:`
+  changes and nobody else reads the new ones, it leaves.
 
 ## In gen-spec
 
 1. **Find.** Once the files the feature creates or changes are known, run `find` with
-   their paths, and `show` each rule the feature may change.
+   their paths, and `show` each rule the feature may change. An `undecided` one is no
+   promise, and still says what the product does today: when the feature changes it, it
+   is an old rule that changes, in the steps below, and what its `Question:` or
+   `Broken:` leaves open goes on the list of step 3.
 2. **Write.** The spec's `Rules:` keep the form `gen-spec` gives them, and `Source:`
    names the PRD by its slug. With the rule book on:
    - Each sentence, and its `Limits:`, is in the language of the project and of the rule
@@ -105,13 +120,15 @@ as a setting in a provider's console.
    - late-first.R1: replaced by R2. Decision: 2026-12-25, maintainer: a pinned task has to stay in sight.
    - todos-04: says "For every task the user adds, the list keeps it until it is done." Decision: 2026-12-25, maintainer: same promise, clearer words.
    - store-07: leaves. Decision: 2026-12-25, maintainer: the list no longer closes by itself.
+   - import-03: promised as it is. Decision: 2026-12-25, maintainer: the new screen depends on it.
    ```
 
 3. **Ask.** Before saving, show the user one list, in their language and with no code,
    for all the parts of a split spec, with only what they have not approved: each new
    rule and what it does not promise, and each old one that changes or leaves, with what
    it says today, what it will say and the reason. A new sentence and a reason are shown
-   in the very words the spec records, because those words are what the yes approves. A
+   in the very words the spec records, or in a translation that says it is one, because
+   those words are what the yes approves. A
    new rule that says what a confirmed line of `## Behaviors` says was approved in
    discover, and the list only counts it. What changes or takes out an old rule is always
    on it, even when the new promise came from discover. A rule with no written source is
@@ -172,8 +189,9 @@ as a setting in a provider's console.
      not: the old promise stays, and so does its test, put back if this work took it out.
      When the new rule stays out only because its words changed after the yes, the old
      one leaves all the same: the user decided that, and the code already did it.
-   - A place that this work moved or renamed is updated in every rule that quotes it, and
-     `Broken:` leaves a rule that this work fixed.
+   - A place that this work moved or renamed is updated in every rule that quotes it,
+     `Broken:` leaves a rule that this work fixed, and an `undecided` rule that this work
+     made false is updated or revoked as "Changing a rule" says.
 5. **Close.** Run `check --base <commit>` with the commit the work started from, or
    `check` alone outside git. Fix what it says of the rules above and run it again; what
    it says of the others goes in the reply as it is.

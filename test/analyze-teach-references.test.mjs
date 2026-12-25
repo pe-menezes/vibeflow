@@ -2,7 +2,7 @@
 // mode.
 //
 // What a run without a mode flag needs stays in the SKILL.md; what only
-// `teach --from`, `analyze --scope`, `analyze --satellite` or the architect's
+// `teach --from`, `analyze --scope`, `analyze --satellite`, `analyze --rules` or the architect's
 // memory needs lives in a kit file. The SKILL.md names it by the edition's full
 // kit path, tells the model to read it whole, and says what to do when it is not
 // there: a mode stops with the install hint before writing anything, and the
@@ -102,6 +102,14 @@ const POINTERS = [
     where: (raw) => between(raw, '- `--satellite <url>`', '\n- `--scope <path>`'),
     file: REFERENCES.satellite,
     trigger: '--satellite <url>',
+    missing: MODE_MISSING,
+  },
+  {
+    name: 'analyze --rules',
+    workflow: 'analyze',
+    where: (raw) => between(raw, '- `--rules [<area>]`', '\n- `--satellite <url>`'),
+    file: REFERENCES.rules,
+    trigger: '--rules',
     missing: MODE_MISSING,
   },
   {

@@ -92,6 +92,12 @@ function section(output, name) {
 
 // ------------------------------------------------------------------ the format
 
+test('an active rule may name a document that speaks of the code, or the code and who promised it', () => {
+  for (const Source of ['docs/guide.md, "How the code adds a line"', 'the code; owner, 2026-12-25, in analyze']) {
+    withBook(({ call }) => assert.equal(call('check').status, 0, Source), book(LIST_RULE({ Source }), ADD_RULE()));
+  }
+});
+
 test('check passes on a sound book, with and without the list mark, and counts its rules', () => {
   const plain = LIST_RULE().replaceAll('\n- ', '\n').replace('\n\nSource:', '\nSource:');
   assert.doesNotMatch(plain, /^- /m);
@@ -114,6 +120,9 @@ const MALFORMED = {
   'a Covers: that names no place': [LIST_RULE({ Covers: ';' }), /late-first\.R1: Covers: .*empty/],
   'no Status:': [LIST_RULE({ Status: null }), /late-first\.R1: no Status:/],
   'a Status: outside the list': [LIST_RULE({ Status: 'done' }), /late-first\.R1: Status: .*done/],
+  'an active rule with no source but the code': [LIST_RULE({ Source: 'the code' }), /late-first\.R1: active, and its Source: is only the code/, 8],
+  'an active rule with no source but the code, in another writing': [LIST_RULE({ Source: 'The code.' }), /late-first\.R1: active, and its Source: is only the code/, 8],
+  'an active rule with a question left in it': [LIST_RULE({ Question: 'does it hold with no date?' }), /late-first\.R1: active, and still has Question:/, 13],
   'revoked with no Decision:': [LIST_RULE({ Status: 'revoked', Covers: null, Proof: null }), /late-first\.R1: .*Decision:/],
   'a Decision: with no date': [LIST_RULE({ Decision: 'owner said so' }), /late-first\.R1: Decision: .*date/],
   'text after the fields, outside any of them': [`${LIST_RULE()}\nExcept on weekends.\n`, /late-first\.R1: .*no field/, 14],
@@ -872,13 +881,16 @@ test('an id that left never comes back, and the test of a rule that left goes wi
     assert.equal(whole.status, 0, 'the file may hold the tests of other rules');
     assert.match(whole.stdout, /note: .*late-first\.R1.*test\/store\.test\.js/);
   }, book(LIST_RULE({ Proof: 'test/store.test.js' })));
-  withBook(({ base, call, write }) => {
+  withBook(({ base, call, git, write }) => {
     for (const Status of ['active', 'undecided']) {
       write(BOOK, book(LIST_RULE({ Status, Decision: '2026-12-25, owner: back' })));
       const back = call('check', '--base', base);
       assert.equal(back.status, 1, back.out);
       assert.match(back.stdout, /late-first\.R1: back after it was revoked/);
     }
+    write(BOOK, book(LIST_RULE({ Decision: '2026-12-25, owner: back' })));
+    git('commit', '-q', '-am', 'it comes back');
+    assert.match(call('check', '--base', base).stdout, /late-first\.R1: back after it was revoked/, 'in a commit of the branch too');
   }, book(revoked));
 });
 
@@ -952,6 +964,35 @@ test('R4 a rule approved after the base is compared with the words it was approv
   });
 });
 
+test('R4 a rule undecided at the base is named when it is promised, and from then on as locked as one born approved', () => {
+  const draft = rule('new.R1', { Source: 'the code', Status: 'undecided', Approved: null });
+  withBook(({ base, call, edit, git, write }) => {
+    const silent = call('check', '--base', base);
+    assert.match(silent.stdout, /: no rule is new, decided again or revoked$/m, 'still undecided');
+    write(BOOK, book(LIST_RULE(), rule('new.R1', { Approved: null })));
+    const unasked = call('check', '--base', base);
+    assert.equal(unasked.status, 1, unasked.out);
+    assert.match(unasked.stdout, /new\.R1: active since \w+, with no Approved:/);
+    write(BOOK, book(LIST_RULE(), rule('new.R1')));
+    const promised = call('check', '--base', base);
+    assert.equal(promised.status, 0, promised.out);
+    assert.match(promised.stdout, /: promised: new\.R1$/m);
+
+    git('commit', '-q', '-am', 'the user promised it');
+    const approved = git('rev-parse', 'HEAD').trim().slice(0, 7);
+    edit('src/store.js', 'tasks.push(task);', 'tasks.unshift(task);');
+    write(BOOK, book(LIST_RULE(), rule('new.R1', { Covers: 'src/store.js «export function add(tasks, task)»' }, { sentence: 'For some cases, it holds.' })));
+    const loosened = call('check', '--base', base);
+    assert.equal(loosened.status, 1, loosened.out);
+    assert.match(loosened.stdout, new RegExp(`new\\.R1: its sentence changed since ${approved}, with no new Decision:`));
+    assert.match(loosened.stdout, /: promised: new\.R1$/m);
+    assert.match(call('find', '--base', base).stdout, /^new\.R1 \[as approved\] .*\n {2}For every case of new\.R1, the promise holds\.$/m);
+    write(BOOK, book(LIST_RULE()));
+    const gone = call('check', '--base', base).stdout.match(/new\.R1: gone since \w+/g);
+    assert.deepEqual(gone, [`new.R1: gone since ${approved}`], 'said once');
+  }, book(LIST_RULE(), draft));
+});
+
 test('R4 a Decision: or an Approved: that a rule loses explains no other change of it', () => {
   withBook(({ base, call, write }) => {
     write(BOOK, book(LIST_RULE({}, { sentence: 'For some lists, the order holds.' })));
@@ -1017,6 +1058,26 @@ test('a rule that is new and already revoked, with nothing to compare it with, i
       assert.match(result.stdout, /: new: new\.R1 \(already revoked\), new\.R2$/m, when);
     }
   }, book(LIST_RULE()));
+});
+
+test('what only the user can settle about a rule is shown to who changes its code, and counted apart', () => {
+  const Question = 'does it hold for a list with no date? the guide says yes, the screen shows no';
+  const open = { Status: 'undecided', Approved: null };
+  withBook(({ base, call, edit }) => {
+    const sound = call('check');
+    assert.equal(sound.status, 0, sound.out);
+    assert.match(sound.stdout, /^note: 2 rule\(s\) undecided, with something only the user can settle: late-first\.R1, todo\.R1$/m);
+    assert.doesNotMatch(sound.stdout, /other fields/);
+    assert.match(call('find', 'src/store.js').stdout, /^late-first\.R1 \[undecided\] \[question\] /m);
+    edit('src/store.js', '!task.done', 'true');
+    assert.ok(call('find', '--base', base).stdout.includes(`\n  Question: ${Question}\n`));
+  }, book(LIST_RULE({ ...open, Question }), ADD_RULE({ ...open, Broken: 'the last one is lost' }), rule('kept.R1', open), rule('known.R1', { Broken: 'fails with a tie' }),
+    rule('refused.R1', { ...open, Question, Decision: '2026-12-25, owner: no promise about it' })));
+  const many = Array.from({ length: 23 }, (_, i) => rule(`many.R${i + 1}`, { ...open, Question }));
+  withBook(({ call }) => {
+    const [, ids, more] = /only the user can settle: (.*?) and (\d+) more$/m.exec(call('check').stdout);
+    assert.equal(ids.split(', ').length + Number(more), 23, 'a long list says how many it leaves out');
+  }, book(...many));
 });
 
 // --------------------------------------------------- on, off, git and arguments
@@ -1108,7 +1169,7 @@ test('bad arguments exit 64 with a line on stderr', () => {
   withBook(({ base, call, repo, env }) => {
     const cases = [
       ['find'], ['find', '--base'], ['find', '--base', base, 'src/store.js'], ['find', '--bogus', 'src/store.js'], ['find', '--base', 'no-such-commit'],
-      ['show'], ['check', 'extra'], ['check', '--base'], ['check', '--base', 'no-such-commit'],
+      ['show'], ['show', 'late-first.R1', '--base', base], ['check', 'extra'], ['check', '--base'], ['check', '--base', 'no-such-commit'],
     ];
     for (const args of cases) {
       const result = call(...args);
