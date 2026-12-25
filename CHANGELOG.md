@@ -1,5 +1,35 @@
 # Changelog
 
+### v1.31.0 (2026-12-25)
+
+In a project that already exists, `analyze --rules <area>` writes what one area of the product does today as rules of `.vibeflow/rules.md`, and brings you the points that only you can decide. The rules stop nothing until you say yes to their words. It never runs by itself, and it does not map a whole project.
+
+**Added**
+
+- **`analyze --rules`** ([#98](https://github.com/pe-menezes/vibeflow/pull/98)): with no area it opens no code. It lists the areas of the project with the lines of each one and the rules it already has, says where to start, and stops. With an area, which is a path, several, or a subject in words (`--rules "what happens to a late invoice"`), it counts the lines before reading them. Over 2,000 lines written by hand it stops and shows how to split; within the limit it reads the area and writes one rule per promise. No code of the project changes or runs.
+- **What it writes waits for you** ([#98](https://github.com/pe-menezes/vibeflow/pull/98)): every rule enters `undecided`, whatever its source, and an `undecided` rule stops no change. Where a document promises one thing and the code does another, the sentence is the document's and `Broken:` says what the code does. Where nothing written settles it, a new field, `Question:`, has each reading and where it comes from. `rule-book.mjs find` marks the rules that have one of the two for whoever is about to touch that code, `find --base` and `show` give the words, and `check` counts them.
+- **You answer only what is yours** ([#98](https://github.com/pe-menezes/vibeflow/pull/98)): the reply opens with what waits for you, the most serious first, each with the ways to settle it in the words the rule would have. Then it offers up to ten rules to promise now, the ones whose break costs most, read against the code by another session before you see them, where the host has subagents. Each answer changes its rule and nothing else, and no rule enters into force with words you have not seen: a defect becomes a promise with `Broken:` until `hotfix` or `gen-spec` fixes it, a no is noted and the rule does not come back, and what gets no answer stays as it was and returns in the next run. When the rule book is in another language, you read a translation that says it is one.
+- **`rule-book.mjs size <repo> <place>...`** ([#98](https://github.com/pe-menezes/vibeflow/pull/98)): the lines there are to read in a path, or in the block that a quoted line opens, and for a single path over the limit the parts it splits into. Tests, data, binaries, links, code copied from somebody else and files that say nobody edits them stay out, known by their names and first lines in any language, and are named, but for the tests. It needs no rule book.
+
+**Changed**
+
+- **An `undecided` rule that a change makes false is brought up to date** ([#98](https://github.com/pe-menezes/vibeflow/pull/98)): `implement` and `hotfix` write what the code does now, and `audit` names one that still says the old, as `low`. When a feature changes an `undecided` rule, `gen-spec` takes what its `Question:` or `Broken:` left open to the list you approve.
+- Every other mode of `analyze`, `--fresh` included, leaves `.vibeflow/rules.md` byte for byte ([#98](https://github.com/pe-menezes/vibeflow/pull/98)). `--interactive` composes with every mode but `--rules`, which asks its own questions.
+- The word ceilings of `analyze` in the three editions, and of the kit's `rule-book.md` and `keep-rules.md`, go up to fit the flag, the new field and the upkeep of an `undecided` rule; the mode itself is in a page of its own, `analyze/rules.md`, read only with the flag (`test/skill-size.test.mjs`, [#98](https://github.com/pe-menezes/vibeflow/pull/98)).
+- **A promise needs a source other than the code** ([#98](https://github.com/pe-menezes/vibeflow/pull/98)): your yes to an `undecided` rule that had only the code behind it goes in its `Source:`, and `rule-book.mjs check` accuses an `active` rule whose `Source:` is `the code`, or that still has a `Question:`. `Checked:` is about the words it read, and leaves when they change and nobody reads the new ones.
+- All 3 editions updated (shared plugin, Cursor, Copilot); OpenCode runs the shared skill.
+- **Documentation**: `MANUAL.md`, `docs/install.md`, `docs/loop.md`, the READMEs of the editions and the loop kit's `README.md`.
+
+**Fixed**
+
+- **A rule that was `undecided` is as locked as any other once you promise it** ([#98](https://github.com/pe-menezes/vibeflow/pull/98)): in 1.30, `rule-book.mjs check --base` did not see that a later commit of the same branch loosened one, and `find --base` gave its loosened words. It also said that nothing had happened to a rule that went from `undecided` to `active`; now it lists it as `promised`, and `audit` asks you about one that is of no spec.
+
+**Known limits**
+
+- It is the longest run of Vibeflow. Measured on an area of 1,701 lines, with a large model: 38 minutes, 15 of them in the reading by another session, and almost half a million tokens of context, for 37 rules and 6 points to decide. A small model took 4 minutes and found less: 30 of the 39 promises we had listed by hand, and 1 of the 12 defects that an earlier run of the large one had found. That is why it counts before it reads.
+- A folder is seldom the whole of a promise. In the same measurement, the map of a folder found 4 of the 11 promises already approved around it, and the map of the subject, spread over 35 files, found the 9 that belong to it. When you can name the subject, name it.
+- It is text a model follows. In the 34 fresh sessions we measured, no map changed code or put a rule in force by itself, and in the five that got answers each one changed only the rule it was about. What a map finds varies: four runs of the same subject gave 8, 10, 7 and 9 rules, with 4, 2, 3 and 3 points to decide. No point to decide does not mean that there is no defect.
+
 ### v1.30.0 (2026-12-25)
 
 With the rule book on, a change that breaks a rule you approved is named by the rule's id before it goes in, whatever command made it, and only you change a promise. A project without the rule book sees no difference.
