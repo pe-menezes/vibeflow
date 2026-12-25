@@ -6,6 +6,8 @@ A briefing points at rules and project knowledge, and writes only what belongs t
 
 In a project with no knowledge base (the preflight's `[attention] knowledge base: none` line), the "project knowledge" item of every template below is `* project knowledge: none in this project (analyze has not run)`, and the briefing names no path of the knowledge base under `.vibeflow/` (`index.md`, `conventions.md`, `decisions.md`, `patterns/`), because `check-briefing.mjs` stops on a knowledge file that does not exist: the auditor's first `Read first` item drops `.vibeflow/index.md` and keeps the spec and the progress file. The round then reads the spec and the code, and the audit report says so in its `Knowledge base:` line.
 
+With the rule book on (`.vibeflow/rules.md` with the line `<!-- vibeflow:rules -->`), the Executor template's "Done when" gives each rule the whole id that `rule-book.md` puts in the test's name, `<spec slug>.R<n>`, and names the tests that go, those of the old rules that the spec's `## Rule book` replaces or takes out, except one that another rule names. Its Perimeter lists `.vibeflow/rules.md` under "does not change", because the orchestrator writes it at the end.
+
 ## Executor
 
 ```markdown
