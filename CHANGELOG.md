@@ -1,18 +1,19 @@
 # Changelog
 
-### Unreleased
+### v1.28.0 (2026-12-24)
 
 The first part of the rule book: a format for `.vibeflow/rules.md`, the optional file with the rules a product promises, and a script that reads it. No workflow writes or enforces the file yet, and a project without it sees no difference.
 
 **Added**
 
-- **The rule book's format** (loop kit, `rule-book.md`): one rule per block, with an id, a sentence, its source, the places in the code that keep the promise, the test that proves it, and who approved it. It is on only with the line `<!-- vibeflow:rules -->` in the file, so a `.vibeflow/rules.md` that a project already has does not turn it on.
-- **`rule-book.mjs`** (loop kit): reads the rule book without anyone opening it whole. `find` gives the rules of the files a change is going to touch or, with `--base <commit>`, the rules the change reached, those whose test it changed, those that only share a file with it, and the tests to run. `show` prints a rule by its id. `check` says where the book breaks the format or names a file, a text or a test that is not there; with `--base`, also where an approved rule changed or left with no recorded decision.
+- **The rule book's format** (loop kit, `rule-book.md`, [#93](https://github.com/pe-menezes/vibeflow/pull/93)): one rule per block, with an id, a sentence, its source, the places in the code that keep the promise, the test that proves it, and who approved it. It is on only with the line `<!-- vibeflow:rules -->` in the file, so a `.vibeflow/rules.md` that a project already has does not turn it on.
+- **`rule-book.mjs`** (loop kit, [#93](https://github.com/pe-menezes/vibeflow/pull/93)): reads the rule book without anyone opening it whole. `find` gives the rules of the files a change is going to touch or, with `--base <commit>`, the rules the change reached, those whose test it changed, those that only share a file with it, and the tests to run. `show` prints a rule by its id. `check` says where the book breaks the format or names a file, a text or a test that is not there; with `--base`, also where an approved rule changed or left with no recorded decision.
 
 **Changed**
 
-- **A change to the rule book alone is a change** (`review-package.mjs`): with the rule book on, a package with only `.vibeflow/rules.md` is no longer empty. Any other file under `.vibeflow/` alone still is.
-- **The rule book goes to git**: the `.vibeflow/.gitignore` that `analyze` and the installer's `--team` write has one more line, `!/rules.md`. A file already there is not rewritten; `rule-book.mjs check` says when git ignores the rule book and which line is missing. The installer's line goes out with its next version.
+- **A change to the rule book alone is a change** (`review-package.mjs`, [#93](https://github.com/pe-menezes/vibeflow/pull/93)): with the rule book on, a package with only `.vibeflow/rules.md` is no longer empty. Any other file under `.vibeflow/` alone still is.
+- **The rule book goes to git** ([#93](https://github.com/pe-menezes/vibeflow/pull/93)): the `.vibeflow/.gitignore` that `analyze` and the installer's `--team` write has one more line, `!/rules.md`. A file already there is not rewritten; `rule-book.mjs check` says when git ignores the rule book and which line is missing.
+- **CLI 0.19.1: `--team` puts the rule book in git** ([#93](https://github.com/pe-menezes/vibeflow/pull/93)): the `.vibeflow/.gitignore` it writes has that line. Nothing else in the installer changed.
 - All 3 editions updated (shared plugin, Cursor, Copilot): the line in `analyze`; OpenCode runs the shared skill.
 - **Documentation**: `MANUAL.md`, `CONTRIBUTING.md`, `docs/install.md`, `plugins/vibeflow/README.md` and the loop kit's `README.md`.
 
