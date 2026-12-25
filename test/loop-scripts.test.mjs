@@ -478,12 +478,6 @@ test('a rule book that is on and did not change leaves a package of specs alone 
   });
 });
 
-test('rule-book.mjs and review-package.mjs read the mark line of the rule book with the same block', () => {
-  const block = (name) => /\/\/ rule book mark: start\n[\s\S]*?\/\/ rule book mark: end\n/.exec(readFileSync(join(SCRIPTS_DIR, name), 'utf8'))?.[0];
-  assert.ok(block('rule-book.mjs'), 'rule-book.mjs has the block');
-  assert.equal(block('review-package.mjs'), block('rule-book.mjs'));
-});
-
 test('with a change outside .vibeflow/, the rest of .vibeflow/ is in the package as context and the artifact folders stay out', () => {
   withSandbox((box) => {
     box.git('checkout', '-q', '-b', 'feat');

@@ -257,8 +257,11 @@ promises, on only with the line `<!-- vibeflow:rules -->` in it. The loop kit ha
 its format (`rule-book.md`) and a script that finds the rules a change reaches and
 checks the file against the code (`rule-book.mjs`). `gen-spec` asks you to approve
 what a feature changes in it, in one list before the spec is saved, and `implement`
-writes what was approved and proven when the work ends. No workflow stops a change
-that breaks one of its rules yet.
+writes what was approved and proven when the work ends. From then on every change
+keeps the rules it reaches: `implement` and `hotfix` look for them before and after
+the code, `quick` and `prompt-pack` carry them in the pack, and `audit` says of each
+one whether it was kept or broken. A broken one is no PASS, and only you change a
+promise.
 
 The knowledge base is what `analyze` writes (`index.md`, `conventions.md`,
 `decisions.md`, `patterns/`), signed by `.vibeflow/index.md`. When
@@ -272,7 +275,8 @@ and gives the command that copies the base, run from the worktree's root:
 mkdir -p .vibeflow && cp -RL '<main>/.vibeflow/index.md' '<main>/.vibeflow/conventions.md' '<main>/.vibeflow/decisions.md' '<main>/.vibeflow/patterns' .vibeflow/
 ```
 
-It lists only what the main checkout has, and `cp -RL` writes over a
+It lists only what the main checkout has, last a rule book that is on (`rules.md`)
+and that git does not carry, when the worktree has none, and `cp -RL` writes over a
 `conventions.md` or `decisions.md` already in the worktree. A workflow goes on
 without the base only when you say so in the conversation; `implement --loop`
 does not, even then: the `[stop] knowledge base:` line of `preflight.mjs`
