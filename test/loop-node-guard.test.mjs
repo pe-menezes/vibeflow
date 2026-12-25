@@ -19,6 +19,7 @@ const SCRIPTS = [
   'perimeter.mjs',
   'review-package.mjs',
   'check-probes.mjs',
+  'rule-book.mjs',
   'watch-pr.mjs',
   'watch-round.mjs',
   'loop-stats.mjs',

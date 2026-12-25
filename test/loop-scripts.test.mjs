@@ -16,6 +16,7 @@ const SCRIPTS = [
   'rules-lock.mjs',
   'review-package.mjs',
   'check-probes.mjs',
+  'rule-book.mjs',
   'watch-pr.mjs',
   'watch-round.mjs',
   'loop-stats.mjs',
@@ -96,6 +97,7 @@ test('the README documents each script with its exit codes', () => {
     'rules-lock.mjs': ['0 recorded or holds', '1 changed without a decision, or no lock'],
     'review-package.mjs': ['0 written', '1 empty', '2 error'],
     'check-probes.mjs': ['0 clean', '1 suspects'],
+    'rule-book.mjs': ['0 listed, or sound', '1 findings', '2 no rule book'],
     'watch-pr.mjs': ['0 green', '1 failed', '2 closed', '3 ceiling', '64 bad arguments', '69 gh missing or not executable', '77 gh not logged in'],
     'watch-round.mjs': ['0 final', '1 silent', '3 ceiling'],
     'loop-stats.mjs': ['0 report written'],
@@ -419,6 +421,67 @@ test('a change only under .vibeflow/ is an empty package that counts the .vibefl
     assert.doesNotMatch(text, /^## New file:/m);
     assert.doesNotMatch(text, /check the base/, 'the base is right: only .vibeflow/ changed since it');
   });
+});
+
+// What each way of changing `.vibeflow/rules.md` alone does to the package, in a project whose rule
+// book is on and in one whose file has no mark line.
+const RULE_BOOK_CHANGES = {
+  'born untracked': { at: null, change: (box, text) => box.write('.vibeflow/rules.md', text) },
+  'edited in the worktree': { at: 'base', change: (box, text) => box.write('.vibeflow/rules.md', `${text}\n## a.R2 New\n`) },
+  'edited and committed': { at: 'base', change: (box, text) => { box.write('.vibeflow/rules.md', `${text}\n## a.R2 New\n`); box.git('commit', '-q', '-am', 'rules'); } },
+  'taken away': { at: 'base', change: (box) => box.git('rm', '-q', '.vibeflow/rules.md') },
+  'with its mark line taken out': { at: 'base', change: (box) => box.write('.vibeflow/rules.md', '# Rules, off\n\n## a.R1 First\n') },
+};
+
+for (const [name, { at, change }] of Object.entries(RULE_BOOK_CHANGES)) {
+  test(`R5 a rule book that is on is a change by itself, and a .vibeflow/rules.md with no mark line is not: ${name}`, () => {
+    for (const on of [true, false]) {
+      withSandbox((box) => {
+        const text = `# Rules\n${on ? '<!-- vibeflow:rules -->' : 'The line <!-- vibeflow:rules --> turns it on.\n<!-- vibeflow:rules:start -->'}\n\n## a.R1 First\n`;
+        if (at) {
+          box.write('.vibeflow/rules.md', text);
+          box.git('add', '-A');
+          box.git('commit', '-q', '-m', 'rule book');
+        }
+        const base = box.git('rev-parse', 'HEAD').trim();
+        const out = join(box.root, 'package.md');
+        assert.equal(runScript('review-package.mjs', [box.repo, base, out], box.env()).status, 1, 'nothing changed yet');
+        change(box, text);
+        const result = runScript('review-package.mjs', [box.repo, base, out], box.env());
+        const written = readFileSync(out, 'utf8');
+        assert.equal(result.status, on ? 0 : 1, `on: ${on}\n${result.out}`);
+        if (on) assert.match(written, /^diff --git a\/\.vibeflow\/rules\.md /m, 'the package carries the diff of the rule book');
+        else assert.match(written, /^EMPTY PACKAGE: .*\b1 path\(s\) under \.vibeflow\/ changed, and \.vibeflow\/ alone never counts as a change/m);
+      });
+    }
+  });
+}
+
+test('the mark line of a rule book turns it on with spaces before it too', () => {
+  withSandbox((box) => {
+    const base = box.git('rev-parse', 'HEAD').trim();
+    box.write('.vibeflow/rules.md', '# Rules\n  <!-- vibeflow:rules -->\n');
+    const result = runScript('review-package.mjs', [box.repo, base, join(box.root, 'package.md')], box.env());
+    assert.equal(result.status, 0, result.out);
+  });
+});
+
+test('a rule book that is on and did not change leaves a package of specs alone empty', () => {
+  withSandbox((box) => {
+    box.write('.vibeflow/rules.md', '# Rules\n<!-- vibeflow:rules -->\n');
+    box.git('add', '-A');
+    box.git('commit', '-q', '-m', 'rule book');
+    const base = box.git('rev-parse', 'HEAD').trim();
+    box.write('.vibeflow/specs/rules.md', 'a new spec\n');
+    const result = runScript('review-package.mjs', [box.repo, base, join(box.root, 'package.md')], box.env());
+    assert.equal(result.status, 1, result.out);
+  });
+});
+
+test('rule-book.mjs and review-package.mjs read the mark line of the rule book with the same block', () => {
+  const block = (name) => /\/\/ rule book mark: start\n[\s\S]*?\/\/ rule book mark: end\n/.exec(readFileSync(join(SCRIPTS_DIR, name), 'utf8'))?.[0];
+  assert.ok(block('rule-book.mjs'), 'rule-book.mjs has the block');
+  assert.equal(block('review-package.mjs'), block('rule-book.mjs'));
 });
 
 test('with a change outside .vibeflow/, the rest of .vibeflow/ is in the package as context and the artifact folders stay out', () => {

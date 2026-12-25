@@ -8,12 +8,13 @@
 // the package writes looks like a secret: a file diff whose path does stays out whole too, a commit
 // title that does leaves its short hash, any other such line becomes a note, and the finished
 // text is checked line by line before it is written.
-// Nothing under .vibeflow/ counts as a change on its own; the loop's artifact folders there stay
+// Nothing under .vibeflow/ counts as a change on its own, but a rule book that is on
+// (.vibeflow/rules.md, what the product promises); the loop's artifact folders there stay
 // out, counted, and so does the knowledge base when it is untracked (a copy of the main
 // checkout's, in a worktree); the rest (specs, PRDs, a tracked knowledge base) comes in as context.
 
 import { spawnSync } from 'node:child_process';
-import { lstatSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 
 // The kit needs Node 18 or later (Node 16 has no global fetch): below it, say so and exit 64 first.
@@ -33,6 +34,14 @@ const ARTIFACT_PATHSPEC = ['--', '.', ...ARTIFACT_FOLDERS.map((folder) => `:(exc
 // Specs, PRDs and the knowledge base are context for a change, never a change by themselves.
 const isVibeflow = (path) => path.startsWith('.vibeflow/');
 const OUTSIDE_VIBEFLOW = ['--', '.', ':(exclude).vibeflow/'];
+
+// rule book mark: start
+// The same block in rule-book.mjs and review-package.mjs: a test keeps the two identical.
+// The rule book is on only with this line in the file: a project that has a .vibeflow/rules.md of
+// its own sees no difference.
+const RULE_BOOK = '.vibeflow/rules.md';
+const ruleBookOn = (text) => /^\s*<!--\s*vibeflow:rules\s*-->\s*$/m.test(text ?? '');
+// rule book mark: end
 
 // knowledge base paths: start
 // The same block in review-package.mjs and perimeter.mjs: a test keeps the two identical.
@@ -94,7 +103,9 @@ Every file comes in as git stores it: no textconv driver and no external diff ru
 outside git under a filter attribute other than lfs, or a diff driver with a textconv, is never
 read (on disk it may be in the clear): it is listed under WITHHELD with that reason.
 Nothing under .vibeflow/ counts as a change: a change only under .vibeflow/ is empty, and the
-message counts its paths. The loop's artifact folders there
+message counts its paths. The exception is .vibeflow/rules.md with the line
+<!-- vibeflow:rules --> in it, now or at <base>: a rule book that is on is a change by
+itself. The loop's artifact folders there
 (${ARTIFACT_FOLDERS.map((folder) => `${folder}/`).join(', ')}) are always left out and counted
 at the top. The knowledge base the analyze workflow writes there (index.md, conventions.md,
 decisions.md and the Markdown documents under patterns/) is left out too while it is
@@ -364,9 +375,12 @@ function build({ dir: dirArg, base, out, maxBytes }) {
   const diff = git(dir, ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '--submodule=short', '--src-prefix=a/', '--dst-prefix=b/', '-U10', base, ...ARTIFACT_PATHSPEC]);
 
   // Empty means nothing changed outside .vibeflow/: a new spec alone is not work to audit.
-  const changedOutside = git(dir, ['log', '--no-ext-diff', '--no-textconv', '--oneline', `${base}..HEAD`, ...OUTSIDE_VIBEFLOW]).trim()
-    || git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', base, ...OUTSIDE_VIBEFLOW]).trim()
-    || untracked.some((path) => !isVibeflow(path));
+  // The rule book is the exception, once it is on.
+  const changedIn = (pathspec) => git(dir, ['log', '--no-ext-diff', '--no-textconv', '--oneline', `${base}..HEAD`, ...pathspec]).trim()
+    || git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', base, ...pathspec]).trim();
+  const changedOutside = changedIn(OUTSIDE_VIBEFLOW)
+    || untracked.some((path) => !isVibeflow(path))
+    || (ruleBookIsOn(dir, base) && (untracked.includes(RULE_BOOK) || changedIn(['--', RULE_BOOK])));
   if (!changedOutside) {
     const vibeflowNote = `${vibeflowCount} path(s) under .vibeflow/ changed, and .vibeflow/ alone never counts as a change`;
     // With nothing changed at all the base may be the wrong one; with .vibeflow/ changed it is right.
@@ -498,6 +512,18 @@ function build({ dir: dirArg, base, out, maxBytes }) {
   const added = kept.filter((chunk) => chunk.heading).map((chunk) => chunk.piece).join('');
   const text = `${title}\n\n${topLines}\n\n${notice}${headSections}\n\n## Diff (base to worktree, 10 lines of context)\n\n${tracked || '(no tracked change)\n'}${added}`;
   return { empty: false, text, leftOut, withheld, newFiles: untracked.length, hiddenForms };
+}
+
+// Whether the rule book is on in the worktree or was on at the base, so a change that turns it off
+// or takes it away counts too.
+function ruleBookIsOn(dir, base) {
+  let now = '';
+  try {
+    now = readFileSync(resolve(dir, RULE_BOOK), 'utf8');
+  } catch {
+    // No rule book in the worktree.
+  }
+  return ruleBookOn(now) || ruleBookOn(git(dir, ['cat-file', 'blob', `${base}:${RULE_BOOK}`], { okStatuses: [0, 128] }));
 }
 
 // git status --short without the untracked knowledge base, which the package leaves out, and

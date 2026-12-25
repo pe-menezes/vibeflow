@@ -100,6 +100,7 @@ and `git check-ignore -q --no-index .vibeflow` exits 1.
 !/index.md
 !/conventions.md
 !/decisions.md
+!/rules.md
 !/patterns/
 !/hotfixes/
 !/loop/

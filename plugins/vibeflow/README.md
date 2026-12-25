@@ -228,6 +228,7 @@ Vibeflow stores its durable project context in one directory:
 ├── index.md
 ├── conventions.md
 ├── decisions.md
+├── rules.md       # optional, still kept by hand: what the product promises
 ├── patterns/
 ├── prds/
 ├── specs/
@@ -243,13 +244,19 @@ Vibeflow stores its durable project context in one directory:
 In your own repository, or one whose team uses Vibeflow, the knowledge base
 goes to git and the papers of each feature stay out: every `analyze` run writes
 a missing `.vibeflow/.gitignore`, which versions `index.md`, `conventions.md`,
-`decisions.md`, `patterns/`, `hotfixes/`, `loop/config.md` and `install.json`
-and leaves out PRDs, specs, prompt packs, audits, ledgers, briefings, progress
-files and `reviews/` (the review packages, rewritten on every audit, and the PR
-body). It is not written when a paper of a feature is already versioned or a
+`decisions.md`, `rules.md`, `patterns/`, `hotfixes/`, `loop/config.md` and
+`install.json` and leaves out PRDs, specs, prompt packs, audits, ledgers,
+briefings, progress files and `reviews/` (the review packages, rewritten on every
+audit, and the PR body). It is not written when a paper of a feature is already versioned or a
 rule such as `.vibeflow/*` already keeps the base out, and the close of
 `analyze` says which. In a repository whose team has not adopted Vibeflow,
 keep the whole folder out with a `.vibeflow/` line in `.git/info/exclude`.
+
+`rules.md` is the rule book: an optional file with the rules the product
+promises, on only with the line `<!-- vibeflow:rules -->` in it. The loop kit has
+its format (`rule-book.md`) and a script that finds the rules a change reaches and
+checks the file against the code (`rule-book.mjs`). No workflow writes or enforces
+it yet.
 
 The knowledge base is what `analyze` writes (`index.md`, `conventions.md`,
 `decisions.md`, `patterns/`), signed by `.vibeflow/index.md`. When

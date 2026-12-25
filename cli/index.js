@@ -171,6 +171,7 @@ const VIBEFLOW_GITIGNORE = `# Vibeflow: the knowledge base is versioned; the pap
 !/index.md
 !/conventions.md
 !/decisions.md
+!/rules.md
 !/patterns/
 !/hotfixes/
 !/loop/
