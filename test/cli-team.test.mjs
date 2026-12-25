@@ -34,6 +34,7 @@ const VIBEFLOW_GITIGNORE = [
   '!/index.md',
   '!/conventions.md',
   '!/decisions.md',
+  '!/rules.md',
   '!/patterns/',
   '!/hotfixes/',
   '!/loop/',

@@ -79,6 +79,7 @@ const VIBEFLOW_GITIGNORE = [
   '!/index.md',
   '!/conventions.md',
   '!/decisions.md',
+  '!/rules.md',
   '!/patterns/',
   '!/hotfixes/',
   '!/loop/',
@@ -339,6 +340,7 @@ const KEPT = [
   '.vibeflow/index.md',
   '.vibeflow/conventions.md',
   '.vibeflow/decisions.md',
+  '.vibeflow/rules.md',
   '.vibeflow/patterns/api.md',
   '.vibeflow/patterns/external-lib/registry.md',
   '.vibeflow/patterns/satellite-ui/button.md',
@@ -405,6 +407,7 @@ test('the git check has force: a .gitignore that drops one line of the expected 
     'loop config out': (text) => text.replace('!/loop/config.md\n', ''),
     'everything in': (text) => text.replace('/*\n', ''),
     'install.json out': (text) => text.replace('!/install.json\n', ''),
+    'rule book out': (text) => text.replace('!/rules.md\n', ''),
   };
   for (const [name, mutate] of Object.entries(MUTATIONS)) {
     const mutated = mutate(VIBEFLOW_GITIGNORE);

@@ -265,9 +265,11 @@ Copilot, in `.github/copilot-instructions.md`), the Vibeflow block in
 `analyze` writes a missing `.vibeflow/.gitignore` on every run. It leaves it
 unwritten when a paper of a feature is already in git, or when a rule such as
 `.vibeflow/*` already ignores the knowledge base. The file versions `index.md`, `conventions.md`,
-`decisions.md`, `patterns/`, `hotfixes/`, `loop/config.md` and `install.json`,
-and leaves out `prds/`, `specs/`, `prompt-packs/`, `audits/`, the rest of
-`loop/`, `briefings/`, `progress/` and `reviews/`.
+`decisions.md`, `rules.md`, `patterns/`, `hotfixes/`, `loop/config.md` and
+`install.json`, and leaves out `prds/`, `specs/`, `prompt-packs/`, `audits/`,
+the rest of `loop/`, `briefings/`, `progress/` and `reviews/`. `rules.md` is the
+rule book, an optional file that no workflow reads or writes yet; its format is in the
+loop kit's `rule-book.md`, and `rule-book.mjs`, in the kit's `scripts/`, reads and checks it.
 
 - **The repository is yours, or your team uses Vibeflow.** Commit the
   knowledge base with `git add .vibeflow`. With Cursor, Copilot or OpenCode,
