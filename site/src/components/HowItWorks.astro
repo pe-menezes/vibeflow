@@ -1,7 +1,6 @@
 ---
 import type { Locale } from '../i18n/utils';
 import { useTranslations } from '../i18n/utils';
-import { PIPELINE_GATES } from '../lib/flow.js';
 
 interface Props {
   lang: Locale;
@@ -10,16 +9,16 @@ interface Props {
 const { lang } = Astro.props;
 const t = useTranslations(lang);
 
-// Each step: the command and what it does. The gates sit where pipelineGeometry() in
-// src/lib/flow.js orders the lines.
+// Each step: the command, what it does and the window of the band over it.
 const steps = [
-  { title: t.step1Title, desc: t.pipelineStep1Desc },
-  { title: t.step2Title, desc: t.pipelineStep2Desc },
-  { title: t.step3Title, desc: t.pipelineStep3Desc },
-  { title: t.step4Title, desc: t.pipelineStep4Desc },
-].map((step, i) => ({ ...step, gate: `${(PIPELINE_GATES[i] * 100).toFixed(0)}%` }));
-
-// The verdict past the last gate: the first sentence of the audit output ("PASS").
+  { title: t.step1Title, desc: t.pipelineStep1Desc, shows: 'waves' },
+  { title: t.step2Title, desc: t.pipelineStep2Desc, shows: 'spec' },
+  { title: t.step3Title, desc: t.pipelineStep3Desc, shows: 'code' },
+  { title: t.step4Title, desc: t.pipelineStep4Desc, shows: 'audit' },
+];
+// The rows of each window, as many as the hero has, and the verdict in the last one: the first
+// sentence of the audit output ("PASS").
+const rows = [0, 1, 2, 3, 4, 5];
 const verdict = t.heroQuickStart4Desc.split('.')[0];
 const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit, t.oracleHomeReport];
 ---
@@ -37,11 +36,17 @@ const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit, t.orac
       </div>
 
       <div class="pipe-band" data-scene-band role="img" aria-label={t.pipelineFlowLabel}>
-        <canvas class="pipe-canvas" data-flow="pipeline" aria-hidden="true"></canvas>
-        {steps.map((step) => (
-          <span class="pipe-gate" data-gate data-active="true" style={`left: ${step.gate}`} aria-hidden="true">{step.title}</span>
+        {steps.map(({ shows }) => (
+          <div class={`pipe-window pipe-window--${shows}`} data-window={shows} aria-hidden="true">
+            {shows === 'waves' && <canvas class="pipe-canvas"></canvas>}
+            {rows.map((i) => (
+              <span class="pipe-row" style={`--row-i: ${i}`} data-band>
+                {shows === 'audit' && <i class="pipe-check"></i>}
+                {shows === 'audit' && i === rows.length - 1 && <b class="pipe-verdict">{verdict}</b>}
+              </span>
+            ))}
+          </div>
         ))}
-        <span class="gx-chip gx-chip--marcado pipe-end" data-scene-end aria-hidden="true">{verdict}</span>
       </div>
 
       <ol class="pipe-steps">
@@ -76,12 +81,12 @@ const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit, t.orac
 </section>
 
 <script>
-  import { createFlow } from '../lib/flow.js';
+  import { createWindow } from '../lib/bands.js';
   import { bindPipelineScene } from '../lib/pipeline-scene.js';
 
   document.querySelectorAll<HTMLElement>('[data-pipeline-scene]').forEach((root) => {
-    const canvas = root.querySelector<HTMLCanvasElement>('canvas[data-flow="pipeline"]');
-    if (canvas) bindPipelineScene(root, createFlow(canvas));
+    const waves = root.querySelector<HTMLElement>('[data-window="waves"]');
+    if (waves) bindPipelineScene(root, createWindow(waves));
   });
 </script>
 
@@ -102,46 +107,113 @@ const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit, t.orac
     margin-bottom: 0;
   }
 
-  /* The band: the canvas, the four gates on top of their wires and the verdict past the last one. */
+  /* The band: four windows, each over its step, onto the same six bands. In the first they wave; in
+     the second they are the empty rows of the spec, which run on under the code, that fills them,
+     and the audit, that checks them. --spec, --code and --audit say how far each step is, from 0 to
+     1 (src/lib/pipeline-scene.js); at rest everything is done. */
+  @property --spec { syntax: '<number>'; inherits: true; initial-value: 1; }
+  @property --code { syntax: '<number>'; inherits: true; initial-value: 1; }
+  @property --audit { syntax: '<number>'; inherits: true; initial-value: 1; }
   .pipe-band {
-    position: relative;
+    --gap: clamp(6px, 0.8vw, 11px);
+    --between: var(--gap);
+    --spec: 1;
+    --code: 1;
+    --audit: 1;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: var(--between);
     height: clamp(180px, 30vh, 320px);
+    transition: --spec var(--d-3) var(--ease-out), --code var(--d-3) var(--ease-out), --audit var(--d-3) var(--ease-out);
+    forced-color-adjust: none;
   }
+  .pipe-window {
+    position: relative;
+    display: grid;
+    grid-template-rows: repeat(6, minmax(0, 1fr));
+    row-gap: var(--gap);
+    min-height: 0;
+  }
+  /* A window starts where its step starts and ends as far from the next one as a row from the row
+     below it. */
+  .pipe-window:not(:last-child) {
+    margin-right: calc(var(--gap) - var(--between));
+  }
+  /* From the left edge of the screen, or a little past it, to the end of the window. */
   .pipe-canvas {
     position: absolute;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-  .pipe-gate {
-    position: absolute;
     top: 0;
-    padding: 2px var(--s-2);
-    border: 1px solid var(--accent);
-    border-radius: var(--r-1);
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-family: var(--font-mono);
-    font-size: var(--fs-label);
-    letter-spacing: 0.04em;
-    white-space: nowrap;
-    transform: translateX(-50%);
-    transition:
-      background-color var(--d-3) var(--ease-out),
-      color var(--d-3) var(--ease-out),
-      border-color var(--d-3) var(--ease-out);
-  }
-  .pipe-gate[data-active="false"] {
-    border-color: var(--rule-soft);
-    background: var(--bg);
-    color: var(--ink-4);
-  }
-  .pipe-end {
-    position: absolute;
-    top: 54%;
     right: 0;
-    transform: translateY(-50%);
+    display: block;
+    width: calc(100% + 64px + max(0px, (100vw - var(--w-page)) / 2));
+    height: 100%;
+    pointer-events: none;
+  }
+  .pipe-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    min-height: 0;
+    padding-left: clamp(8px, 1.1vw, 18px);
+    color: var(--bg);
+    font-size: clamp(.82rem, 1.32vw, 1.06rem);
+    line-height: 1;
+  }
+  .pipe-row::before,
+  .pipe-row::after {
+    position: absolute;
+    border-radius: var(--r-2);
+  }
+  /* The empty row of the spec, drawn from window to window. */
+  .pipe-window--spec { --rail: calc(var(--spec) * 3); }
+  .pipe-window--code { --rail: calc(var(--spec) * 3 - 1); }
+  .pipe-window--audit { --rail: calc(var(--spec) * 3 - 2); }
+  .pipe-window:not(.pipe-window--waves) .pipe-row::after {
+    --drawn: clamp(0, var(--rail) * 1.6 - var(--row-i) * 0.12, 1);
+    content: '';
+    z-index: -2;
+    inset: 0 calc((1 - var(--drawn)) * 100%) 0 0;
+    border: 2px solid var(--ink);
+    opacity: min(1, var(--drawn) * 40);
+  }
+  /* What fills it: the code, all rows at a time, each a little after the one above; the audit, one
+     row after the other. */
+  .pipe-window--code .pipe-row { --filled: clamp(0, var(--code) * 1.6 - var(--row-i) * 0.12, 1); }
+  .pipe-window--audit .pipe-row { --filled: clamp(0, var(--audit) * 6 - var(--row-i), 1); }
+  .pipe-window:not(.pipe-window--spec) .pipe-row::before {
+    content: '';
+    z-index: -1;
+    inset: 0 calc((1 - var(--filled, 1)) * 100%) 0 0;
+    background: var(--ink);
+    opacity: min(1, var(--filled, 1) * 40);
+  }
+  .pipe-window--audit .pipe-row:last-child {
+    color: var(--accent-ink);
+  }
+  .pipe-window--audit .pipe-row:last-child::before {
+    background: var(--accent);
+  }
+  /* Until the script draws the waves, and wherever it does not run, the first window has straight
+     bands, from the edge of the screen. */
+  .pipe-window.pipe-window--waves .pipe-row::before {
+    left: -100vw;
+  }
+  .pipe-window.pipe-window--waves[data-bands-on] .pipe-row::before {
+    content: none;
+  }
+  .pipe-check {
+    flex: none;
+    width: 0.68em;
+    height: 0.38em;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: translateY(-0.12em) rotate(-45deg) scale(clamp(0, var(--filled) * 4 - 3, 1));
+  }
+  .pipe-verdict {
+    font-weight: 500;
+    opacity: clamp(0, var(--filled) * 4 - 3, 1);
   }
 
   /* The steps: lit at rest; the scene dims all but the current one while it is pinned. */
@@ -189,9 +261,17 @@ const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit, t.orac
   .pipe-step[data-active="false"] .pipe-step__cmd span {
     background-size: 0% 0.46em;
   }
+  /* Four columns: each step right under its window, so the rule that parts them goes. */
   @media (min-width: 860px) {
     .pipe-steps {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .pipe-band {
+      --between: var(--s-5);
+    }
+    .pipe-step {
+      padding-top: 0;
+      border-top: 0;
     }
   }
 
@@ -278,7 +358,7 @@ const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit, t.orac
     :global(html.motion-ok) .pipe:not([data-scene-loose]) .pipe-stage {
       position: sticky;
       top: 0;
-      grid-template-rows: auto minmax(150px, 420px) auto;
+      grid-template-rows: auto minmax(150px, 336px) auto;
       align-content: safe center;
       height: 100vh;
       height: 100svh;

@@ -7,6 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -17,7 +18,6 @@ import {
   palette,
   readTokens,
 } from '../../site/scripts/make-assets.mjs';
-import { createLines, heroGeometry, lineCount, lineY, seededRandom } from '../../site/src/lib/flow.js';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const SITE = join(ROOT, 'site');
@@ -33,11 +33,12 @@ const SENTINEL_CSS = `:root {
 // Locale strings with sentinel words, in the shapes Hero.astro reads them.
 const SENTINEL_STRINGS = {
   heroTitle: 'Spec-driven Qtitleone\nQtitletwo',
-  heroFlowBefore: 'Qbefore',
-  heroFlowAfter: 'Qafter',
-  heroQuickStart2Cmd: '$ gen-spec "qcard"',
   heroQuickStart2Desc: '✓ Qitemone · Qitemtwo',
+  heroQuickStart3Desc: '✓ Qdoneone · Qdonetwo · Qleftout',
   heroQuickStart4Desc: 'Qverdict. Qdropped after the first dot',
+  step2Title: 'Qspecstep',
+  step3Title: 'Qcodestep',
+  step4Title: 'Qauditstep',
 };
 
 function sentinelSources() {
@@ -46,6 +47,8 @@ function sentinelSources() {
     palette: palette(readTokens(SENTINEL_CSS)),
     mark: 'M1 1 L2 2',
     fonts: { geist: 'data:,', mono: 'data:,', serif: 'data:,', serifItalic: 'data:,' },
+    // The page of the share image carries this code: it may not write a colour or a word either.
+    bands: readFileSync(join(SITE, 'src/lib/bands.js'), 'utf8'),
   };
 }
 
@@ -90,74 +93,55 @@ test('every colour in the asset HTML comes from the palette passed in, none is w
     }
   }
   const og = buildOgHtml(sources);
-  for (const role of ['bg', 'ink', 'ink3', 'accent', 'accentHalo', 'accentInk', 'sheet', 'ruleSoft', 'shadow', 'loose', 'held']) {
+  for (const role of ['bg', 'ink', 'ink3', 'accent', 'accentHalo', 'accentInk']) {
     assert.ok(og.includes(sources.palette[role]), `the share image uses the ${role} token`);
   }
 });
 
-// Contract: no new text in the share image; the title, the notes, the spec card and the verdict
-// come from the en.ts keys of the hero (heroTitle, heroFlowBefore, heroFlowAfter,
-// heroQuickStart2Cmd, heroQuickStart2Desc, heroQuickStart4Desc). The only words of the script
-// itself are the brand ("Vibeflow", the same literal as Header.astro), the domain and the
-// "spec ·" prefix of the card.
-// Breaks when: the verdict chip or a note is written as a literal ("PASS", "with a spec") instead
-// of the content field; after the next copy change and regeneration the image keeps the old words.
+// Contract: no new text in the share image; the title and the rows, each with the command it comes
+// from, down to the verdict, are the en.ts keys of the hero (heroTitle, heroQuickStart2Desc,
+// heroQuickStart3Desc, heroQuickStart4Desc, step2Title, step3Title, step4Title). The only words of
+// the script itself are the brand ("Vibeflow", the same literal as Header.astro) and the domain.
+// Breaks when: the verdict or a command is written as a literal ("PASS", "audit") instead of the
+// content field; after the next copy change and regeneration the image keeps the old words.
 // Not covered by: the implementer's tests build the HTML from today's en.ts, whose words are the
 // same as those literals, so the HTML (and its manifest hash) is byte-identical and every check
-// passes; the colour test even asserts today's words ('PASS', 'with a spec') are present.
-test('every visible word of the share image comes from the locale keys, the brand or the card prefix', () => {
+// passes; the colour test even asserts today's words ('PASS', 'gen-spec') are present.
+test('every visible word of the share image comes from the locale keys or the brand', () => {
   const html = buildOgHtml(sentinelSources());
   const text = html
     .replace(/<style>[\s\S]*?<\/style>/g, ' ')
+    .replace(/<script\b[\s\S]*?<\/script>/g, ' ')
     .replace(/<svg[\s\S]*?<\/svg>/g, ' ')
     .replace(/<br>/g, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
   const words = text.split(/\s+/).filter(Boolean);
-  const fromKeys = ['Spec-driven', 'Qtitleone', 'Qtitletwo', 'Qbefore', 'Qafter', 'qcard', 'Qitemone', 'Qitemtwo', 'Qverdict'];
-  const fromScript = ['Vibeflow', 'vibeflow.run', 'spec', '·'];
+  const fromKeys = ['Spec-driven', 'Qtitleone', 'Qtitletwo', 'Qitemone', 'Qitemtwo', 'Qdoneone', 'Qdonetwo', 'Qverdict', 'Qspecstep', 'Qcodestep', 'Qauditstep'];
+  const fromScript = ['Vibeflow', 'vibeflow.run'];
   for (const word of words) {
     assert.ok(fromKeys.includes(word) || fromScript.includes(word), `"${word}" is not from a locale key`);
   }
   for (const word of fromKeys) assert.ok(words.includes(word), `${word} is shown`);
   assert.ok(!words.includes('Qdropped'), 'the verdict is the text before the first dot');
+  assert.ok(!words.includes('Qleftout'), 'two facts of the code, as in the hero');
 });
 
-// Contract: past the gate the lines of the share image run parallel to the right edge of the
-// image, and they are the lines of flow.js in the still frame the hero draws (seed 7, time zero),
-// not a geometry redone in the script (executor briefing, drawing rules section; auditor briefing).
-// The oracle is flow.js itself: each path of the band's SVG follows lineY() for its line, spans
-// the whole image width, and is flat and evenly spaced from the end of the hero ramp on.
-// Breaks when: the band SVG is drawn with `flowLines(width - 4, ...)` (the prototype stopped the
-// lines 4 px short), with another seed or time, or with a line formula copied into the script.
-// Not covered by: the implementer's test checks flowLines() alone, and the manifest hash only
-// says the HTML changed; once the assets are regenerated nothing ties the HTML to flow.js.
-test('the band SVG of the share image draws the flow.js hero lines, flat and parallel to the right edge', () => {
-  const og = ASSETS.find((asset) => asset.file === 'og-image.png');
-  const html = buildOgHtml(collectSources(SITE));
-  const svg = /<svg class="lines" viewBox="0 0 (\d+) (\d+)"[\s\S]*?<\/svg>/.exec(html);
-  assert.ok(svg, 'the band SVG is in the share image');
-  const W = Number(svg[1]);
-  const H = Number(svg[2]);
-  assert.equal(W, og.width, 'the band spans the whole image width');
-  const group = /<g fill="none"[^>]*>([\s\S]*?)<\/g>/.exec(svg[0])[1];
-  const paths = [...group.matchAll(/<path d="([^"]+)"\/>/g)].map(([, d]) => (
-    [...d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)])
-  ));
-  const lines = createLines(lineCount('hero', W), seededRandom(7));
-  assert.equal(paths.length, lines.length, 'one path per hero line');
-  const { rampEnd } = heroGeometry(W);
-  const flatYs = paths.map((points, i) => {
-    assert.equal(points[0][0], 0, `line ${i} starts at the left edge`);
-    assert.equal(points.at(-1)[0], W, `line ${i} ends at the right edge`);
-    for (const [x, y] of points) {
-      assert.ok(Math.abs(y - lineY('hero', lines[i], x, 0, W, H)) <= 0.051, `line ${i} at x=${x} follows flow.js`);
-    }
-    const flat = points.filter(([x]) => x >= rampEnd);
-    assert.ok(flat.length > 50, `line ${i} has a stretch past the gate`);
-    for (const [, y] of flat) assert.equal(y, flat[0][1], `line ${i} is flat past the ramp`);
-    return flat[0][1];
-  });
-  const gaps = flatYs.slice(1).map((y, i) => y - flatYs[i]);
-  for (const gap of gaps) assert.ok(gap > 0 && Math.abs(gap - gaps[0]) <= 0.11, 'the lines are evenly spaced');
+// Contract: the bands of the share image are the ones of the site: the page Chrome photographs runs
+// src/lib/bands.js as it is, on rows of its own, and nothing of their geometry is redone in the
+// script (executor briefing, drawing rules section; auditor briefing).
+// Breaks when: the generator draws with a copy or a formula of its own, inlines another file, or
+// loses the call, which leaves white text on a white page.
+// Not covered by: the manifest hash only says the HTML changed; once the assets are regenerated
+// nothing else ties the HTML to bands.js for sources other than today's.
+test('the page of the share image draws with the bands.js it is given, and with nothing else', () => {
+  for (const bands of [sentinelSources().bands, 'export function createBands() { /* Qcode */ }']) {
+    const html = buildOgHtml({ ...sentinelSources(), bands });
+    const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    assert.equal(scripts.length, 1, 'one script');
+    assert.ok(scripts[0].startsWith(bands), 'the code it is given, as it is');
+    assert.equal(scripts[0].slice(bands.length).trim(), "createBands(document.querySelector('[data-bands]'));", 'and the call');
+    assert.doesNotMatch(html.replace(/<svg viewBox="0 0 32 32">[\s\S]*?<\/svg>/, ''), /<(svg|path|img)\b/, 'no drawing besides the mark');
+  }
+  assert.equal(collectSources(SITE).bands, readFileSync(join(SITE, 'src/lib/bands.js'), 'utf8'), 'the file of the site is the one it is given');
 });

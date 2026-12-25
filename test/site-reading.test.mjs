@@ -113,10 +113,10 @@ const RUNNING = {
 };
 
 // Everything else that sets a size on the home page: selector, the size it takes, and what it is.
-// A display heading may take a literal size, and so may the hero call and the rows of the bands, at
-// the sizes of the approved mock-ups; nothing else may. The other sizes
-// are the ones these components had at 30e6ae6. LiveDemo and Features are on no page since the
-// contained home page; they stay classified while their code stays.
+// A display heading may take a literal size, and so may the hero call and the rows of the bands, in
+// the hero and in the pipeline scene, at the sizes of the approved mock-ups; nothing else may. The
+// other sizes are the ones these components had at 30e6ae6. LiveDemo and Features are on no page
+// since the contained home page; they stay classified while their code stays.
 const LEDE = 'var(--fs-lede)';
 const LABEL = 'var(--fs-label)';
 const META = 'var(--fs-meta)';
@@ -129,7 +129,7 @@ const OTHER = {
     '.bands-step': [LABEL, 'the command a row comes from, mono'],
   },
   HowItWorks: {
-    '.pipe-gate': [LABEL, 'a gate label of the band'],
+    '.pipe-row': ['clamp(.82rem, 1.32vw, 1.06rem)', 'the verdict in the last row of the band, at the size of the approved mock-up (literal size)'],
     '.pipe-step__cmd': [D3, 'a command name'],
     '.pipe-extra': [META, 'the line with the link to the commands page'],
   },
@@ -167,7 +167,7 @@ const OTHER = {
     '.contact-success': [LEDE, 'the success message, at the lede size'],
   },
 };
-const LITERAL_OK = new Set(['.loop-title', '.demo-said', '.hero-title', '.hero-lede', '.bands-row']);
+const LITERAL_OK = new Set(['.loop-title', '.demo-said', '.hero-title', '.hero-lede', '.bands-row', '.pipe-row']);
 const HOME_COMPONENTS = Object.keys(RUNNING);
 
 const SCALE = new Set([...read('site/src/styles/genius/genius-tudo.css').matchAll(/^\s*(--fs-[a-z0-9]+):/gm)].map((m) => m[1]));

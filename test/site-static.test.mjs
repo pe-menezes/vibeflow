@@ -230,16 +230,12 @@ function i18nValue(file, key) {
   return m ? m[1].replace(/\\(.)/g, '$1') : undefined;
 }
 
-test('the label of the bands and the notes of the share image have their keys in both languages', () => {
+test('the label of the bands has its key in both languages', () => {
   const expected = {
     'site/src/i18n/en.ts': {
-      heroFlowBefore: 'no spec',
-      heroFlowAfter: 'with a spec',
       heroFlowLabel: 'Tangled lines enter from the left, pass through a spec and leave in order, up to a PASS verdict.',
     },
     'site/src/i18n/pt-br.ts': {
-      heroFlowBefore: 'sem spec',
-      heroFlowAfter: 'com spec',
       heroFlowLabel: 'Linhas desordenadas entram pela esquerda, passam por uma spec e saem alinhadas até o veredito PASS.',
     },
   };
@@ -264,6 +260,41 @@ test('the hero names the bands, takes their rows from the pipeline steps and kee
   const sources = rows.trim().split('\n').map((line) => [/t\.(heroQuickStart\d)Desc/.exec(line)?.[1], /step: t\.(step\d)Title/.exec(line)?.[1]]);
   assert.deepEqual(sources, [['heroQuickStart2', 'step2'], ['heroQuickStart3', 'step3'], ['heroQuickStart4', 'step4']]);
   assert.match(bands[2], /'bands-row--verdict': i === rows\.length - 1/, 'the verdict is the last row, as in the script');
+});
+
+test('the page closes with the name of the README on a dark page: the same files, its letters as wide as the text', () => {
+  const cta = read('site/src/components/FinalCTA.astro');
+  const readme = read('README.md');
+  const file = (name) => new RegExp(`\\nimport ${name} from '\\.\\./\\.\\./\\.\\./(docs/assets/[\\w-]+\\.svg)\\?url';`).exec(cta)?.[1];
+  const source = (media) => [...readme.matchAll(/<source media="([^"]+)" srcset="([^"]+)">/g)].find((m) => m[1] === media)?.[2];
+  assert.ok(file('name') && file('nameStill'), 'the two files');
+  assert.equal(file('name'), source('(prefers-color-scheme: dark)'));
+  assert.equal(file('nameStill'), source('(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)'));
+  const picture = /<picture class="cta-name">([\s\S]*?)<\/picture>/.exec(cta)?.[1] ?? '';
+  assert.match(picture, /<source media="\(prefers-reduced-motion: reduce\)" srcset=\{nameStill\} \/>/, 'the still one for who asks for less motion');
+  const img = /<img src=\{name\}([^>]*)\/>/.exec(picture)?.[1] ?? '';
+  assert.match(img, /\salt=""/, 'the header and the footer already say the name');
+  assert.match(img, /\sloading="lazy"/, 'it is loaded when the reader gets near it');
+
+  // The file has room around the letters. Where they are in it, from their own outline:
+  for (const name of ['name', 'nameStill']) {
+    const svg = read(file(name));
+    const [width, height] = /viewBox="0 0 (\d+) (\d+)"/.exec(svg).slice(1).map(Number);
+    assert.deepEqual([/\swidth="(\d+)"/.exec(img)?.[1], /\sheight="(\d+)"/.exec(img)?.[1]].map(Number), [width, height], 'the page keeps its place while it loads');
+    const [dx, dy, scale] = /<g transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)">/.exec(svg).slice(1).map(Number);
+    const outline = /<path fill="#\w+" mask="url\(#m\)" d="([^"]+)"/.exec(svg)[1];
+    assert.doesNotMatch(outline, /[^MLZ\d\s.-]/, 'straight lines only');
+    const points = [...outline.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => [dx + scale * x, dy + scale * y]);
+    const [xs, ys] = [0, 1].map((i) => points.map((p) => p[i]));
+    // And where the CSS puts them in a column of 1100px, the widest one: its margins are a share of the column.
+    const rule = /\.cta-name img \{([^}]*)\}/.exec(cta)[1];
+    const zoom = (Number(/(?:^|\s)width: ([\d.]+)%;/.exec(rule)[1]) * 11) / width;
+    const [top, right, bottom, left] = /margin: (\S+) (\S+) (\S+) (\S+);/.exec(rule).slice(1).map((v) => parseFloat(v) * 11);
+    assert.equal(right, 0);
+    const box = { left: left + zoom * Math.min(...xs), right: left + zoom * Math.max(...xs), above: top + zoom * Math.min(...ys), below: bottom + zoom * (height - Math.max(...ys)) };
+    assert.ok(Math.abs(box.left) < 1 && Math.abs(box.right - 1100) < 1, `the letters go from ${box.left.toFixed(1)} to ${box.right.toFixed(1)} of 1100px`);
+    assert.ok(Math.abs(box.above) < 1 && Math.abs(box.below) < 1, `with ${box.above.toFixed(1)}px above them and ${box.below.toFixed(1)}px below`);
+  }
 });
 
 test('the hero call shows the subtitle alone, without the description', () => {

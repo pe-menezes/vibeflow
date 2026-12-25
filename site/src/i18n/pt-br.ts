@@ -23,8 +23,6 @@ export default {
   heroNotice: 'Novo na versão 1.23.0 · Regras com oracle →',
   heroCta: 'Veja como funciona',
   heroInstall: 'Instalar agora',
-  heroFlowBefore: 'sem spec',
-  heroFlowAfter: 'com spec',
   heroFlowLabel: 'Linhas desordenadas entram pela esquerda, passam por uma spec e saem alinhadas até o veredito PASS.',
   heroQuickStartTitle: 'vibeflow pipeline',
   heroQuickStart1Cmd: '$ analyze',

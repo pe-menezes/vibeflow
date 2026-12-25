@@ -3,11 +3,13 @@
 //   node scripts/check-pipeline.mjs
 // It exits with 1 and lists every problem it finds.
 //
-// * the pipeline: the four gates and the four steps are in the document, lit and not hidden, each
-//   step with its name and description and no output line; the band is an image named by
-//   pipelineFlowLabel; the verdict and the link to the commands page are there, and the old
-//   pipeline subtitle and extra commands line are not. The rules walkthrough has its own title,
-//   subtitle, four numbered cards with a marked result, and link above the commands link;
+// * the pipeline: the band is an image named by pipelineFlowLabel, with one window for each step, in
+//   their order, and in each as many rows as the bands of the hero have; the waves have the canvas,
+//   the audit a check on every row and, in the last one, the verdict, the only text of the band. The
+//   four steps are in the document, lit and not hidden, each with its name and description and no
+//   output line; the link to the commands page is there, and the old pipeline subtitle and extra
+//   commands line are not. The rules walkthrough has its own title, subtitle, four numbered cards
+//   with a marked result, and link above the commands link;
 // * the order of the sections: hero, pipeline, loop, editions, closing;
 // * the loop: a dark stage, the thesis with its second line struck, every step of today, none of
 //   the four operation lists (they live on the commands page), no link to them, and one link, to
@@ -58,6 +60,32 @@ function section(html, id) {
   return new RegExp(`(<section\\b[^>]*\\sid="${id}"[^>]*>)([\\s\\S]*?)</section>`).exec(html);
 }
 
+// The windows of the band, one over each step, and the rows (what each [data-band] holds) of a
+// piece of HTML. A window has no div inside, and a row no element of its own name.
+const WINDOWS = ['waves', 'spec', 'code', 'audit'];
+const bandRows = (html) =>
+  [...html.matchAll(/<(span|li)\b[^>]*\sdata-band(?=[\s=>])[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2]);
+
+function checkBand(html, body, verdict, where) {
+  const heroRows = bandRows(/<div[^>]*\sclass="bands"[^>]*>([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? '').length;
+  if (!heroRows) fail(`${where}: no row in the bands of the hero`);
+  const windows = [...body.matchAll(/(<div[^>]*\sdata-window="([^"]*)"[^>]*>)([\s\S]*?)<\/div>/g)];
+  const names = windows.map((w) => w[2]);
+  if (JSON.stringify(names) !== JSON.stringify(WINDOWS)) fail(`${where}: the band has the windows ${JSON.stringify(names)}`);
+  for (const [, tag, name, inside] of windows) {
+    const at = `${where}: the window of the ${name}`;
+    const rows = bandRows(inside);
+    if (attr(tag, 'aria-hidden') !== 'true') fail(`${at} is read by screen readers, which have the label of the band`);
+    if (isHidden(tag) || /\shidden(\s|=|>)/.test(inside)) fail(`${at} hides something`);
+    if (rows.length !== heroRows) fail(`${at} has ${rows.length} rows, and the hero ${heroRows}`);
+    if (/<canvas\b/.test(inside) !== (name === 'waves')) fail(`${at}: the canvas goes in the waves, and only there`);
+    const checks = rows.filter((row) => /\sclass="pipe-check"/.test(row)).length;
+    if (checks !== (name === 'audit' ? rows.length : 0)) fail(`${at} has ${checks} checks`);
+    const expected = rows.map((_, i) => (name === 'audit' && i === rows.length - 1 ? verdict : ''));
+    if (JSON.stringify(rows.map(plain)) !== JSON.stringify(expected)) fail(`${at} reads ${JSON.stringify(rows.map(plain))}`);
+  }
+}
+
 function checkPipeline(html, lang, where) {
   const key = (k) => i18nValue(lang, k) ?? `(missing ${k})`;
   const found = section(html, 'how');
@@ -100,17 +128,11 @@ function checkPipeline(html, lang, where) {
       fail(`${where}: only the last rules card should have the result style`);
     }
   });
-  if (!/<canvas[^>]*data-flow="pipeline"/.test(body)) fail(`${where}: pipeline without its canvas`);
   const band = /<div[^>]*class="[^"]*\bpipe-band\b[^"]*"[^>]*>/.exec(body)?.[0] ?? '';
   if (attr(band, 'role') !== 'img') fail(`${where}: the pipeline band is not role="img"`);
   if (attr(band, 'aria-label') !== key('pipelineFlowLabel')) fail(`${where}: the pipeline band is not named by pipelineFlowLabel`);
 
-  const gates = [...body.matchAll(/<span[^>]*\sdata-gate\b[^>]*>([\s\S]*?)<\/span>/g)];
-  if (gates.length !== 4) fail(`${where}: ${gates.length} gates instead of 4`);
-  gates.forEach((g, i) => {
-    if (plain(g[1]) !== key(`step${i + 1}Title`)) fail(`${where}: gate ${i + 1} reads "${plain(g[1])}"`);
-    if (attr(g[0], 'data-active') !== 'true' || isHidden(g[0])) fail(`${where}: gate ${i + 1} is not lit at rest`);
-  });
+  checkBand(html, body, key('heroQuickStart4Desc').split('.')[0], where);
 
   const steps = [...body.matchAll(/(<li[^>]*\sdata-step\b[^>]*>)([\s\S]*?)<\/li>/g)];
   if (steps.length !== 4) fail(`${where}: ${steps.length} steps instead of 4`);
@@ -125,10 +147,6 @@ function checkPipeline(html, lang, where) {
     if (stepText !== squash(key(`step${n}Title`) + key(`pipelineStep${n}Desc`))) fail(`${where}: step ${n} shows more than its name and description`);
     if (/pipe-step__out/.test(s[2])) fail(`${where}: step ${n} still has an output line`);
   });
-
-  const end = /<span[^>]*\sdata-scene-end\b[^>]*>([\s\S]*?)<\/span>/.exec(body);
-  if (!end) fail(`${where}: pipeline without its verdict`);
-  else if (isHidden(end[0])) fail(`${where}: the verdict is hidden at rest`);
 }
 
 // The loop's four operation lists, by i18n prefix, and the id they live under on the commands page.
