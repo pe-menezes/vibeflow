@@ -38,8 +38,9 @@
 //   page may translate its ids when both languages have the same number of them, on the same
 //   elements, in the same order;
 // * the hero title carries the highlighted term in both languages;
-// * the hero call shows heroSubtitle alone (no heroDescription), and the flow band is an image named
-//   by heroFlowLabel with the heroFlowBefore and heroFlowAfter notes, all read from src/i18n.
+// * the hero call shows heroSubtitle alone (no heroDescription), and the bands are an image named by
+//   heroFlowLabel, with one row for each fact of the pipeline steps down to the verdict, all read
+//   from src/i18n.
 //
 // checkPages and checkCss are exported so the checks can run on HTML in memory.
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
@@ -419,15 +420,18 @@ for (const out of outputs) {
     if (call !== decode(key('heroSubtitle'))) fail(`${label}: /${lang}/ hero call is not heroSubtitle alone`);
     if (call.includes(decode(key('heroDescription')))) fail(`${label}: /${lang}/ hero call still shows heroDescription`);
 
-    const bandTag = /<div class="flow-band"[^>]*>/.exec(html)?.[0] ?? '';
-    if (attr(bandTag, 'role') !== 'img') fail(`${label}: /${lang}/ flow band is not role="img"`);
-    if (decode(attr(bandTag, 'aria-label') ?? '') !== key('heroFlowLabel')) fail(`${label}: /${lang}/ flow band not named by heroFlowLabel`);
-    if (/\saria-hidden=/.test(bandTag)) fail(`${label}: /${lang}/ flow band is hidden from screen readers`);
-    for (const [cls, k] of [['flow-note--before', 'heroFlowBefore'], ['flow-note--after', 'heroFlowAfter']]) {
-      const note = new RegExp(`<p class="[^"]*\\b${cls}\\b[^"]*"[^>]*>([\\s\\S]*?)</p>`).exec(html);
-      if (!note || plain(note[1]) !== key(k)) fail(`${label}: /${lang}/ flow band without the ${k} note`);
-      else if (!/\saria-hidden="true"/.test(note[0])) fail(`${label}: /${lang}/ ${k} note is read inside the image`);
+    const bands = /<div class="bands"[^>]*>([\s\S]*?)<\/ul>/.exec(html);
+    const bandsTag = /^<[^>]*>/.exec(bands?.[0] ?? '')?.[0] ?? '';
+    if (attr(bandsTag, 'role') !== 'img') fail(`${label}: /${lang}/ the bands are not role="img"`);
+    if (decode(attr(bandsTag, 'aria-label') ?? '') !== key('heroFlowLabel')) fail(`${label}: /${lang}/ the bands are not named by heroFlowLabel`);
+    if (/\saria-hidden=/.test(bandsTag)) fail(`${label}: /${lang}/ the bands are hidden from screen readers`);
+    for (const [tag] of (bands?.[1] ?? '').matchAll(/<(?:canvas|ul)\b[^>]*>/g)) {
+      if (attr(tag, 'aria-hidden') !== 'true') fail(`${label}: /${lang}/ ${tag} is read inside the image`);
     }
+    const facts = (k) => key(k).replace(/^✓\s*/, '').split(' · ');
+    const expected = [...facts('heroQuickStart2Desc'), ...facts('heroQuickStart3Desc').slice(0, 2), key('heroQuickStart4Desc').split('.')[0]];
+    const shown = [...(bands?.[1] ?? '').matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((m) => plain(/<span\b[^>]*>([\s\S]*?)<\/span>/.exec(m[1])?.[1] ?? ''));
+    if (JSON.stringify(shown) !== JSON.stringify(expected)) fail(`${label}: /${lang}/ the rows of the bands are ${JSON.stringify(shown)}, not ${JSON.stringify(expected)}`);
   }
 }
 

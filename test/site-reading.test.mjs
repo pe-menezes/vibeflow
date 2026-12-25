@@ -113,8 +113,8 @@ const RUNNING = {
 };
 
 // Everything else that sets a size on the home page: selector, the size it takes, and what it is.
-// A display heading may take a literal size, and so may the hero call and the spec card list, at
-// the sizes of the approved mock-up of the contained home page; nothing else may. The other sizes
+// A display heading may take a literal size, and so may the hero call and the rows of the bands, at
+// the sizes of the approved mock-ups; nothing else may. The other sizes
 // are the ones these components had at 30e6ae6. LiveDemo and Features are on no page since the
 // contained home page; they stay classified while their code stays.
 const LEDE = 'var(--fs-lede)';
@@ -125,9 +125,8 @@ const OTHER = {
   Hero: {
     '.hero-title': ['clamp(2.6rem, 6.6vw, 5.6rem)', 'the display heading of the page (literal size)'],
     '.hero-lede': ['clamp(1.25rem, 2.1vw, 1.6rem)', 'the call, a lede at the size of the approved mock-up (literal size)'],
-    '.flow-note': [LABEL, 'a corner label of the flow band'],
-    '.flow-spec__list': ['clamp(.95rem, 1.3vw, 1.05rem)', 'the items of the spec card, data at the size of the approved mock-up (literal size)'],
-    '.flow-verdict small': [META, 'the status line under the verdict'],
+    '.bands-row': ['clamp(.94rem, 1.32vw, 1.06rem)', 'the rows the bands end as, data at the size of the approved mock-up (literal size)'],
+    '.bands-step': [LABEL, 'the command a row comes from, mono'],
   },
   HowItWorks: {
     '.pipe-gate': [LABEL, 'a gate label of the band'],
@@ -168,7 +167,7 @@ const OTHER = {
     '.contact-success': [LEDE, 'the success message, at the lede size'],
   },
 };
-const LITERAL_OK = new Set(['.loop-title', '.demo-said', '.hero-title', '.hero-lede', '.flow-spec__list']);
+const LITERAL_OK = new Set(['.loop-title', '.demo-said', '.hero-title', '.hero-lede', '.bands-row']);
 const HOME_COMPONENTS = Object.keys(RUNNING);
 
 const SCALE = new Set([...read('site/src/styles/genius/genius-tudo.css').matchAll(/^\s*(--fs-[a-z0-9]+):/gm)].map((m) => m[1]));
