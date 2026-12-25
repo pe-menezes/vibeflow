@@ -28,6 +28,7 @@ const commands = [
       { label: '--interactive', desc: t.cmdAnalyzeFlagInteractive },
       { label: '--satellite <url>', desc: t.cmdAnalyzeFlagSatellite },
       { label: '--measure', desc: t.cmdAnalyzeFlagMeasure },
+      { label: lang === 'en' ? '--rules [<area>]' : '--rules [<área>]', desc: t.cmdAnalyzeFlagRules },
       { label: lang === 'en' ? 'Tests and pitfalls' : 'Testes e pitfalls', desc: t.cmdAnalyzeTests },
       { label: lang === 'en' ? 'Import protection' : 'Proteção de importados', desc: t.cmdAnalyzeImportProtection },
     ],

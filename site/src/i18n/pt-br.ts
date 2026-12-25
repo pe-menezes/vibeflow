@@ -116,6 +116,8 @@ export default {
   oraclePageUsageText: 'Regras são opcionais. Inclua uma regra na spec quando uma promessa deve valer sempre dentro do seu escopo, como um cálculo com dinheiro, um limite de permissão ou a preservação de dados. Pule as regras em trabalhos pequenos ou exploratórios.',
   oraclePageLockTitle: 'A trava da spec',
   oraclePageLockText: 'No `--loop`, a spec fica congelada durante cada parte. Qualquer alteração nela, inclusive em uma regra que você aprovou, depende da sua decisão por escrito.',
+  oraclePageBookTitle: 'Regra aprovada continua valendo',
+  oraclePageBookText: 'Cada regra que você aprova fica num arquivo do projeto, `.vibeflow/rules.md`. Dali em diante, a mudança que quebrar uma delas é acusada pelo nome antes de entrar, e só você muda uma promessa. Num projeto que já existe, `analyze --rules` mapeia uma área por vez e traz só o que depende de você. Vem desligado: sem o arquivo, nada muda.',
   oraclePageLimitTitle: 'O limite da reauditoria',
   oraclePageLimitText: 'Um achado resolvido apenas por uma alteração aprovada na spec ainda passa por uma rodada de correção antes da reauditoria.',
 
@@ -388,13 +390,14 @@ export default {
 
   // analyze
   cmdAnalyzeDesc: 'Deep-scan do codebase que aprende seus padrões, convenções e arquitetura. Gera documentação curada em .vibeflow/ que persiste e pode ser commitada no git.',
-  cmdAnalyzeUsage: '/vibeflow:analyze [--fresh] [--scope <path>] [--interactive] [--satellite <url>] [--measure]',
+  cmdAnalyzeUsage: '/vibeflow:analyze [--fresh] [--scope <path>] [--interactive] [--satellite <url>] [--measure] [--rules [<área>]]',
   cmdAnalyzeFlagDefault: 'Modo incremental (padrão): re-analisa apenas o que mudou desde a última execução, detectado via git. Também roda quando só mudou um arquivo de teste, a configuração da CI ou a do test runner.',
   cmdAnalyzeFlagFresh: 'Rebuild completo do zero, menos o que o teach --from importou.',
   cmdAnalyzeFlagScope: 'Deep-dive num módulo ou diretório específico (80%+ dos arquivos). Enriquece padrões globais com exemplos do módulo.',
   cmdAnalyzeFlagInteractive: 'Adiciona checkpoint de review: apresenta padrões encontrados, pergunta sobre falsos positivos e padrões faltando antes de salvar.',
   cmdAnalyzeFlagSatellite: 'Analisa um repo de dependência externa (design system, lib compartilhada). Clona, detecta o que seu repo principal usa, merge padrões relevantes.',
   cmdAnalyzeFlagMeasure: 'Roda uma vez o comando da suíte inteira e o dos testes afetados e grava o tempo de cada um e a data. Sem a flag, o analyze registra os comandos de teste sem rodá-los.',
+  cmdAnalyzeFlagRules: 'Mapeia as regras que uma área do produto já cumpre e grava em .vibeflow/rules.md, todas undecided: não barram nada até o seu sim. Sem área, lista as áreas com as linhas de cada uma e não abre código. Acima de 2.000 linhas, para e mostra como dividir.',
   cmdAnalyzeTests: 'O index.md ganha um bloco de testes e pitfalls: o comando da suíte inteira, o comando mais estreito dos testes afetados com o tempo medido ou unmeasured, e os pitfalls com a fonte.',
   cmdAnalyzeImportProtection: 'Proteção de padrões importados: todo modo que escreve (incremental, --fresh, --scope, --satellite) mantém como estão os documentos importados via teach --from. O modo incremental não pula mais o padrão local com o nome de um importado: escreve o doc local, como exemplo ao lado da regra importada.',
   cmdAnalyzeOutput: '.vibeflow/index.md, conventions.md, patterns/, decisions.md',

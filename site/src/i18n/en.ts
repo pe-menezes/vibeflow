@@ -116,6 +116,8 @@ export default {
   oraclePageUsageText: 'Rules are optional. Add one to a spec when a promise must always hold within its scope, such as a money calculation, a permission boundary or data you need to preserve. Skip rules for small or exploratory work.',
   oraclePageLockTitle: 'The spec lock',
   oraclePageLockText: 'In `--loop`, the spec stays frozen during each part. Any change to it, including to a rule you approved, takes your written decision.',
+  oraclePageBookTitle: 'An approved rule stays in force',
+  oraclePageBookText: 'Each rule you approve lives in a file of the project, `.vibeflow/rules.md`. From then on, a change that breaks one is named before it goes in, and only you change a promise. In a project that already exists, `analyze --rules` maps one area at a time and brings you only what depends on you. It is off by default: without the file, nothing changes.',
   oraclePageLimitTitle: 'The re-audit limit',
   oraclePageLimitText: 'A finding resolved solely by an approved spec amendment still needs a fix round before re-audit.',
 
@@ -388,13 +390,14 @@ export default {
 
   // analyze
   cmdAnalyzeDesc: 'Deep-scans your codebase and learns your patterns, conventions, and architecture. Generates curated documentation in .vibeflow/ that persists and can be committed to git.',
-  cmdAnalyzeUsage: '/vibeflow:analyze [--fresh] [--scope <path>] [--interactive] [--satellite <url>] [--measure]',
+  cmdAnalyzeUsage: '/vibeflow:analyze [--fresh] [--scope <path>] [--interactive] [--satellite <url>] [--measure] [--rules [<area>]]',
   cmdAnalyzeFlagDefault: 'Incremental mode (default): re-analyzes only what changed since the last run, detected via git. A run is also due when only a test file, the CI configuration, or the test runner\'s configuration changed.',
   cmdAnalyzeFlagFresh: 'Full rebuild from scratch, except what teach --from imported.',
   cmdAnalyzeFlagScope: 'Deep-dive into a specific module or directory (80%+ of files). Enriches global patterns with module-specific examples.',
   cmdAnalyzeFlagInteractive: 'Adds a review checkpoint: presents patterns found, asks about false positives and missing patterns before saving.',
   cmdAnalyzeFlagSatellite: 'Analyzes an external dependency repo (design system, shared lib). Clones it, detects what your main repo uses, merges relevant patterns.',
   cmdAnalyzeFlagMeasure: 'Runs the full-suite command and the affected-tests command once each and records their times and the date. Without it, analyze records the test commands without running them.',
+  cmdAnalyzeFlagRules: 'Maps the rules that one area of the product already keeps and writes them to .vibeflow/rules.md, all undecided: they stop nothing until you say yes. With no area, it lists the areas with the lines of each one and opens no code. Over 2,000 lines, it stops and shows how to split.',
   cmdAnalyzeTests: 'index.md gains a Tests and Pitfalls block: the full-suite command, the narrowest affected-tests command with its measured time or unmeasured, and the pitfalls with their source.',
   cmdAnalyzeImportProtection: 'Imported pattern protection: every mode that writes (incremental, --fresh, --scope, --satellite) keeps the documents imported by teach --from as they are. The incremental run no longer skips a local pattern named like an imported one: it writes the local doc, as the example beside the imported rule.',
   cmdAnalyzeOutput: '.vibeflow/index.md, conventions.md, patterns/, decisions.md',
