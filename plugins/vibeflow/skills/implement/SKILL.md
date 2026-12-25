@@ -131,6 +131,15 @@ Pull these from the spec into working context:
 
 ## Phase 2: Load context from .vibeflow/
 
+Rule book, whatever the state of the knowledge base: look for the line
+`<!-- vibeflow:rules -->` in `.vibeflow/rules.md`, by its path and without
+reading the file whole. When it is there, read
+`${CLAUDE_SKILL_DIR}/loop/rule-book.md` whole and follow its "In implement":
+before the code, in the names of the tests and at the end. Without that page,
+the loop kit is not installed: say so with the install hint above, say that
+the rule book was left out, and go on. Without `.vibeflow/rules.md` or the
+line, nothing here changes.
+
 In the `none` state of the knowledge base, warn that implementation proceeds
 without pattern guidance (suggest `analyze`) and skip to Phase 3. Otherwise:
 
@@ -319,6 +328,8 @@ A check still fixable within budget → fix it and re-verify. One that needs
 architectural decisions or more budget → report the gap and leave it.
 
 ## Phase 8: Finish
+
+With the rule book on, write it first, as its page says.
 
 All DoD checks and tests passing →
 
