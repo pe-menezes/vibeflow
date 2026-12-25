@@ -1,19 +1,32 @@
 {
   "inputs": {
     "title": "Spec-driven development\nfor AI agents",
-    "notes": {
-      "before": "no spec",
-      "after": "with a spec"
-    },
-    "card": {
-      "label": "spec · auth",
-      "items": [
-        "5 DoD checks",
-        "budget ≤4 files",
-        "anti-scope locked"
-      ]
-    },
-    "verdict": "PASS",
+    "rows": [
+      {
+        "text": "5 DoD checks",
+        "step": "gen-spec"
+      },
+      {
+        "text": "budget ≤4 files",
+        "step": "gen-spec"
+      },
+      {
+        "text": "anti-scope locked",
+        "step": "gen-spec"
+      },
+      {
+        "text": "3 files changed",
+        "step": "implement"
+      },
+      {
+        "text": "tests pass",
+        "step": "implement"
+      },
+      {
+        "text": "PASS",
+        "step": "audit"
+      }
+    ],
     "mark": "M20.35 24.29L19.41 27L13.41 27L12.59 27L11.58 24.07L12.04 23.81L12.5 23.64L12.96 23.56L13.43 23.56L13.89 23.63L14.35 23.73L15.73 24.1L16.66 24.24L17.58 24.28ZM21.68 20.43L20.74 23.14L17.58 23.14L16.67 23.1L15.77 22.97L13.96 22.49L13.51 22.42L13.06 22.4L12.61 22.45L12.16 22.59L11.71 22.82L11.25 23.13L11.21 23L10.5 20.95L10.95 20.57L11.4 20.23L11.84 19.96L12.29 19.78L12.74 19.68L13.19 19.66L13.63 19.7L14.08 19.8L15.42 20.18L15.87 20.28L16.76 20.4L17.65 20.43ZM23.01 16.57L22.07 19.29L17.48 19.28L16.56 19.24L16.1 19.18L16.85 16.55ZM15.05 16.23L15.89 19.14L15.42 19.04L13.99 18.63L13.52 18.53L13.04 18.5L12.57 18.54L12.09 18.68L11.62 18.92L11.14 19.24L10.67 19.63L10.19 20.05L9.46 17.91L10.85 16.67L11.32 16.32L11.79 16.04L12.25 15.86L12.72 15.77L13.19 15.76L13.65 15.83ZM24.34 12.71L23.4 15.43L17.62 15.43L17.18 15.42L17.96 12.72ZM13.84 12.01L14.69 14.98L13.77 14.71L13.3 14.62L12.84 14.6L12.38 14.66L11.92 14.81L11.45 15.06L10.99 15.39L10.06 16.2L9.14 16.99L8.35 14.71L8.81 14.45L9.26 14.11L10.64 12.88L11.09 12.51L11.55 12.22L12.01 12L12.47 11.89L12.92 11.86L13.38 11.9ZM25.67 8.86L24.73 11.57L18.75 11.57L18.29 11.57L19.07 8.86ZM12.67 7.96L13.48 10.77L13.02 10.71L12.57 10.71L12.11 10.8L11.65 10.99L11.2 11.26L10.74 11.61L9.37 12.85L8.91 13.21L8.45 13.5L8 13.69L7.08 11.03L7.55 11.04L8.01 10.94L8.48 10.72L8.94 10.4L10.81 8.76L11.27 8.42L11.74 8.17L12.21 8.02ZM19.4 7.71L20.18 5L25.64 5L27 5L26.06 7.71ZM6.65 9.8L5 5L8.27 5L11.82 5L12.35 6.83L11.87 6.95L11.4 7.17L10.92 7.49L10.45 7.88L9.03 9.16L8.55 9.51L8.08 9.76L7.6 9.89L7.13 9.9Z",
     "colors": {
       "bg": "#FFFFFF",
@@ -21,23 +34,17 @@
       "ink3": "#5A5A55",
       "accent": "#3D1F8C",
       "accentHalo": "rgb(61 31 140 / 0.35)",
-      "accentInk": "#FFFFFF",
-      "sheet": "#FFFFFF",
-      "ruleSoft": "#D8D8D2",
-      "shadow": "0 0 0 1px rgb(10 10 10 / 0.05), 0 4px 8px -2px rgb(10 10 10 / 0.08), 0 24px 48px -12px rgb(10 10 10 / 0.22)",
-      "loose": "rgb(110 110 104 / 0.46)",
-      "held": "rgb(61 31 140 / 0.92)",
-      "looseDot": "rgb(90 90 85 / 0.9)"
+      "accentInk": "#FFFFFF"
     }
   },
   "html": {
-    "og-image.png": "55e12eaba193d799e373dbf207ba884a02d52e721b69f22b8c5377a763c36ebc",
+    "og-image.png": "9288aabdc8ae85930469c0649c7d3cce5df5d935c5326dc72145e9c13fa8a7db",
     "favicon-32.png": "737eb6354db50fa8cd8e466d35666bfc2dc4cfdf1470930936d09727f8ccd2f5",
     "favicon-64.png": "a0d4062d4e9d4d524b6daa9d5e0adae87163a981d4da1d634cd57013c6848b92",
     "apple-touch-icon.png": "ac2ecafba1d08d89282eef335267d2073a092ca423cd35f8395e2b0ba9eabe60"
   },
   "outputs": {
-    "og-image.png": "a4ae12f4e7710229be3e320a0a49d82b7fc360bf90ca12144e04dc93a5ec1b1a",
+    "og-image.png": "306f69c9657c7356ff40380dc84e5499606ad3a399c3bb18d2c4f5a99f4f8a1b",
     "favicon-32.png": "6f4582440ad86ea4cfd8c9610c4d694680e0c5cdc77a04731360187164da1217",
     "favicon-64.png": "91a561d7d82cf5f408e289690596364793150176ac149f43ac2ac5e4bf59ce14",
     "apple-touch-icon.png": "4f15fb7f177aff20f82131434a27665b39aa2cdcb7c8e33b3689594ab3999133",

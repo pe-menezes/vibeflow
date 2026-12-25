@@ -1,11 +1,14 @@
-// Checks on the bands of the hero (site/src/lib/bands.js and Hero.astro), with no build:
+// Checks on the bands (site/src/lib/bands.js) of the hero (Hero.astro) and of the first window of the
+// pipeline scene (HowItWorks.astro, whose own checks are in site-pipeline.test.mjs), with no build:
 //
 // * the geometry, by property: at any window width, instant and pointer the bands do not touch, do
 //   not get thin, do not reach the title and are not cut at the foot, and from the rows on every
-//   edge is still, at its row;
+//   edge is still, at its row; those of the window never leave it empty, and reach its edge as its
+//   rows once they are in line;
 // * createBands() against a stand-in browser: each band ends exactly at its row, wherever the CSS
 //   puts it, the last one takes the accent, the text waits for its band, who asks for less motion
 //   gets one still frame, and nothing here needs an observer;
+// * createWindow() there too: it glides to how far into line it is told, and stops where it should;
 // * the component: the rows sit in the columns of the call, and until the script draws, or without
 //   it, the CSS paints straight bands with the same tokens, so the text is never on nothing.
 //
@@ -16,7 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ENTRANCE, TEXT_AT, createBands, edgeY, frontAt, looseness } from '../site/src/lib/bands.js';
+import { ENTRANCE, SPARE, TEXT_AT, createBands, createWindow, edgeY, frontAt, looseness, windowEdgeY, windowLooseness } from '../site/src/lib/bands.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const hero = readFileSync(join(root, 'site/src/components/Hero.astro'), 'utf8');
@@ -155,8 +158,94 @@ test('the front of the bands starts at the left, never goes back and ends at the
   }
 });
 
+// The first window of the pipeline scene on a screen of this width, with a band of this height, as
+// the CSS of HowItWorks.astro lays it out, worked out here by hand: the page column of 1180px with
+// its padding, four columns with 24px between them from 860px on, each window running on to a row
+// gap of the next one, and a canvas from 64px before it or, past the page column, from the edge.
+function windowFor(width, height) {
+  const inner = Math.min(width, 1180) - 2 * (width >= 720 ? 40 : 16);
+  const gap = between(6, width * 0.008, 11);
+  const apart = width >= 860 ? 24 : gap;
+  const own = (inner - 3 * apart) / 4 + apart - gap;
+  const column = 64 + Math.max(0, (width - 1180) / 2);
+  return { width: column + own, column, end: column + own, top: 0, row: (height - 5 * gap) / 6, gap, rows: 6 };
+}
+// Any screen, with the band as tall as the scene lets it be there, how far into line the bands are
+// (all or nothing, one time in five) and, half of the time, a pointer near the point looked at.
+const windowMoments = (seed, count) => cases(seed, count, ({ r, between: any }) => {
+  const width = 320 + r() * r() * 3520;
+  const height = width >= 860 ? any(150, 336) : any(180, 320);
+  const s = windowFor(width, height);
+  const x = any(-4, s.width);
+  const calm = r() < 0.2 ? Math.round(r()) : r();
+  const lens = r() < 0.5 ? null : { x: x + any(-150, 150), y: any(0, height), pull: r() };
+  return { s, x, height, calm, t: any(0, 3600), lens, at: `screen ${width.toFixed(0)}, band ${height.toFixed(0)}, x ${x.toFixed(0)}, calm ${calm.toFixed(2)}` };
+});
+
+test('the waves of the window never touch, never get thin and never leave it empty', () => {
+  for (const { s, x, height, calm, t, lens, at } of windowMoments(21, 40000)) {
+    const y = (v) => windowEdgeY(s, v, x, t, calm, lens);
+    let above = null;
+    for (let i = -SPARE; i < s.rows + SPARE; i += 1) {
+      const top = i * (s.row + s.gap);
+      const [a, b] = [y(top), y(top + s.row)];
+      if (above === null) assert.ok(a < -20, `the first band starts at ${a.toFixed(0)}px of the window: ${at}`);
+      else assert.ok(a - above > 0.45 * s.gap, `${(a - above).toFixed(1)}px of the ${s.gap.toFixed(1)}px between two bands: ${at}`);
+      assert.ok(b - a > 0.45 * s.row, `a band ${(b - a).toFixed(1)}px thick, of ${s.row.toFixed(1)}px: ${at}`);
+      above = b;
+    }
+    assert.ok(above > height + 20, `the last band ends at ${above.toFixed(0)}px of the ${height.toFixed(0)}px of the window: ${at}`);
+  }
+});
+
+test('in line, the bands reach the edge of the window as its rows, still; loose, they wave there, and at the left always', () => {
+  for (const { s, t, lens, height } of windowMoments(22, 1500)) {
+    for (const v of [0, s.row, s.row + s.gap, height]) {
+      for (const x of [s.width - 0.19 * Math.min(350, s.width), s.width]) assert.equal(windowEdgeY(s, v, x, t, 1, lens), v, `x ${x} of ${s.width}`);
+    }
+  }
+  for (const { s, height } of windowMoments(23, 60)) {
+    for (const [x, calm, least] of [[s.width, 0, 12], [0, 0, 18], [0, 1, 18]]) {
+      const moves = Array.from({ length: 400 }, (_, i) => windowEdgeY(s, height / 2, x, i * 0.37, calm) - height / 2);
+      assert.ok(Math.max(...moves) > least && Math.min(...moves) < -least, `at x ${x.toFixed(0)}, calm ${calm}: ${Math.min(...moves).toFixed(1)} to ${Math.max(...moves).toFixed(1)}`);
+    }
+  }
+});
+
+test('the pointer pushes what is loose in the window, away from it and by its pull', () => {
+  for (const { s, t, calm, height } of windowMoments(25, 1500)) {
+    const [x, v] = [0, height * 0.6];
+    const y = windowEdgeY(s, v, x, t, calm);
+    assert.equal(windowEdgeY(s, v, x, t, calm, { x, y: y - 20, pull: 0 }), y);
+    const under = [0.5, 1].map((pull) => windowEdgeY(s, v, x, t, calm, { x, y: y - 20, pull }) - y);
+    assert.ok(under[0] > 0 && under[1] > under[0], 'a pointer above pushes the edge down, more with more pull');
+    assert.ok(windowEdgeY(s, v, x, t, calm, { x, y: y + 20, pull: 1 }) < y, 'a pointer below pushes it up');
+  }
+  // As much as the band is loose there, so the push fades on the way to the rows.
+  for (const { s, x, t, calm, lens, height, at } of windowMoments(26, 4000)) {
+    if (!lens) continue;
+    const pushed = Math.abs(windowEdgeY(s, height / 2, x, t, calm, lens) - windowEdgeY(s, height / 2, x, t, calm));
+    assert.ok(pushed <= 30 * windowLooseness(s, x, calm) + 1e-9, `pushed ${pushed.toFixed(1)}px: ${at}`);
+  }
+});
+
+test('the bands of the window only calm down, along it and as they are told to, with no step on the way', () => {
+  for (const { s, calm } of windowMoments(24, 1500)) {
+    assert.equal(windowLooseness(s, 0, calm), 1, 'loose at the left edge');
+    let before = 1;
+    for (let k = 0; k <= 60; k += 1) {
+      const x = (s.width * k) / 60;
+      const now = windowLooseness(s, x, calm);
+      assert.ok(now >= -1e-12 && now <= before + 1e-12, `${now} at ${x.toFixed(0)}, after ${before}`);
+      assert.ok(windowLooseness(s, x, Math.min(1, calm + 0.05)) <= now + 1e-12, `looser at ${x.toFixed(0)} when more in line`);
+      assert.ok(Math.abs(windowLooseness(s, x + 0.5, calm) - now) < 0.015, `a step at ${x.toFixed(0)} of ${s.width.toFixed(0)}`);
+      before = now;
+    }
+  }
+});
+
 // ---------------------------------------------------------------------------------------------
-// createBands() against a stand-in browser, with or without each observer.
+// createBands() and createWindow() against a stand-in browser, with or without each observer.
 
 // A canvas of 1000 x 420 that starts at (80, 100) of the window, and rows laid out in it: where
 // they start and end and where the first one is, in px of the canvas.
@@ -394,10 +483,111 @@ test('the pointer moves the loose side little by little, and it goes back when t
 
 test('with no canvas to draw on, or no row, the bands of the CSS stay', () => {
   for (const options of [{ context: false }, { rows: [] }]) {
-    withBrowser(options, (b) => {
-      createBands(b.root);
-      assert.deepEqual(b.root.dataset, {}, 'the CSS is not told to step aside');
-      assert.equal(b.pending, 0);
+    for (const create of [createBands, createWindow]) {
+      withBrowser(options, (b) => {
+        const made = create(b.root);
+        assert.doesNotThrow(() => made?.goTo(0), 'the scene may still say how far it is');
+        assert.deepEqual(b.root.dataset, {}, 'the CSS is not told to step aside');
+        assert.equal(b.pending, 0);
+      });
+    }
+  }
+});
+
+// The rows of a window as tall as the canvas, which ends where they end.
+const WINDOW_ROWS = rowsAt(600, AREA.width, 0, 60, 12, 6);
+// The bands level with the rows, without the ones above and below them.
+const ofRows = (b, rows) => b.shapes.slice((b.shapes.length - rows.length) / 2, (b.shapes.length + rows.length) / 2);
+
+test('each band of the window comes out level with its row, in ink, with more bands above and below them', () => {
+  for (const rows of cases(9, 30, ({ between: any }) => {
+    const count = Math.floor(any(3, 9));
+    const gap = any(6, 12);
+    return rowsAt(any(500, 900), AREA.width, 0, (AREA.height - (count - 1) * gap) / count, gap, count);
+  })) {
+    withBrowser({ rows }, (b) => {
+      createWindow(b.root);
+      assert.equal(b.root.dataset.bandsOn, 'in', 'the straight bands of the CSS leave at once');
+      b.frame(10);
+      b.frame(9000);
+      assert.deepEqual([...new Set(b.shapes.map((s) => s.color))], [b.tokens['--ink']]);
+      ofRows(b, rows).forEach((shape, i) => {
+        const [top, foot] = boxFrom(shape, AREA.width - 8);
+        assert.ok(Math.abs(top - (rows[i].top - AREA.top)) < 1e-9 && Math.abs(foot - (rows[i].bottom - AREA.top)) < 1e-9, `band ${i} is level with its row`);
+        assert.equal(right(shape), AREA.width, `band ${i} ends at the edge of the window`);
+        assert.ok(Math.min(...shape.points.map(([x]) => x)) < 0, `band ${i} comes from the edge of the screen`);
+      });
+      assert.ok(boxFrom(b.shapes[0], 0)[1] < 0 || boxFrom(b.shapes[0], AREA.width - 8)[1] < 0, 'there are bands above the first row');
+      assert.ok(boxFrom(b.shapes.at(-1), AREA.width - 8)[0] > AREA.height, 'and below the last');
+    });
+  }
+});
+
+test('told how far into line it is, the window glides there: it waves at its edge, and goes back to the rows', () => {
+  withBrowser({ rows: WINDOW_ROWS }, (b) => {
+    const waves = createWindow(b.root);
+    // How far from its row a band is at the edge of the window, the farthest of the six.
+    const off = () => Math.max(...ofRows(b, WINDOW_ROWS).map((shape, i) => Math.abs(boxFrom(shape, AREA.width - 8)[0] - (WINDOW_ROWS[i].top - AREA.top))));
+    let ms = 0;
+    const run = (until) => {
+      const seen = [];
+      for (; ms <= until; ms += 16) {
+        b.frame(ms);
+        seen.push(off());
+      }
+      return seen;
+    };
+    assert.equal(Math.max(...run(500)), 0, 'in line until it is told');
+    waves.goTo(0);
+    const loosening = run(3000);
+    assert.ok(Math.max(...loosening) > 12, `it waves ${Math.max(...loosening).toFixed(1)}px at the edge`);
+    waves.goTo(1);
+    const calming = run(6000);
+    assert.ok(calming.at(-1) < 0.01, `it ends ${calming.at(-1)}px off the rows`);
+    const all = [0, ...loosening, ...calming];
+    const jump = Math.max(...all.slice(1).map((v, i) => Math.abs(v - all[i])));
+    assert.ok(jump < 5, `it jumps ${jump.toFixed(1)}px in one frame`);
+  });
+});
+
+test('who asks for less motion gets the window still, as far into line as it is told, with no glide and no loop', () => {
+  withBrowser({ rows: WINDOW_ROWS, reduced: true }, (b) => {
+    const waves = createWindow(b.root);
+    b.frame(16);
+    const inLine = JSON.stringify(b.shapes);
+    assert.equal(b.pending, 0, 'one frame, and it rests');
+    waves.goTo(0);
+    assert.equal(b.pending, 1, 'told something, it draws again');
+    b.frame(32);
+    const loose = JSON.stringify(b.shapes);
+    assert.notEqual(loose, inLine);
+    assert.equal(b.pending, 0, 'and rests again');
+    waves.goTo(0);
+    b.frame(9000);
+    assert.equal(JSON.stringify(b.shapes), loose, 'it was there at once');
+  });
+});
+
+test('out of view the window rests, and in a script that runs before the style sheets it takes their colours and layout', () => {
+  for (const observers of [true, false]) {
+    withBrowser({ observers, rows: rowsAt(0, 300, 0, 18, 0, 6) }, (b) => {
+      const { '--ink': ink } = b.tokens;
+      b.tokens['--ink'] = '';
+      createWindow(b.root);
+      b.frame(0);
+      b.tokens['--ink'] = ink;
+      b.move(WINDOW_ROWS);
+      if (observers) b.watchers.resize[0]();
+      else b.fire('window', 'load');
+      b.frame(16);
+      assert.deepEqual([...new Set(b.shapes.map((s) => s.color))], [ink]);
+      assert.deepEqual(boxFrom(ofRows(b, WINDOW_ROWS)[5], AREA.width - 8), [360, 420]);
+      if (!observers) return;
+      b.watchers.seen[0]([{ isIntersecting: false }]);
+      b.frame(32);
+      assert.equal(b.pending, 0, 'out of view it stops');
+      b.watchers.seen[0]([{ isIntersecting: true }]);
+      assert.equal(b.pending, 1, 'back in view it runs');
     });
   }
 });
