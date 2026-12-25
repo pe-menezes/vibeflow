@@ -36,12 +36,44 @@ const isVibeflow = (path) => path.startsWith('.vibeflow/');
 const OUTSIDE_VIBEFLOW = ['--', '.', ':(exclude).vibeflow/'];
 
 // rule book mark: start
-// The same block in rule-book.mjs and review-package.mjs: a test keeps the two identical.
+// The same block in every script that looks for it: a test keeps the copies identical.
 // The rule book is on only with this line in the file: a project that has a .vibeflow/rules.md of
 // its own sees no difference.
 const RULE_BOOK = '.vibeflow/rules.md';
 const ruleBookOn = (text) => /^\s*<!--\s*vibeflow:rules\s*-->\s*$/m.test(text ?? '');
 // rule book mark: end
+
+// main checkout: start
+// The same block in every script that looks for it: a test keeps the copies identical.
+// The main checkout of the linked worktree that holds <dir>; null when <dir> is in the main one, in
+// a worktree of a bare repository or outside git. It is the first "worktree" line of git worktree
+// list --porcelain, compared with the top of <dir> by realpath. In a worktree of a submodule that
+// line is the submodule's git folder (<super>/.git/modules/<x>), not a checkout: the main checkout
+// is its core.worktree, resolved from it.
+function checkoutGit(dir, args) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+  const result = spawnSync('git', args, { cwd: dir, env, encoding: 'utf8', timeout: 20_000 });
+  return result.status === 0 ? result.stdout : null;
+}
+
+function checkoutPath(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+function mainCheckout(dir) {
+  const top = checkoutGit(dir, ['rev-parse', '--show-toplevel'])?.trim();
+  const entry = /^worktree (.+)$/m.exec(checkoutGit(dir, ['worktree', 'list', '--porcelain']) ?? '')?.[1];
+  if (!top || !entry) return null;
+  const isCheckout = checkoutGit(entry, ['rev-parse', '--is-inside-work-tree'])?.trim() === 'true';
+  const worktree = isCheckout ? entry : checkoutGit(entry, ['--git-dir=' + entry, 'config', 'core.worktree'])?.trim();
+  const main = worktree ? resolve(entry, worktree) : null;
+  return main && checkoutPath(main) !== checkoutPath(top) ? main : null;
+}
+// main checkout: end
 
 // knowledge base paths: start
 // The same block in review-package.mjs and perimeter.mjs: a test keeps the two identical.
@@ -50,8 +82,22 @@ const ruleBookOn = (text) => /^\s*<!--\s*vibeflow:rules\s*-->\s*$/m.test(text ??
 // knowledge copied into the checkout, never a change. Tracked and changed, it is a change like
 // any other file. Any other file under patterns/ (a script, an image) is a change.
 const KNOWLEDGE_FILES = ['.vibeflow/index.md', '.vibeflow/conventions.md', '.vibeflow/decisions.md'];
-const isKnowledge = (path) => KNOWLEDGE_FILES.includes(path) || (path.startsWith('.vibeflow/patterns/') && path.endsWith('.md'));
-const knowledgeLeftOut = (count) => `Knowledge base left out: ${count} untracked path(s) under .vibeflow/ (index.md, conventions.md, decisions.md, patterns/); they are the project's knowledge, not a change.`;
+const isKnowledgeDoc = (path) => KNOWLEDGE_FILES.includes(path) || (path.startsWith('.vibeflow/patterns/') && path.endsWith('.md'));
+// The rule book that came with it into a linked worktree is a copy too, as long as it is on and,
+// byte for byte, the one of the main checkout. Any other new one is a change.
+function isBookCopy(dir, path) {
+  const main = path === RULE_BOOK ? mainCheckout(dir) : null;
+  if (!main) return false;
+  try {
+    const here = readFileSync(resolve(dir, path));
+    return ruleBookOn(here.toString()) && readFileSync(resolve(main, path)).equals(here);
+  } catch {
+    return false;
+  }
+}
+// Of the untracked paths of the checkout, those that are the project's knowledge.
+const knowledgeOf = (dir, untracked) => new Set(untracked.filter((path) => isKnowledgeDoc(path) || isBookCopy(dir, path)));
+const knowledgeLeftOut = (paths) => `Knowledge base left out: ${paths.size} untracked path(s) under .vibeflow/ (index.md, conventions.md, decisions.md, patterns/${paths.has(RULE_BOOK) ? ', rules.md' : ''}); they are the project's knowledge, not a change.`;
 // knowledge base paths: end
 
 // The same detector as check-briefing.mjs: a test keeps the two blocks identical.
@@ -109,8 +155,9 @@ itself. The loop's artifact folders there
 (${ARTIFACT_FOLDERS.map((folder) => `${folder}/`).join(', ')}) are always left out and counted
 at the top. The knowledge base the analyze workflow writes there (index.md, conventions.md,
 decisions.md and the Markdown documents under patterns/) is left out too while it is
-untracked, counted in a line at the top; tracked and changed, it comes in like any file, and
-any other file under patterns/ always does. The rest of .vibeflow/ (specs, PRDs) is in the
+untracked, counted in a line at the top, and so is an untracked rule book equal to the main
+checkout's, in a linked worktree; tracked and changed, it comes in like any file, and any
+other file under patterns/ always does. The rest of .vibeflow/ (specs, PRDs) is in the
 package as context when something changed outside it.
 
 exit 0 written · 1 empty (nothing changed outside .vibeflow/) · 2 error`;
@@ -352,8 +399,8 @@ function build({ dir: dirArg, base, out, maxBytes }) {
   const allUntracked = git(dir, ['ls-files', '--others', '--exclude-standard', '-z'])
     .split('\0')
     .filter((path) => path && resolve(dir, path) !== outReal);
-  const untracked = allUntracked.filter((path) => !isArtifact(path) && !isKnowledge(path));
-  const knowledgeCount = allUntracked.filter((path) => !isArtifact(path) && isKnowledge(path)).length;
+  const knowledge = knowledgeOf(dir, allUntracked);
+  const untracked = allUntracked.filter((path) => !isArtifact(path) && !knowledge.has(path));
   const trackedArtifacts = git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', '-z', base, '--'])
     .split('\0')
     .filter((path) => path && isArtifact(path));
@@ -361,10 +408,10 @@ function build({ dir: dirArg, base, out, maxBytes }) {
   const artifactLine = `Loop artifacts left out: ${artifactCount} path(s) under .vibeflow/ (${ARTIFACT_FOLDERS.map((folder) => `${folder}/`).join(', ')}); they never count as a change.`;
   // The top of the package: the artifact line and, when the untracked knowledge base was left
   // out, its count right below it.
-  const topLines = knowledgeCount ? `${artifactLine}\n\n${knowledgeLeftOut(knowledgeCount)}` : artifactLine;
+  const topLines = knowledge.size ? `${artifactLine}\n\n${knowledgeLeftOut(knowledge)}` : artifactLine;
   const vibeflowCount = git(dir, ['diff', '--no-ext-diff', '--no-textconv', '--name-only', '-z', base, '--'])
     .split('\0')
-    .filter((path) => path && isVibeflow(path)).length + allUntracked.filter((path) => isVibeflow(path) && !isKnowledge(path)).length;
+    .filter((path) => path && isVibeflow(path)).length + allUntracked.filter((path) => isVibeflow(path) && !knowledge.has(path)).length;
   // A commit that touches only loop artifacts is not part of the round either. Each line is the
   // short hash and the title, as --oneline prints them.
   const commits = git(dir, ['log', '--no-ext-diff', '--no-textconv', '--format=%h %s', `${base}..HEAD`, ...ARTIFACT_PATHSPEC]);
@@ -474,7 +521,7 @@ function build({ dir: dirArg, base, out, maxBytes }) {
   if (files.length) fileLines.push(`${files.length} file(s) changed, ${sum('added')} line(s) added, ${sum('removed')} line(s) removed`);
   const headSections = [
     '## Commits since the base', commitLines.join('\n') || '(none: the round is not committed)',
-    '## git status --short', clean(statusLines(git(dir, ['status', '--short', ...ARTIFACT_PATHSPEC]))) || '(clean)',
+    '## git status --short', clean(statusLines(git(dir, ['status', '--short', ...ARTIFACT_PATHSPEC]), knowledge)) || '(clean)',
     '## Files and lines', fileLines.join('\n') || '(no tracked change)',
     '## New files', newFileLines.join('\n') || NO_UNTRACKED,
   ].join('\n\n');
@@ -529,10 +576,10 @@ function ruleBookIsOn(dir, base) {
 // git status --short without the untracked knowledge base, which the package leaves out, and
 // without the line breaks at the end. Nothing else is cut: a leading space is the X column
 // (" M" is changed and not staged, "M " is staged).
-function statusLines(status) {
+function statusLines(status, knowledge) {
   return status
     .split('\n')
-    .filter((line) => !(line.startsWith('?? ') && isKnowledge(line.slice(3))))
+    .filter((line) => !(line.startsWith('?? ') && knowledge.has(line.slice(3))))
     .join('\n')
     .replace(/\n+$/, '');
 }

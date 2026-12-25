@@ -113,13 +113,14 @@ installed and that `npx setup-vibeflow@latest --cursor --force` (setup-vibeflow
 
 5. Rule book, whatever the state of the knowledge base: look for the line
    `<!-- vibeflow:rules -->` in `.vibeflow/rules.md`, by its path and without
-   reading the file whole. When it is there, read
-   `.cursor/skills/vibeflow-implement/loop/rule-book.md` whole and follow its
-   "In gen-spec" from here to the save: the user approves what the feature
-   changes in what the product promises, before any code. Without that page,
-   the loop kit is not installed: say so with the install hint above, say that
-   the rule book was left out, and go on. Without `.vibeflow/rules.md` or the
-   line, nothing here changes.
+   reading the file whole, and, in a linked worktree with no such file, in the
+   one of the main checkout, when git does not track it there. When it is
+   there, read `.cursor/skills/vibeflow-implement/loop/rule-book.md` whole and
+   follow its "In gen-spec" from here to the save: the user approves what the
+   feature changes in what the product promises, before any code. Without that
+   page, the loop kit is not installed: say so with the install hint above,
+   say that the rule book was left out, and go on. Without
+   `.vibeflow/rules.md` or the line, nothing here changes.
 
 ### PRD Validation Gate
 

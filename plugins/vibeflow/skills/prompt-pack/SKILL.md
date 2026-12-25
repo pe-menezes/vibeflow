@@ -57,6 +57,19 @@ installs it. In Claude Code, a path that still shows `${CLAUDE_SKILL_DIR}`
 means a version older than 2.1.69: say that updating Claude Code fixes it, not
 the plugin.
 
+## Rule book
+
+Whatever the state of the knowledge base, look for the line
+`<!-- vibeflow:rules -->` in `.vibeflow/rules.md`, by its path and without
+reading the file whole, and, in a linked worktree with no such file, in the
+one of the main checkout, when git does not track it there. When it is there,
+read `${CLAUDE_SKILL_DIR}/../implement/loop/keep-rules.md` whole and follow
+its "In quick and prompt-pack" before the pack is written: the promises the task
+may reach go in it, and a task that breaks one gets no pack. Without that
+page, the loop kit is not installed: say so with the install hint above, say
+that the rule book was left out, and go on. Without `.vibeflow/rules.md` or
+the line, nothing here changes.
+
 ## Steps
 
 0. **Validate spec size.** Read the spec: more than 7 DoD checks, or over the

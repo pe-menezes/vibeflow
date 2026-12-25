@@ -145,8 +145,11 @@ function commitRound(sandbox, paths, message) {
 // Not covered by: implement-loop-contracts checks only that each script orchestrator.md names exists in the kit; it never runs one.
 test('every script command orchestrator.md writes runs with the kit, none answers 64', () => {
   withSandbox((sandbox) => {
-    // The project has the knowledge base its briefings point at, as after analyze.
+    // The project has the knowledge base its briefings point at, as after analyze, and a rule book in git.
     addKnowledgeBase(sandbox);
+    sandbox.write('.vibeflow/rules.md', '# Rules\n<!-- vibeflow:rules -->\n');
+    sandbox.git('add', '.vibeflow/rules.md');
+    sandbox.git('commit', '-q', '-m', 'rule book', '--', '.vibeflow/rules.md');
     const round = loopRound(sandbox);
     sandbox.git('add', 'src/login.ts', 'tests/login.test.ts');
     sandbox.git('commit', '-q', '-m', 'login part 1, round 0, before PASS', '--', 'src/login.ts', 'tests/login.test.ts');

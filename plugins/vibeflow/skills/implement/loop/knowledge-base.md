@@ -38,11 +38,13 @@ In the `missing here` state, stop. The reply's first line is
 `Knowledge base missing in this worktree: <main>/.vibeflow/index.md exists in the main checkout.`,
 with nothing before it. That line stays in English in any output language.
 Then comes, in a code block, the command that brings the base into this
-worktree, run from its root. It lists only the items the main checkout
-has, in the order `index.md`, `conventions.md`, `decisions.md`, `patterns`.
-Before writing it, check each of the four by its path in the main checkout
-and leave out only the ones that do not exist. Each path goes in single
-quotes (a single quote inside a path becomes `'\''`), as in:
+worktree, run from its root. It lists only the items the main checkout has, in
+the order `index.md`, `conventions.md`, `decisions.md`, `patterns`. Before
+writing it, check each of the four by its path in the main checkout and leave
+out only the ones that do not exist. `rules.md` goes last when the main
+checkout has it with the line `<!-- vibeflow:rules -->`, git does not track it
+there, and this checkout has none. Each path goes in single quotes (a single
+quote inside a path becomes `'\''`), as in:
 
 ```
 mkdir -p .vibeflow && cp -RL '<main>/.vibeflow/index.md' '<main>/.vibeflow/conventions.md' '<main>/.vibeflow/decisions.md' '<main>/.vibeflow/patterns' .vibeflow/

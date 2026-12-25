@@ -101,6 +101,22 @@ property that triggers the bug, strip identifiers, record the transformation
 in the doc. Match the doc's length to the bug: cover the substance, no
 filler.
 
+## Rule book
+
+Before the red proof, look for the line `<!-- vibeflow:rules -->` in
+`.vibeflow/rules.md`, by its path and without reading the file whole, and, in
+a linked worktree with no such file, in the one of the main checkout, when git
+does not track it there. When it is there, read
+`${CLAUDE_SKILL_DIR}/../implement/loop/keep-rules.md` whole (in OpenCode,
+Codex and Hermes, the same path relative to the directory of this SKILL.md)
+and follow its "In hotfix": the rules the fix has to keep, and one more HALT,
+`rule-change`, which exists only with the rule book on. Without that page, the
+loop kit is not installed: say so, and that updating the Vibeflow plugin
+installs it, and where this SKILL.md sits in `.opencode/skills/`,
+`npx setup-vibeflow@latest --opencode --force` (setup-vibeflow 0.18.0 or
+newer) installs it. Say too that the rule book was left out, and go on.
+Without `.vibeflow/rules.md` or the line, nothing here changes.
+
 ## Time 1 — before touching code
 
 Route by where the evidence comes from:
