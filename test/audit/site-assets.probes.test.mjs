@@ -96,10 +96,10 @@ test('every colour in the asset HTML comes from the palette passed in, none is w
 });
 
 // Contract: no new text in the share image; the title, the notes, the spec card and the verdict
-// come from the en.ts keys Hero.astro reads (heroTitle, heroFlowBefore, heroFlowAfter,
+// come from the en.ts keys of the hero (heroTitle, heroFlowBefore, heroFlowAfter,
 // heroQuickStart2Cmd, heroQuickStart2Desc, heroQuickStart4Desc). The only words of the script
 // itself are the brand ("Vibeflow", the same literal as Header.astro), the domain and the
-// "spec ·" prefix Hero.astro also puts on the card.
+// "spec ·" prefix of the card.
 // Breaks when: the verdict chip or a note is written as a literal ("PASS", "with a spec") instead
 // of the content field; after the next copy change and regeneration the image keeps the old words.
 // Not covered by: the implementer's tests build the HTML from today's en.ts, whose words are the

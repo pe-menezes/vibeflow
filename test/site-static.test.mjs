@@ -230,7 +230,7 @@ function i18nValue(file, key) {
   return m ? m[1].replace(/\\(.)/g, '$1') : undefined;
 }
 
-test('the flow band notes and label have their keys in both languages', () => {
+test('the label of the bands and the notes of the share image have their keys in both languages', () => {
   const expected = {
     'site/src/i18n/en.ts': {
       heroFlowBefore: 'no spec',
@@ -248,19 +248,22 @@ test('the flow band notes and label have their keys in both languages', () => {
   }
 });
 
-test('the hero names the flow band, shows its two notes and keeps its inside out of screen readers', () => {
+test('the hero names the bands, takes their rows from the pipeline steps and keeps their inside out of screen readers', () => {
   const hero = read('site/src/components/Hero.astro');
-  const band = /<div class="flow-band"([^>]*)>([\s\S]*?)\n  <\/div>/.exec(hero);
-  assert.ok(band, 'the flow band is there');
-  assert.match(band[1], /\srole="img"/);
-  assert.match(band[1], /\saria-label=\{t\.heroFlowLabel\}/);
-  assert.doesNotMatch(band[1], /aria-hidden/, 'the band itself is read');
-  assert.match(band[2], /flow-note--before[^>]*>\{t\.heroFlowBefore\}</);
-  assert.match(band[2], /flow-note--after[^>]*>\{t\.heroFlowAfter\}</);
-  // Every direct child of the band is hidden from screen readers.
-  const children = [...band[2].matchAll(/\n    <(\w+)([^>]*)>/g)];
-  assert.ok(children.length >= 5, 'canvas, two notes, spec card and verdict');
+  const bands = /<div class="bands"([^>]*)>([\s\S]*?)\n  <\/div>/.exec(hero);
+  assert.ok(bands, 'the bands are there');
+  assert.match(bands[1], /\srole="img"/);
+  assert.match(bands[1], /\saria-label=\{t\.heroFlowLabel\}/);
+  assert.doesNotMatch(bands[1], /aria-hidden/, 'the bands themselves are read');
+  // Every direct child of the bands is hidden from screen readers.
+  const children = [...bands[2].matchAll(/\n    <(\w+)([^>]*)>/g)];
+  assert.deepEqual(children.map((m) => m[1]), ['canvas', 'ul']);
   for (const [, tag, attrs] of children) assert.match(attrs, /aria-hidden="true"/, `<${tag}${attrs}>`);
+  // No sentence of its own: the text of a row is a fact of a step, next to the command it comes from.
+  const rows = /const rows = \[([\s\S]*?)\n\];/.exec(hero)?.[1] ?? '';
+  const sources = rows.trim().split('\n').map((line) => [/t\.(heroQuickStart\d)Desc/.exec(line)?.[1], /step: t\.(step\d)Title/.exec(line)?.[1]]);
+  assert.deepEqual(sources, [['heroQuickStart2', 'step2'], ['heroQuickStart3', 'step3'], ['heroQuickStart4', 'step4']]);
+  assert.match(bands[2], /'bands-row--verdict': i === rows\.length - 1/, 'the verdict is the last row, as in the script');
 });
 
 test('the hero call shows the subtitle alone, without the description', () => {
