@@ -56,6 +56,19 @@ changes. Without that file, settle it by the lines above, and say that the loop
 kit is not installed and that `npx setup-vibeflow@latest --copilot --force`
 (setup-vibeflow 0.17.0 or newer) installs it.
 
+## Rule book
+
+Whatever the state of the knowledge base, look for the line
+`<!-- vibeflow:rules -->` in `.vibeflow/rules.md`, by its path and without
+reading the file whole, and, in a linked worktree with no such file, in the
+one of the main checkout, when git does not track it there. When it is there,
+read `.github/vibeflow/loop/keep-rules.md` whole and follow its "In quick and
+prompt-pack" before the pack is written: the promises the task may reach go in
+it, and a task that breaks one gets no pack. Without that page, the loop kit
+is not installed: say so with the install hint above, say that the rule book
+was left out, and go on. Without `.vibeflow/rules.md` or the line, nothing
+here changes.
+
 ## Phase 0: Check context
 
 Knowledge base `present` → skip to Phase 2 and use it. `none` → Phase 1.

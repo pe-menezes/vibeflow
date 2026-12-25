@@ -101,6 +101,20 @@ command that brings the base here and what the person's word changes. Without
 that file, settle it by the lines above, and say that the kit is not installed,
 with the install hint.
 
+## Rule book
+
+Whatever the state of the knowledge base, look for the line
+`<!-- vibeflow:rules -->` in `.vibeflow/rules.md`, by its path and without
+reading the file whole, and, in a linked worktree with no such file, in the
+one of the main checkout, when git does not track it there. When it is there,
+or the change took it out, read
+`${CLAUDE_SKILL_DIR}/../implement/loop/keep-rules.md` whole and follow its "In
+audit", in a re-audit too: which old rules the change reached, whether each
+one is kept or broken, and the section the report gets. Without that page, the
+kit is not installed: say so in the report with the install hint above, say
+that the rule book was left out, and go on. Without `.vibeflow/rules.md` or
+the line, nothing here changes.
+
 ## Steps
 
 With `--consolidate-hotfixes`, read

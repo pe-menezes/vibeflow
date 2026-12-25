@@ -49,6 +49,14 @@ Knowledge base: .vibeflow/index.md | none (no .vibeflow/index.md); patterns and 
 
 ("The spec has no rules." when the spec has no rules, or "No rules in scope." when it has rules and none are in scope across the parts.)
 
+## Rule book
+
+<!-- only with the rule book on; without it, this section leaves the body. from: the reply that "In implement" of rule-book.md asks for at the ending, and the ### Rule book section of each part's last report -->
+- entered: <id> <title>
+- changed or left: <id> — <its `Decision:`, word for word>
+- stayed out: <id> — <no approval, no proof yet, or the finding that says the code breaks it>
+- old rules reached and kept: <n>; <id> — <undecided, already broken, or not checked and why>
+
 ## Probes
 
 <!-- from: the Probes sections of the reports, and check-probes.mjs before the PR; only probes in the PR, each at its current path -->

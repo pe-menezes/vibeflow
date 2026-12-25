@@ -268,9 +268,10 @@ unwritten when a paper of a feature is already in git, or when a rule such as
 `decisions.md`, `rules.md`, `patterns/`, `hotfixes/`, `loop/config.md` and
 `install.json`, and leaves out `prds/`, `specs/`, `prompt-packs/`, `audits/`,
 the rest of `loop/`, `briefings/`, `progress/` and `reviews/`. `rules.md` is the
-rule book, an optional file with the rules the product promises, which `gen-spec` and
-`implement` keep once it has the line `<!-- vibeflow:rules -->`; its format is in the loop
-kit's `rule-book.md`.
+rule book, an optional file with the rules the product promises. Once it has the line
+`<!-- vibeflow:rules -->`, `gen-spec` and `implement` keep it up to date, and `implement`,
+`audit`, `hotfix`, `quick` and `prompt-pack` keep each change from breaking it; its format
+is in the loop kit's `rule-book.md`.
 
 - **The repository is yours, or your team uses Vibeflow.** Commit the
   knowledge base with `git add .vibeflow`. With Cursor, Copilot or OpenCode,
