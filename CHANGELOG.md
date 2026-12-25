@@ -1,5 +1,28 @@
 # Changelog
 
+### v1.29.0 (2026-12-25)
+
+With the rule book on, `gen-spec` asks you to approve what a feature changes in what the product promises, in one list and before any code, and `implement` writes what was approved, once it is proven. A project without the rule book sees no difference.
+
+**Added**
+
+- **One approval before the code** (`gen-spec`, [#96](https://github.com/pe-menezes/vibeflow/pull/96)): with `.vibeflow/rules.md` on, `gen-spec` finds the rules of the files a feature touches and, before saving the spec, shows one list with what you have not approved: each new rule with what it does not promise, and each old one the feature changes or takes out, with what it says today and what it will say. A rule that says what you confirmed in `discover` is already approved and is only counted; what changes an old rule is always on the list. You approve, adjust or refuse, one by one or all at once, and the answer stays in the spec (`Approved:` under the rule, and a `## Rule book` section for the old ones). Silence is not approval. With the rule book on, each behavior of the PRD in the spec's scope becomes a rule, since only a rule reaches the file.
+- **The rule book is written at the end** (`implement`, [#96](https://github.com/pe-menezes/vibeflow/pull/96)): each rule approved and proven enters, even when another check of the work is still open, with the place that keeps it and the test that proves it, whose name now opens with the whole id (`late-first.R1`); a rule replaced or taken out is revoked with your decision and its reason; a place the work moved or renamed is updated. `rule-book.mjs check --base` checks what was written, and the reply names what entered, changed, left or stayed out, with the reason.
+- **In `implement --loop`** ([#96](https://github.com/pe-menezes/vibeflow/pull/96)) the orchestrator asks at the opening, in the same message as the OK to commit, and with that OK commits the file and the specs before the first round, except what git ignores. It writes the file after the last audit and before the pull request, or before the stop at the first verdict when there is no OK to commit; the executor never changes it. A rule whose sentence or limits change after your yes is asked again.
+
+**Changed**
+
+- The kit's `rule-book.md` ([#96](https://github.com/pe-menezes/vibeflow/pull/96)) holds what the two workflows do, and each skill reads it only when the file has the line `<!-- vibeflow:rules -->`. The word ceilings of `gen-spec` and `implement` go up in the three editions to fit the condition and the pointer (`test/skill-size.test.mjs`).
+- All 3 editions updated (shared plugin, Cursor, Copilot); OpenCode runs the shared skill.
+- **Documentation**: `MANUAL.md`, `docs/install.md`, `plugins/vibeflow/README.md` and the loop kit's `README.md`.
+
+**Known limits**
+
+- No workflow stops a change that breaks a rule of the book yet: `audit`, `quick` and `hotfix` do not read it, and a feature built from a prompt pack does not write it by itself.
+- There is one rule book per repository, at its root: `rule-book.mjs` does not read one in the `.vibeflow/` of a subfolder. In a linked worktree of a project that keeps `.vibeflow/` out of git, the command that copies the knowledge base does not bring `rules.md` yet: copy it by hand.
+- If you end the loop at another of its stops, such as a suite that is red twice, the rules of the parts already done stay out until you ask for them to be written from their specs.
+- It is text a model follows. In the fresh sessions we measured, none recorded an approval nobody gave, and a smaller model once asked again for what `discover` had already approved.
+
 ### v1.28.0 (2026-12-24)
 
 The first part of the rule book: a format for `.vibeflow/rules.md`, the optional file with the rules a product promises, and a script that reads it. No workflow writes or enforces the file yet, and a project without it sees no difference.

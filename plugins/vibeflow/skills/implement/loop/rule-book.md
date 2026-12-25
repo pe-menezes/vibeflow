@@ -4,11 +4,13 @@
 which every later change keeps. A spec's `Rules:` serve one delivery;
 the rule book outlives it.
 
-It is optional, and on only with the line `<!-- vibeflow:rules -->` in the file.
-Without the file or the line, everything runs as if this page did not exist.
+It is optional, one per repository, at its root, and on only with the line
+`<!-- vibeflow:rules -->` in it. Without the file or the line, everything runs as if
+this page did not exist.
 
-No workflow reads or writes it yet. Until one does, it is kept by hand, with this
-format and the script below.
+`gen-spec` shows the user what a feature changes in it, and `implement` writes it when
+the work ends. Each one reads this page whole and follows its section below. No
+workflow stops a change that breaks one of its rules yet.
 
 ## A rule
 
@@ -46,11 +48,13 @@ branches that add rules rarely touch the same lines.
 | `Covers:` | The places that keep the promise. |
 | `Proof:` | The tests that prove it, as places; or `reading`, when only a reader can tell, as in a rule about a prompt; or both. With `none: <why>`, a reason with no `;` in it, or with no `Proof:`, the rule counts as having no test. |
 | `Status:` | `active`: promised. `undecided`: the code does it and nobody decided it; it is shown and stops nothing. `revoked`: promised no longer. |
-| `Approved:` | Who, by role and never by name, since the file may be public; when; and where. |
+| `Approved:` | Who, by role; when; and where. |
 | `Checked:` | Who read the sentence against the code, and at which commit, for a rule written from code that already existed. |
 | `Broken:` | What the code does instead, for a promise that holds and that the code is known to miss. |
 | `Supersedes:` | The ids of the rules this one replaces. |
 | `Decision:` | The date, who decided and why, when an approved rule changes or leaves. |
+
+No field names a person: a role stands for them, since the file may be public.
 
 An `active` or `undecided` rule has a sentence, `Source:`, `Covers:` and
 `Status:`; the other fields come when they have something to say. Any other field
@@ -71,8 +75,106 @@ as a setting in a provider's console.
 - The wording changes and the promise does not: same id, new `Decision:`.
 - The promise changes: a new rule with `Supersedes:`, and the old one is revoked.
 - The rule leaves: `Status: revoked` and a dated `Decision:`. Its `Covers:` and
-  `Proof:` go, with the test, unless the new rule names it. The block stays.
+  `Proof:` go, with the test, unless another rule names it. The block stays.
 - Places, `Checked:`, a better test and a defect fixed need no decision.
+
+## In gen-spec
+
+1. **Find.** Once the files the feature creates or changes are known, run `find` with
+   their paths, and `show` each rule the feature may change.
+2. **Write.** The spec's `Rules:` keep the form `gen-spec` gives them, and `Source:`
+   names the PRD by its slug. With the rule book on:
+   - Each sentence, and its `Limits:`, is in the language of the project and of the rule
+     book, not of this page, because it goes there word for word: "Para todo", and not
+     "For every", in a project in Portuguese.
+   - Each behavior of the PRD in the spec's scope is a rule, even where a scenario
+     would do or the self-check would send it back to one, because only a rule reaches
+     the rule book.
+   - An id is never used again, so search the rule book for `## <slug>`, without a
+     `-part-<n>`, before numbering: an active promise it holds keeps its number, its
+     words and its `Approved:`, and a new one goes on from the highest.
+   - Each old rule that the feature changes or takes out has a line in this section of
+     the spec (in a split one, the spec of the part that does it), in one of these forms,
+     with its `Decision:` ready to be copied. The heading and the labels stay in English
+     in any language, because `implement` looks for them:
+
+   ```markdown
+   ## Rule book
+
+   - late-first.R1: replaced by R2. Decision: 2026-12-25, maintainer: a pinned task has to stay in sight.
+   - todos-04: says "For every task the user adds, the list keeps it until it is done." Decision: 2026-12-25, maintainer: same promise, clearer words.
+   - store-07: leaves. Decision: 2026-12-25, maintainer: the list no longer closes by itself.
+   ```
+
+3. **Ask.** Before saving, show the user one list, in their language and with no code,
+   for all the parts of a split spec, with only what they have not approved: each new
+   rule and what it does not promise, and each old one that changes or leaves, with what
+   it says today, what it will say and the reason. A new sentence and a reason are shown
+   in the very words the spec records, because those words are what the yes approves. A
+   new rule that says what a confirmed line of `## Behaviors` says was approved in
+   discover, and the list only counts it. What changes or takes out an old rule is always
+   on it, even when the new promise came from discover. A rule with no written source is
+   on it too, with its two readings, and the yes is the decision its `Source:` cites. The
+   user approves, adjusts or refuses, one by one or all at once. The list counts in no
+   question limit, and the questions of the self-check go in the same message. With
+   nothing to approve there is no list.
+4. **Record.**
+   - Approved, as shown or as adjusted: `Approved: maintainer, 2026-12-25, in gen-spec`
+     on the line after the rule's `Limits:`, or `in discover` with the PRD's date. When
+     the answer changed what the PRD says, `Source:` cites that answer too.
+   - Refused: a new rule leaves the spec. An old one stays as it is, and the feature is
+     designed to keep it.
+   - No answer, or nobody to ask: silence is not approval. The rule goes without
+     `Approved:`, the old one's line goes without `Decision:`, and one marker names
+     them all: `[NEEDS CLARIFICATION: approve R2 and the exit of store-07?]`. What has no
+     written source is not a rule yet: it stays the marker `gen-spec` asks for, with its
+     two readings.
+
+## In implement
+
+1. **Before the code.** A rule of the spec without `Approved:`, or a line of its
+   `## Rule book` without `Decision:`, goes to the user in a list like the one above,
+   and the answer is written in the spec. What they refuse leaves it, and a check that
+   still asks for it is settled with them before any code. With nobody to ask, a new rule
+   is built and stays out of the rule book, and a change to an old one stops the work,
+   because the old promise still holds.
+2. **In the tests.** The name of the test that proves a rule opens with the whole id,
+   the spec's file name and the rule's: `late-first.R1 lists the overdue tasks first`.
+   Where the name is a function's, `_` takes the place of what it cannot hold:
+   `test_late_first_R1_overdue_first`. The test of a rule that is replaced or leaves
+   goes in the same work, unless another rule names it.
+3. **At the end.** Edit these blocks of the file and nothing else in it; it does not
+   count in the budget. Each rule answers for itself: a check still open, or the red
+   test of another rule, keeps none of the others out.
+   - Each rule with `Approved:` that is proven gets its block, or has the one already
+     there updated: the whole id and a title of a few words, the sentence, `Source:`,
+     `Limits:` and `Approved:` word for word, `Covers:`, `Proof:` and `Status: active`.
+     Proven is its own test passed or, with no test runner or where only a reader can
+     tell, the sentence read against the code (`Proof: reading`), and no finding of an
+     audit that says the code breaks it, other than one fixed since or accepted as
+     `limit`. `find` with the files of the change shows the rules it goes next to.
+   - Each line of the spec's `## Rule book` whose change is done is applied as "Changing
+     a rule" says, with its `Decision:` copied. One replaced by a rule that stays out is
+     not: the old promise stays, and so does its test, put back if this work took it out.
+   - A place that this work moved or renamed is updated in every rule that quotes it, and
+     `Broken:` leaves a rule that this work fixed.
+4. **Close.** Run `check --base <commit>` with the commit the work started from, or
+   `check` alone outside git. Fix what it says of the rules above and run it again; what
+   it says of the others goes in the reply as it is.
+5. **Reply.** The script does not see a rule that was never written, so go through the
+   spec: one line per rule that entered, changed or left, with its id and title, and one
+   per rule that stayed out, with the reason: no approval, no proof yet, or a finding
+   that says the code breaks it.
+
+In the loop, the orchestrator does step 1 at its opening and steps 3 to 5 at its ending,
+for the specs of all parts, and step 2 goes to the executor in the briefing. The yes
+covers the words it saw: a rule whose sentence or `Limits:` changed later, by an
+amendment or a declared default, loses its `Approved:` and is asked again, and with
+nobody to ask it stays out. Only a `Limits:` that the triage changed keeps it, with a
+`Decision:` that has the date, the triage as who decided and the reason in the ledger.
+
+What stayed out, and work done without `implement`, by hand or from a prompt pack, is
+written later the same way, from its spec.
 
 ## Reading it
 
