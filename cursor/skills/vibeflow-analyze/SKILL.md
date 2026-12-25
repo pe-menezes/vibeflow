@@ -1,6 +1,6 @@
 ---
 name: vibeflow-analyze
-description: "Deep-analyzes the codebase to discover stack, architecture, patterns, conventions, and pitfalls. Creates .vibeflow/ knowledge base. Use when setting up a project, after significant changes, or to deep-dive into a specific module."
+description: "Deep-analyzes the codebase to discover stack, architecture, patterns, conventions, and pitfalls. Creates .vibeflow/ knowledge base. With --rules, writes what one area of the product already does into the rule book. Use when setting up a project, after significant changes, or to deep-dive into a specific module."
 ---
 
 # Vibeflow: Analyze
@@ -11,7 +11,7 @@ documentation in `.vibeflow/` that persists and can be committed to git.
 Supports incremental analysis: if `.vibeflow/` already exists, detects
 changes via git and updates only affected modules.
 
-**Usage:** Invoke this skill from the project root. Pass `--fresh` as input to force a complete rebuild, except what `teach --from` imported. Pass `--scope <path>` to deep-dive into a specific module/directory. Pass `--interactive` to validate and enrich patterns with human feedback before saving. Pass `--satellite <url>` to analyze a dependency repo and merge only used patterns. Pass `--measure` to run the full-suite and affected-tests commands once each and record their time; without it they are recorded but not run, because a project's suite can start containers, call services or take many minutes.
+**Usage:** Invoke this skill from the project root. Pass `--fresh` as input to force a complete rebuild, except what `teach --from` imported and the rule book. Pass `--scope <path>` to deep-dive into a specific module/directory. Pass `--interactive` to validate and enrich patterns with human feedback before saving. Pass `--satellite <url>` to analyze a dependency repo and merge only used patterns. Pass `--rules` to list the areas of the project with their size, and `--rules <area>`, a path or a subject in words, to write what that area already does as rules of `.vibeflow/rules.md`, which stop nothing until you promise them. Pass `--measure` to run the full-suite and affected-tests commands once each and record their time; without it they are recorded but not run, because a project's suite can start containers, call services or take many minutes.
 
 ---
 
@@ -34,7 +34,7 @@ Read `.vibeflow/index.md` directly by its path. Search, grep, and glob respect
 `.gitignore`, so they miss the directory and report it as absent.
 
 Then read the flags in the input (`--fresh`, `--scope <path>`, `--interactive`,
-`--satellite <url>`, `--measure`) and check whether git is available here.
+`--satellite <url>`, `--rules [<area>]`, `--measure`) and check whether git is available here.
 
 The loop kit lives at `.cursor/skills/vibeflow-implement/loop/`.
 When the folder is missing, the kit is not installed:
@@ -43,6 +43,13 @@ installs it.
 
 **Decision tree:**
 
+- `--rules [<area>]` → rules mode; phases 1–5 don't run. Without an existing
+  `.vibeflow/index.md`, stop: "Run the vibeflow-analyze skill first to establish project
+  context, then use `--rules` to see what an area already does."
+  With `--rules`, read
+  `.cursor/skills/vibeflow-implement/loop/analyze/rules.md` whole and follow it.
+  Without the file, the loop kit is not installed: say so with the install hint
+  and stop, writing nothing.
 - `--satellite <url>` → satellite mode; phases 1–5 don't run. Without an
   existing `.vibeflow/index.md`, stop: "Run the vibeflow-analyze skill first to
   establish project context, then use `--satellite` to analyze a dependency repo."
@@ -59,8 +66,9 @@ installs it.
   and stop, writing nothing.
 - No `.vibeflow/`, or `--fresh` present → full analysis, phases 1–5.
 - `.vibeflow/` exists and no `--fresh` → incremental analysis.
-- `--interactive` composes with every mode: it adds Phase 3.5 before saving and
-  changes nothing else about which phases run.
+- `--interactive` composes with every mode but `--rules`, which asks its own
+  questions: it adds Phase 3.5 before saving and changes nothing else about which
+  phases run.
 - `--measure` composes with every mode that writes the Tests and Pitfalls block:
   it makes the block due even when nothing else changed, so the commands are
   measured on an up-to-date project too (the block-only path below), and it
@@ -125,7 +133,7 @@ preservation rules where the generic one isn't enough.
 `## Imported Sources` block of `index.md` (between
 `<!-- vibeflow:sources:start -->` and `<!-- vibeflow:sources:end -->`) exactly
 as they are: they belong to `teach --from`, and every run carries them over
-byte for byte. `--fresh` rebuilds everything else from scratch. An imported
+byte for byte. `--fresh` rebuilds everything else but the rule book. An imported
 doc never keeps a local pattern doc from being written: the imported rule is
 the norm, and the local doc is the example of how the code does it today.
 
@@ -494,6 +502,11 @@ manual curation. On a fresh run, create it only if absent:
 # Decision Log
 > Newest first. Updated by the architect during specs and audits.
 ```
+
+### rules.md
+
+The rule book, when there is one: what the user approved. Only `--rules` writes
+in it, and every other mode, `--fresh` included, leaves it byte for byte.
 
 ## Phase 5: Update Index
 

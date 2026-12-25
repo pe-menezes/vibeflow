@@ -160,6 +160,7 @@ test('the seventh HALT of hotfix exists only with the rule book on: the skill na
 const CLAUSES = {
   'In gen-spec': {
     'R2 the rules of the files are looked for': /run `find` with their paths, and `show` each rule/,
+    'an undecided rule that the feature changes is on the list': /An `undecided` one is no promise, and still says what the product does today: when the feature changes it, it is an old rule that changes, in the steps below, and what its `Question:` or `Broken:` leaves open goes on the list of step 3/,
     'the sentence is in the language of the rule book': /Each sentence, and its `Limits:`, is in the language of the project and of the rule book/,
     'R2 a behavior of the PRD is always a rule': /Each behavior of the PRD in the spec's scope is a rule, even where a scenario would do or the self-check would send it back to one/,
     'an id the rule book has is not taken again': /An id is never used again, so search the rule book for `## <slug>`, without a `-part-<n>`, before numbering: an active promise it holds keeps its number, its words and its `Approved:`, and a new one goes on from the highest/,
@@ -169,7 +170,7 @@ const CLAUSES = {
     'R2 one list for a split spec': /for all the parts of a split spec/,
     'R2 only what is not approved': /with only what they have not approved/,
     'R2 an old rule with what it says, will say and why': /each old one that changes or leaves, with what it says today, what it will say and the reason/,
-    'R3 the yes is for the words recorded': /A new sentence and a reason are shown in the very words the spec records, because those words are what the yes approves/,
+    'R3 the yes is for the words recorded': /A new sentence and a reason are shown in the very words the spec records, or in a translation that says it is one, because those words are what the yes approves/,
     'R2 what discover approved is only counted': /was approved in discover, and the list only counts it/,
     'R2 a change to an old rule is always on the list': /What changes or takes out an old rule is always on it, even when the new promise came from discover/,
     'R2 a rule with no source is on the list': /A rule with no written source is on it too, with its two readings/,
@@ -197,7 +198,8 @@ const CLAUSES = {
     'R4 what proven is': /Proven is its own test passed or, [^.]*the sentence read against the code \(`Proof: reading`\), and no finding of an audit that says the code breaks it, other than one fixed since or one that its `Limits:` now has/,
     'the decisions of the spec are applied': /Each line of the spec's `## Rule book` whose change is done is applied as "Changing a rule" says, with its `Decision:` copied/,
     'an old promise stays while its replacement is out': /One replaced by a rule that stays out is not: the old promise stays, and so does its test, put back if this work took it out\. When the new rule stays out only because its words changed after the yes, the old one leaves all the same/,
-    'a place that moved is updated': /A place that this work moved or renamed is updated in every rule that quotes it, and `Broken:` leaves a rule that this work fixed/,
+    'a place that moved is updated': /A place that this work moved or renamed is updated in every rule that quotes it, `Broken:` leaves a rule that this work fixed/,
+    'an undecided rule the work made false does not stay as it was': /and an `undecided` rule that this work made false is updated or revoked as "Changing a rule" says/,
     'the check has the start of the work as its base': /`check --base <commit>` with the commit the work started from/,
     'only its own rules are fixed': /what it says of the others goes in the reply as it is/,
     'the reply goes through the spec': /The script does not see a rule that was never written, so go through the spec/,
@@ -211,9 +213,15 @@ const CLAUSES = {
   'Changing a rule': {
     'a promise that changes is a new rule': /The promise changes: a new rule with `Supersedes:`, and the old one is revoked/,
     'a rule that leaves takes its places and its test': /Its `Covers:` and `Proof:` go, with the test, unless another rule names it/,
+    'an undecided rule becomes a promise with a yes': /An `undecided` rule becomes a promise with the user's yes to its words, which they saw whole, in their own language: `Status: active` and `Approved:`, `Question:` leaves, and that yes takes the place of `the code` in `Source:`/,
+    'what old code does is read by another session before it is a promise': /When it says what code that already existed does, a session that did not write it reads it against the code first, and goes in `Checked:`/,
+    'an undecided rule that a change made false needs no decision': /An `undecided` rule that a change made false needs no decision: its sentence says what the code does now, without the old `Question:`, or, with nothing left of it, it is revoked and its `Decision:` names the change/,
+    'who read the old words did not read the new ones': /`Checked:` is about the words it read\. When the sentence, the `Limits:` or the `Broken:` changes and nobody else reads the new ones, it leaves/,
   },
   'A rule': {
     'an id is never used again': /An id is never used again/,
+    'a promise has a source other than the code': /Only an `undecided` rule may have no source but the code/,
+    'a no is written too': /when an approved rule changes or leaves, or when the user does not want an `undecided` one as a promise/,
     'no person in a file that may be public': /No field names a person: a role stands for them/,
   },
 };
@@ -231,7 +239,7 @@ const KEEP = {
     'R5 what the user decided is no break': /It is not broken when the user decided the change: a line with a `Decision:` for it in the `## Rule book` of the spec of this work, or of another part of the same feature, or their word in the conversation/,
     'R5 no decision decides nothing': /A line with no `Decision:` decides nothing/,
     'R3 R5 the change does not decide for the user': /and neither does a `Decision:` or an `Approved:` that the change itself wrote in the rule book and that is in no spec, nor in the user's word/,
-    'R4 undecided or broken before the change is no promise to keep': /A rule that before the change was `undecided` \([^)]*\) or had `Broken:` \([^)]*\) is no promise to keep: it stops nothing, no pack or `## Preservation` carries it, and the report or the reply names it/,
+    'R4 undecided or broken before the change is no promise to keep': /A rule that before the change was `undecided` \([^)]*\) or had `Broken:` \([^)]*\) is no promise to keep: it stops nothing, no pack or `## Preservation` carries it, and the report or the reply names it\. One that the user has promised since is a promise/,
   },
   'In audit': {
     'the rule book alone is a change': /with a change in it alone, the package is not empty and the audit goes on/,
@@ -239,7 +247,7 @@ const KEEP = {
     'a test that changed still has to prove': /under PROOF CHANGED, read whether the test still fails when the rule breaks/,
     'R2 with no base, the files under review': /With no base, run `find` with the files under review/,
     'the rule book itself is checked, in a re-audit since the first audit': /Run `check --base` with the same base, in a re-audit the `Base:` of the first audit/,
-    'R3 R5 a decision is looked for behind what changed there': /Look for the user's decision, as above or in the body of the pull request, behind each rule it lists as changed or revoked: one that leaves in the change that breaks it is not under REACHED\. Of the new ones, only those of this spec are compared with it/,
+    'R3 R5 a decision is looked for behind what changed there': /Look for the user's decision, as above or in the body of the pull request, behind each rule it lists as changed or revoked: one that leaves in the change that breaks it is not under REACHED\. Of the ones it lists as new or `promised` \(`undecided` before\), only those of this spec are compared with it/,
     'R1 R3 the change is judged by the approved words': /Judge each rule under REACHED as above, by the words shown: one marked `\[as approved\]` has others in the rule book here/,
     'R3 what the main checkout may have changed accuses nobody': /In a linked worktree, a rule `newer there` changed in the main checkout after this copy was made, which is no finding\. One `not here` or `not the same here` did too, or this work took it out, loosened it or brought it back: compare the two with `show`, in each checkout\. With nothing that tells which, it is `low`/,
     'the words approved are the words written': /Outside the loop, `show` each rule that the spec carries with `Approved:`, by its whole id, `<spec slug>\.R<n>`/,
@@ -247,7 +255,7 @@ const KEEP = {
     'R5 a test bent to the code is a defect': /\| a test changed so that it no longer proves its rule \| `defect`, `proof` \|/,
     'R5 a promise changed with no decision is a defect': /\| an approved rule that changed or left with no decision of the user, or one of this spec that entered with no `Approved:` there, or with other words than the spec approved and no later `Decision:` \| `defect`, `implementation` \|/,
     'R3 already broken is what was so before the work': /\| a rule already broken before the work: where the feature branch left the default one, in a loop part and its re-audits; at the `Base:` of the first audit, in any other re-audit \| `low` \|/,
-    'a rule new or not written yet lowers nothing': /\| new rules of no spec here, as one question to the user; a rule the spec approved that is not in the rule book; the rest of what `check` says \| `low` \|/,
+    'a rule new or not written yet lowers nothing': /\| new or `promised` rules of no spec here, with their words, as one question to the user; a rule the spec approved that is not in the rule book; an `undecided` rule that the change made false and that still says the old; the rest of what `check` says \| `low` \|/,
     'in the loop the book is written at the ending': /In a loop part, the ending writes the rule book, so what is not there yet is no finding/,
     'R2 the section of the report': /this section between the `Rows applied:` line and `### Tests`, with one line per rule reached, changed or revoked, or whose test changed/,
     'one that only shares a file does not fill the report': /A rule that only shares a file gets one when the change affects it/,
@@ -260,7 +268,7 @@ const KEEP = {
     'R5 the next step is the decision': /The next step is the user's decision: the rule stands and there is no defect, or the promise changes, which `gen-spec` records/,
     'the others are preserved': /The other promises go in `## Preservation`, by id/,
     'R3 a rule broken by the fix is a failed attempt': /judge each rule under REACHED by the lines of the fix\. A broken one is a failed attempt, as any broken `Preservation` property/,
-    'only two lines of the file change': /Take out a `Broken:` that the fix made false, or leave in it only the case that is still broken, and add the regression test to the rule's `Proof:`\. Nothing else in the file changes/,
+    'only what the fix changed is written': /Take out a `Broken:` that the fix made false, or leave in it only the case that is still broken, and add the regression test to the rule's `Proof:`\. In an `undecided` rule that the fix made false, write what the code does now, without its old `Question:`\. A rule whose words change here, `Broken:` included, loses its `Checked:`\. Nothing else in the file changes/,
     'the file goes with the fix': /Run `check --base` on it\. The commit instruction takes the file with the fix; where git ignores it, the report passes on what the note of `check` says to do/,
     'the report names them': /names each rule reached, and how it ended/,
   },
@@ -381,20 +389,23 @@ const OLD = {
     Source: 'issue 7', Covers: 'src/store.js «export function close(tasks)»',
     Proof: 'test/store.test.js «store-07 closes»', Status: 'active', Approved: 'maintainer, 2026-12-20, in review',
   }],
+  kept: ['import-03 The order of arrival', 'For every task that arrives, it goes to the end.', {
+    Source: 'the code', Covers: 'src/store.js «export function add(tasks, task)»', Proof: 'none: no test looks at the order', Status: 'undecided',
+  }],
 };
 const written = (...rules) => ['# Rules', MARK, '', '# Tasks', '', ...rules.map((rule) => block(...rule))].join('\n');
 
-// The three lines of the page's `## Rule book` example, by what each one does to the old rule.
+// The lines of the page's `## Rule book` example, by what each one does to the old rule.
 function fates() {
   const example = /```markdown\n## Rule book\n\n([\s\S]*?)```/.exec(under(page(), SECTIONS['gen-spec']).replace(/^ {3}/gm, ''));
   assert.ok(example, 'the page shows the section the spec gets');
-  const lines = example[1].trim().split('\n').map((line) => /^- ([\w.-]+): (replaced by R\d+\.|leaves\.|says "[^"]+\.") Decision: (.+)$/.exec(line));
+  const lines = example[1].trim().split('\n').map((line) => /^- ([\w.-]+): (replaced by R\d+\.|leaves\.|promised as it is\.|says "[^"]+\.") Decision: (.+)$/.exec(line));
   assert.ok(lines.every(Boolean), example[1]);
   return Object.fromEntries(lines.map(([, id, what, decision]) => [/\w+/.exec(what)[0], { id, what, decision }]));
 }
 
 test('R4 a delivery in the forms the page shows closes with a clean check --base', () => {
-  const { replaced, says, leaves } = fates();
+  const { replaced, says, leaves, promised } = fates();
   const gone = (rule, decision) => {
     const { Covers, Proof, ...kept } = rule[2];
     return [rule[0], rule[1], { ...kept, Status: 'revoked', Decision: decision }];
@@ -402,7 +413,7 @@ test('R4 a delivery in the forms the page shows closes with a clean check --base
   withSandbox((box) => {
     box.write('src/store.js', STORE());
     box.write('test/store.test.js', TESTS('late-first.R1 overdue first', 'todos-04 keeps it', 'store-07 closes'));
-    box.write(BOOK, written(OLD.first, OLD.add, OLD.close));
+    box.write(BOOK, written(OLD.first, OLD.add, OLD.close, OLD.kept));
     box.git('add', '-A');
     box.git('commit', '-q', '-m', 'before');
     const base = box.git('rev-parse', 'HEAD').trim();
@@ -417,9 +428,10 @@ test('R4 a delivery in the forms the page shows closes with a clean check --base
       }],
       [OLD.add[0], /"([^"]+)"/.exec(says.what)[1], { ...OLD.add[2], Decision: says.decision }],
       gone(OLD.close, leaves.decision),
+      [OLD.kept[0], OLD.kept[1], { ...OLD.kept[2], Source: 'maintainer, 2026-12-25, in gen-spec', Status: 'active', Approved: 'maintainer, 2026-12-25, in gen-spec', Checked: 'another session, 2026-12-25, at 1a2b3c4', Decision: promised.decision }],
     ));
     const result = runScript('rule-book.mjs', ['check', box.repo, '--base', base], box.env());
     assert.equal(result.status, 0, result.out);
-    assert.match(result.stdout, /2 active, 0 undecided, 2 revoked/);
+    assert.match(result.stdout, /3 active, 0 undecided, 2 revoked/);
   });
 });

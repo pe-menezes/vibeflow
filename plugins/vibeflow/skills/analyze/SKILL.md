@@ -4,8 +4,9 @@ description: >
   Deep-analyzes the current codebase to discover stack, architecture, patterns,
   conventions, and pitfalls. Creates curated documentation in .vibeflow/ that
   persists and can be committed to git. Supports incremental updates, scoped
-  deep-dives, interactive review, and satellite repo analysis. Use when setting
-  up a project, after significant changes, or to deep-dive into a specific module.
+  deep-dives, interactive review, and satellite repo analysis. With --rules, writes
+  what one area of the product already does into the rule book. Use when setting up
+  a project, after significant changes, or to deep-dive into a specific module.
 allowed-tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
 ---
 
@@ -15,11 +16,13 @@ allowed-tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
 
 **Examples:**
 - `analyze` — First run or incremental (only re-analyzes what changed since last run).
-- `analyze --fresh` — Rebuild everything from scratch, except what `teach --from` imported.
+- `analyze --fresh` — Rebuild everything from scratch, except what `teach --from` imported and the rule book.
 - `analyze --scope src/app` — Deep-dive into `src/app` only; requires `.vibeflow/` to already exist. Enriches pattern docs with examples from that module.
 - `analyze --interactive` — Run analysis with interactive review: validate patterns, remove false positives, add tribal knowledge before saving.
 - `analyze --fresh --interactive` — Full rebuild with interactive review.
 - `analyze --satellite https://github.com/org/design-system` — Analyze a dependency repo, keep only patterns your code uses, merge into `.vibeflow/patterns/satellite-<name>/`.
+- `analyze --rules` — List the areas of the project, with the size of each and the rules it already has, and map nothing.
+- `analyze --rules src/billing` — Write what that area already does as rules of `.vibeflow/rules.md`, up to 2,000 lines of code per run, and bring you what only you can decide. The rules stop nothing until you promise them. A subject works too: `analyze --rules "what happens to a late invoice"`.
 - `analyze --measure` — Also run the full-suite and affected-tests commands once each and record their time; without it they are recorded but not run, because a project's suite can start containers, call services or take many minutes.
 
 ---
@@ -48,7 +51,7 @@ Read `.vibeflow/index.md` directly by its path. Search, grep, and glob respect
 `.gitignore`, so they miss the directory and report it as absent.
 
 Then read any flags in the user's current request (`--fresh`, `--scope <path>`, `--interactive`,
-`--satellite <url>`, `--measure`) and check whether git is available here.
+`--satellite <url>`, `--rules [<area>]`, `--measure`) and check whether git is available here.
 
 The loop kit lives at `${CLAUDE_SKILL_DIR}/../implement/loop/` (in OpenCode,
 Codex and Hermes, the same path relative to the directory of this SKILL.md).
@@ -61,6 +64,13 @@ is to update Claude Code, not the plugin.
 
 **Decision tree:**
 
+- `--rules [<area>]` → rules mode; phases 1–5 don't run. Without an existing
+  `.vibeflow/index.md`, stop: "Run `analyze` first to establish project
+  context, then use `--rules` to see what an area already does."
+  With `--rules`, read
+  `${CLAUDE_SKILL_DIR}/../implement/loop/analyze/rules.md` whole and follow it.
+  Without the file, the loop kit is not installed: say so with the install hint
+  and stop, writing nothing.
 - `--satellite <url>` → satellite mode; phases 1–5 don't run. Without an
   existing `.vibeflow/index.md`, stop: "Run `analyze` first to
   establish project context, then use `--satellite` to analyze a dependency repo."
@@ -77,8 +87,9 @@ is to update Claude Code, not the plugin.
   and stop, writing nothing.
 - No `.vibeflow/`, or `--fresh` present → full analysis, phases 1–5.
 - `.vibeflow/` exists and no `--fresh` → incremental analysis.
-- `--interactive` composes with every mode: it adds Phase 3.5 before saving and
-  changes nothing else about which phases run.
+- `--interactive` composes with every mode but `--rules`, which asks its own
+  questions: it adds Phase 3.5 before saving and changes nothing else about which
+  phases run.
 - `--measure` composes with every mode that writes the Tests and Pitfalls block:
   it makes the block due even when nothing else changed, so the commands are
   measured on an up-to-date project too (the block-only path below), and it
@@ -143,7 +154,7 @@ preservation rules where the generic one isn't enough.
 `## Imported Sources` block of `index.md` (between
 `<!-- vibeflow:sources:start -->` and `<!-- vibeflow:sources:end -->`) exactly
 as they are: they belong to `teach --from`, and every run carries them over
-byte for byte. `--fresh` rebuilds everything else from scratch. An imported
+byte for byte. `--fresh` rebuilds everything else but the rule book. An imported
 doc never keeps a local pattern doc from being written: the imported rule is
 the norm, and the local doc is the example of how the code does it today.
 
@@ -512,6 +523,11 @@ manual curation. On a fresh run, create it only if absent:
 # Decision Log
 > Newest first. Updated automatically by the architect agent.
 ```
+
+### rules.md
+
+The rule book, when there is one: what the user approved. Only `--rules` writes
+in it, and every other mode, `--fresh` included, leaves it byte for byte.
 
 ## Phase 5: Update persistent memory when available
 

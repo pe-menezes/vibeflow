@@ -27,7 +27,7 @@ const KIT = 'plugins/vibeflow/skills/implement/loop';
 
 const SKILL_CEILINGS = {
   shared: {
-    analyze: 4290,
+    analyze: 4480,
     audit: 6170,
     discover: 1120,
     'gen-spec': 2910,
@@ -39,7 +39,7 @@ const SKILL_CEILINGS = {
     teach: 880,
   },
   cursor: {
-    analyze: 4120,
+    analyze: 4280,
     audit: 5990,
     discover: 1010,
     'gen-spec': 2750,
@@ -51,7 +51,7 @@ const SKILL_CEILINGS = {
     teach: 700,
   },
   copilot: {
-    analyze: 4110,
+    analyze: 4270,
     audit: 5970,
     discover: 1000,
     'gen-spec': 2730,
@@ -66,14 +66,15 @@ const SKILL_CEILINGS = {
 
 const KIT_CEILINGS = {
   'analyze/architect-memory.md': 230,
+  'analyze/rules.md': 1980,
   'analyze/satellite.md': 550,
   'analyze/scope.md': 490,
   'audit/consolidate-hotfixes.md': 330,
   'audit/reaudit.md': 370,
   'audit/sabotage-and-probes.md': 1600,
   'knowledge-base.md': 480,
-  'keep-rules.md': 1410,
-  'rule-book.md': 2490,
+  'keep-rules.md': 1480,
+  'rule-book.md': 2760,
   'teach/import.md': 2420,
 };
 

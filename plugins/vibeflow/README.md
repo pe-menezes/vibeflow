@@ -181,8 +181,8 @@ to build its review package: on an older version it does not find the kit,
 records `Review package: none (kit not installed)` and computes the diff as
 before, and updating Claude Code, not the plugin, fixes it. On that version,
 `audit --reaudit`, `audit --consolidate-hotfixes`, `teach --from`,
-`analyze --scope` and `analyze --satellite` stop and say to update Claude
-Code. In OpenCode, Codex
+`analyze --scope`, `analyze --satellite` and `analyze --rules` stop and say to
+update Claude Code. In OpenCode, Codex
 and Hermes the variable is never substituted, and the skills resolve the kit
 path from their own folder.
 
@@ -261,7 +261,9 @@ writes what was approved and proven when the work ends. From then on every chang
 keeps the rules it reaches: `implement` and `hotfix` look for them before and after
 the code, `quick` and `prompt-pack` carry them in the pack, and `audit` says of each
 one whether it was kept or broken. A broken one is no PASS, and only you change a
-promise.
+promise. In a project that already exists, `analyze --rules <area>` writes what one
+area does today as rules that stop nothing until you promise them, and brings you
+what only you can decide; with no area it lists them with their size and maps nothing.
 
 The knowledge base is what `analyze` writes (`index.md`, `conventions.md`,
 `decisions.md`, `patterns/`), signed by `.vibeflow/index.md`. When
