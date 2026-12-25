@@ -206,7 +206,7 @@ test('the oracle rules walkthrough shows both test outcomes under the diff and e
   const source = read(ORACLE);
   const template = markup(source);
   const ids = [...frontmatter(source).matchAll(/^\s{4}id: '([^']+)'/gm)].map(([, id]) => id);
-  assert.deepEqual(ids, ['rule-in-spec', 'oracle-test', 'mutation-check', 'rule-report', 'when-to-use', 'spec-lock', 'reaudit-limit']);
+  assert.deepEqual(ids, ['rule-in-spec', 'oracle-test', 'mutation-check', 'rule-report', 'when-to-use', 'spec-lock', 'rule-book', 'reaudit-limit']);
   assert.match(template, /<h1\b[^>]*>\{t\.oraclePageTitle\}<\/h1>\s*<p\b[^>]*>\{t\.oraclePageIntro\}<\/p>\s*<p\b[^>]*>\{t\.oraclePageExample\}<\/p>/);
   const comparison = /<\/pre>\}\s*\{id === 'mutation-check' && \(\s*<div class="oracle-comparison">([\s\S]*?)\n\s*\)\}/.exec(template)?.[1] ?? '';
   const cardCopy = [...comparison.matchAll(/\bt\.(oraclePage\w+)/g)].map(([, key]) => key);
