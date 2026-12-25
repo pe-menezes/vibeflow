@@ -263,6 +263,9 @@ test('the front of the flow never recedes as the progress grows, and passes ever
 // asked for, animation frames run when the test says so, and window events.
 function browser({ resizeObserver, intersectionObserver }) {
   const frames = [];
+  const sizeWatchers = [];
+  const tokens = { value: '#336699' };
+  const read = [];
   const windowListeners = new Map();
   const rect = { width: 800, height: 300 };
   let strokes = 0;
@@ -301,11 +304,11 @@ function browser({ resizeObserver, intersectionObserver }) {
     },
     document: { documentElement: shell },
     matchMedia: media,
-    getComputedStyle: () => ({ getPropertyValue: () => '#336699' }),
+    getComputedStyle: () => ({ getPropertyValue: () => { read.push(tokens.value); return tokens.value; } }),
     requestAnimationFrame: (fn) => frames.push(fn),
     cancelAnimationFrame: () => {},
     MutationObserver: class { observe() {} disconnect() {} },
-    ResizeObserver: resizeObserver ? class { observe() {} disconnect() {} } : undefined,
+    ResizeObserver: resizeObserver ? class { constructor(fn) { sizeWatchers.push(fn); } observe() {} disconnect() {} } : undefined,
     IntersectionObserver: intersectionObserver ? class { observe() {} disconnect() {} } : undefined,
   };
   const saved = Object.fromEntries(Object.keys(globals).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
@@ -315,6 +318,9 @@ function browser({ resizeObserver, intersectionObserver }) {
   return {
     canvas,
     rect,
+    tokens,
+    read,
+    sizeWatchers,
     get strokes() { return strokes; },
     // One round of the frames already asked for (a running loop asks for the next one).
     frame(now = 1000) {
@@ -361,3 +367,22 @@ for (const resizeObserver of [true, false]) {
     });
   }
 }
+
+// Safari may run the script before the style sheets are in, when no token has a value yet.
+test('createFlow: a measure reads the colours again, so the ones that come after the script are used', () => {
+  for (const resizeObserver of [true, false]) {
+    const b = browser({ resizeObserver, intersectionObserver: true });
+    try {
+      b.tokens.value = '';
+      createFlow(b.canvas);
+      assert.ok(b.read.length > 0 && b.read.every((v) => v === ''), 'no colour to read yet');
+      b.read.length = 0;
+      b.tokens.value = '#336699';
+      if (resizeObserver) b.sizeWatchers[0]();
+      else b.fire('load');
+      assert.ok(b.read.includes('#336699'), 'the colours are read once the style sheets are in');
+    } finally {
+      b.restore();
+    }
+  }
+});

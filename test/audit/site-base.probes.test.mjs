@@ -8,7 +8,6 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { heroGeometry } from '../../site/src/lib/flow.js';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const SRC = join(ROOT, 'site', 'src');
@@ -89,35 +88,4 @@ test('i18n: en.ts and pt-br.ts have the same keys, and every key the hero reads 
   const used = [...read('site/src/components/Hero.astro').matchAll(/\bt\.(\w+)/g)].map((m) => m[1]);
   assert.ok(used.includes('heroFlowLabel'), 'the hero reads its keys through t.');
   for (const k of new Set(used)) assert.ok(en.includes(k) && pt.includes(k), `the hero reads t.${k}, present in both languages`);
-});
-
-// Contract: in the hero the gate, where every line becomes still, parallel and immune to the
-// pointer, is the centre of the spec card (spec, part 1). The card is placed by the CSS of
-// Hero.astro (left: N% with translate(-50%), and another N% under the narrow breakpoint) and the
-// gate by heroGeometry() in flow.js; the two must say the same place at every width.
-// Breaks when: the card is moved in the CSS (or the breakpoint changes) without the gate, or the
-// gate fraction in flow.js changes without the card; the lines then settle beside the card.
-// Not covered by: site-flow takes the gate from heroGeometry() itself, so moving it to 40% or 80%
-// of the width passes every flow test (audit mutants G1 and G2 survived).
-test('hero: the gate of the flow is the centre of the spec card at every width', () => {
-  const hero = read('site/src/components/Hero.astro');
-  const style = hero.slice(hero.indexOf('<style>'));
-  const wide = /\.flow-spec\s*\{[^}]*?\bleft:\s*([\d.]+)%/.exec(style);
-  assert.ok(wide, 'the spec card has a left position in percent');
-  const narrow = /@media\s*\(max-width:\s*(\d+)px\)\s*\{\s*\.flow-spec\s*\{[^}]*?\bleft:\s*([\d.]+)%/.exec(style);
-  assert.ok(narrow, 'the spec card has a narrow-screen position');
-  const cardBlock = /\.flow-spec\s*\{[^}]*\}/.exec(style)[0];
-  assert.match(cardBlock, /transform:\s*translate\(-50%,/, 'the card is centred on its left position');
-  const breakpoint = Number(narrow[1]);
-  const widePart = Number(wide[1]) / 100;
-  const narrowPart = Number(narrow[2]) / 100;
-  // Whole-pixel widths from a fixed generator (a CSS media query sees whole viewport pixels),
-  // plus both sides of the breakpoint.
-  let s = 20261116;
-  const next = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
-  const widths = [breakpoint, breakpoint + 1, ...Array.from({ length: 300 }, () => Math.round(280 + next() * 2400))];
-  for (const w of widths) {
-    const expected = (w <= breakpoint ? narrowPart : widePart) * w;
-    assert.ok(Math.abs(heroGeometry(w).gate - expected) <= 1e-9 * w, `gate at width ${w}: ${heroGeometry(w).gate}, card centre ${expected}`);
-  }
 });

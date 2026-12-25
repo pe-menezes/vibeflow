@@ -3,8 +3,9 @@
 // that the geometry removes gate after gate.
 //
 // The geometry lives in pure, exported functions (tested by property in test/site-flow.test.mjs).
-// createFlow() draws it on a canvas and is the only part that touches the DOM; nothing runs when
-// the module loads.
+// createFlow() draws the pipeline on a canvas and is the only part that touches the DOM; nothing
+// runs when the module loads. The hero of the page has the bands of bands.js; the 'hero' geometry
+// here draws the share image (scripts/make-assets.mjs).
 
 export const smoothstep = (a, b, x) => {
   if (x <= a) return 0;
@@ -140,15 +141,15 @@ export function flowFront(progress) {
   return mix(FRONT_STOPS[n], FRONT_STOPS[n + 1], smoothstep(0, 1, p * 4 - n)) + 0.03;
 }
 
-// Draws the flow on a canvas with data-flow="hero" or "pipeline". Colours come from the design
-// system tokens of the nearest [data-gx-acento]. Returns { goTo(front) } for the pipeline scene.
+// Draws the pipeline flow on a canvas. Colours come from the design system tokens of the nearest
+// [data-gx-acento]. Returns { goTo(front) } for the pipeline scene.
 export function createFlow(canvas) {
-  const mode = canvas.dataset.flow === 'pipeline' ? 'pipeline' : 'hero';
+  const mode = 'pipeline';
   const ctx = canvas.getContext('2d');
   if (!ctx) return { goTo() {} };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const shell = canvas.closest('[data-gx-acento]') ?? document.documentElement;
-  const random = seededRandom(mode === 'hero' ? 7 : 19);
+  const random = seededRandom(19);
   const start = performance.now();
   let width = 1;
   let height = 1;
@@ -158,8 +159,8 @@ export function createFlow(canvas) {
   let visible = true;
   let pointer = null;
   let frame = 0;
-  let front = mode === 'hero' ? 0 : FRONT_STOPS[0] + 0.03;
-  let frontTarget = mode === 'hero' ? 1 : FRONT_STOPS[0] + 0.03;
+  let front = FRONT_STOPS[0] + 0.03;
+  let frontTarget = front;
 
   function withAlpha(value, alpha) {
     ctx.fillStyle = value;
@@ -196,7 +197,6 @@ export function createFlow(canvas) {
     const still = reduced.matches;
     const t = still ? 0 : (now - start) / 1000;
     if (still) front = frontTarget;
-    else if (mode === 'hero') front = 1 - (1 - Math.min(1, (now - start) / 1700)) ** 3;
     else front += (frontTarget - front) * 0.14;
     const end = Math.min(width, front * width);
     const W = width;
@@ -207,29 +207,27 @@ export function createFlow(canvas) {
     ctx.lineJoin = 'round';
 
     const { gates } = pipelineGeometry(W);
-    if (mode === 'pipeline') {
-      ctx.strokeStyle = colors.wire;
-      ctx.lineWidth = 1;
-      for (const gx of gates) {
+    ctx.strokeStyle = colors.wire;
+    ctx.lineWidth = 1;
+    for (const gx of gates) {
+      ctx.beginPath();
+      ctx.moveTo(Math.round(gx) + 0.5, 26);
+      ctx.lineTo(Math.round(gx) + 0.5, H);
+      ctx.stroke();
+    }
+    if (end > gates[1]) {
+      // The two scope rails, between gen-spec and implement.
+      ctx.setLineDash([3, 5]);
+      for (const y of [H * 0.35, H * 0.73]) {
         ctx.beginPath();
-        ctx.moveTo(Math.round(gx) + 0.5, 26);
-        ctx.lineTo(Math.round(gx) + 0.5, H);
+        ctx.moveTo(gates[1], y);
+        ctx.lineTo(Math.min(end, gates[2]), y);
         ctx.stroke();
       }
-      if (end > gates[1]) {
-        // The two scope rails, between gen-spec and implement.
-        ctx.setLineDash([3, 5]);
-        for (const y of [H * 0.35, H * 0.73]) {
-          ctx.beginPath();
-          ctx.moveTo(gates[1], y);
-          ctx.lineTo(Math.min(end, gates[2]), y);
-          ctx.stroke();
-        }
-        ctx.setLineDash([]);
-      }
+      ctx.setLineDash([]);
     }
 
-    const cut = (mode === 'hero' ? heroGeometry(W).gate : gates[1]) / W;
+    const cut = gates[1] / W;
     const gradient = ctx.createLinearGradient(0, 0, W, 0);
     gradient.addColorStop(0, colors.loose);
     gradient.addColorStop(Math.max(0, cut - 0.12), colors.loose);
@@ -253,7 +251,7 @@ export function createFlow(canvas) {
       ctx.arc(x, lineY(mode, l, x, t, W, H, lens), held ? 2.2 : 1.7, 0, 6.283);
       ctx.fill();
     }
-    if (mode === 'pipeline' && end > gates[3] + 30) {
+    if (end > gates[3] + 30) {
       // Past audit, a check on each of the three lines that are left.
       const grow = Math.min(1, (end - gates[3] - 30) / 40);
       for (const k of [0, 1, 2]) {
@@ -286,11 +284,12 @@ export function createFlow(canvas) {
   readColors();
   measure();
   // Each observer is an improvement where the browser has it, never a requirement: without
-  // ResizeObserver the window resize measures again, and without IntersectionObserver the flow
-  // counts as always visible.
-  const remeasure = () => { measure(); wake(); };
+  // ResizeObserver the load and the resize of the window measure again, and without
+  // IntersectionObserver the flow counts as always visible. A measure reads the colours again,
+  // because Safari may run this before the style sheets are in.
+  const remeasure = () => { readColors(); measure(); wake(); };
   if (typeof ResizeObserver === 'function') new ResizeObserver(remeasure).observe(canvas);
-  else window.addEventListener('resize', remeasure);
+  else for (const type of ['load', 'resize']) window.addEventListener(type, remeasure);
   if (typeof IntersectionObserver === 'function') {
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(); }).observe(canvas);
   }

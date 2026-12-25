@@ -16,13 +16,14 @@ const [titleBefore, titleTerm, titleAfter] = found
   ? [title.slice(0, found.index), found[0], title.slice(found.index + found[0].length)]
   : [title, '', ''];
 
-// The spec card and the verdict reuse the facts of the pipeline steps (gen-spec, implement, audit).
+// The rows the bands end as: the facts of the pipeline steps, each with the command it comes from,
+// down to the verdict.
 const stepItems = (desc: string) => desc.replace(/^✓\s*/, '').split(' · ');
-const specName = /"([^"]+)"/.exec(t.heroQuickStart2Cmd)?.[1];
-const specLabel = specName ? `spec · ${specName}` : 'spec';
-const specItems = stepItems(t.heroQuickStart2Desc);
-const verdict = t.heroQuickStart4Desc.split('.')[0];
-const verdictNote = stepItems(t.heroQuickStart3Desc).slice(0, 2).join(' · ');
+const rows = [
+  ...stepItems(t.heroQuickStart2Desc).map((text) => ({ text, step: t.step2Title })),
+  ...stepItems(t.heroQuickStart3Desc).slice(0, 2).map((text) => ({ text, step: t.step3Title })),
+  { text: t.heroQuickStart4Desc.split('.')[0], step: t.step4Title },
+];
 ---
 
 <section class="hero">
@@ -46,39 +47,41 @@ const verdictNote = stepItems(t.heroQuickStart3Desc).slice(0, 2).join(' · ');
     </div>
   </div>
 
-  <div class="flow-band" role="img" aria-label={t.heroFlowLabel}>
-    <canvas class="flow-canvas" data-flow="hero" aria-hidden="true"></canvas>
-    <p class="flow-note flow-note--before" aria-hidden="true">{t.heroFlowBefore}</p>
-    <p class="flow-note flow-note--after" aria-hidden="true">{t.heroFlowAfter}</p>
-    <div class="gx-cartao flow-spec" aria-hidden="true">
-      <p class="gx-rotulo">{specLabel}</p>
-      <ul class="flow-spec__list">
-        {specItems.map((item) => <li><i class="check"></i>{item}</li>)}
-      </ul>
-    </div>
-    <div class="flow-verdict" aria-hidden="true">
-      <span class="gx-chip gx-chip--marcado">{verdict}</span>
-      <small>{verdictNote}</small>
-    </div>
+  <div class="bands" data-bands role="img" aria-label={t.heroFlowLabel}>
+    <canvas class="bands-canvas" aria-hidden="true"></canvas>
+    <ul class="container bands-rows" aria-hidden="true">
+      {rows.map(({ text, step }, i) => (
+        <li class:list={['bands-row', { 'bands-row--verdict': i === rows.length - 1 }]} style={`--row-i: ${i}`} data-band>
+          <i class="bands-check"></i>
+          <span>{text}</span>
+          <small class="bands-step">{step}</small>
+        </li>
+      ))}
+    </ul>
   </div>
 </section>
 
 <script>
-  import { createFlow } from '../lib/flow.js';
+  import { createBands } from '../lib/bands.js';
 
-  document.querySelectorAll<HTMLCanvasElement>('canvas[data-flow="hero"]').forEach((canvas) => createFlow(canvas));
+  document.querySelectorAll<HTMLElement>('[data-bands]').forEach((root) => createBands(root));
 </script>
 
 <style>
-  /* Title on the left and the call on the right, so the flow band fits in the first screen. */
+  /* Title on the left and the call on the right, so the bands fit in the first screen. The rows of
+     the bands share the columns, so they start where the call starts. */
   .hero-text {
     display: grid;
     gap: var(--s-5) var(--s-7);
     padding-top: clamp(24px, 4.4vw, 60px);
   }
   @media (min-width: 980px) {
-    .hero-text {
+    .hero-text,
+    .bands-rows {
       grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr);
+      column-gap: var(--s-7);
+    }
+    .hero-text {
       align-items: end;
     }
     .hero-side {
@@ -157,93 +160,120 @@ const verdictNote = stepItems(t.heroQuickStart3Desc).slice(0, 2).join(' · ');
     stroke-linejoin: round;
   }
 
-  /* The flow band, full bleed. The spec card sits on the gate (54% of the width, 50% on narrow
-     screens), the same place heroGeometry() in src/lib/flow.js orders the lines. */
-  .flow-band {
+  /* The bands, full bleed: the script draws each one from the left edge of the screen to the end of
+     its row, wherever this CSS puts the row (src/lib/bands.js). The canvas goes past the foot of
+     the block, so a wave that dips there is not cut. */
+  .bands {
     position: relative;
-    height: clamp(240px, 27vw, 360px);
-    margin-top: clamp(20px, 3vw, 40px);
+    padding-block: clamp(38px, 3.5vw, 56px) clamp(30px, 3vw, 46px);
+    forced-color-adjust: none;
   }
-  .flow-canvas {
+  .bands-canvas {
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 0;
     display: block;
     width: 100%;
-    height: 100%;
+    height: calc(100% + 64px);
+    pointer-events: none;
   }
-  /* The two notes in the bottom corners, on a paper ground: the loose side, then the ordered one. */
-  .flow-note {
+  .bands-rows {
+    position: relative;
+    display: grid;
+    row-gap: clamp(8px, 0.72vw, 12px);
+    list-style: none;
+  }
+  .bands-row {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    height: clamp(36px, 2.9vw, 46px);
+    padding-inline: 18px;
+    color: var(--bg);
+    font-size: clamp(.94rem, 1.32vw, 1.06rem);
+    font-weight: 500;
+    letter-spacing: -0.008em;
+    white-space: nowrap;
+  }
+  .bands-row--verdict {
+    color: var(--accent-ink);
+  }
+  /* Until the script draws, and wherever it does not run, the bands are these: straight, from the
+     edge of the screen to the end of the row. */
+  .bands-row::before {
+    content: '';
     position: absolute;
-    bottom: var(--s-2);
-    padding: 1px var(--s-2);
-    border-radius: var(--r-1);
-    background: var(--bg);
-    color: var(--ink-4);
+    z-index: -1;
+    inset: 0 0 0 -100vw;
+    border-radius: 0 var(--r-2) var(--r-2) 0;
+    background: var(--ink);
+  }
+  .bands-row--verdict::before {
+    background: var(--accent);
+  }
+  .bands[data-bands-on] .bands-row::before {
+    content: none;
+  }
+  .bands-check {
+    flex: none;
+    width: 0.68em;
+    height: 0.38em;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: translateY(-0.12em) rotate(-45deg);
+  }
+  .bands-step {
+    margin-left: auto;
     font-family: var(--font-mono);
     font-size: var(--fs-label);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    font-weight: 400;
+    letter-spacing: 0;
+    opacity: 0.72;
   }
-  .flow-note--before {
-    left: max(16px, 4%);
-  }
-  .flow-note--after {
-    right: max(16px, 4%);
-    color: var(--accent-text);
-  }
-  .flow-spec {
-    position: absolute;
-    top: 50%;
-    left: 54%;
-    width: clamp(158px, 21vw, 256px);
-    padding: clamp(12px, 1.6vw, 20px);
-    transform: translate(-50%, -50%);
-    box-shadow: var(--e-2);
-  }
-  .flow-spec__list {
-    display: grid;
-    gap: var(--s-2);
-    margin-top: var(--s-3);
-    padding: 0;
-    list-style: none;
-    font-size: clamp(.95rem, 1.3vw, 1.05rem);
-    line-height: 1.3;
-  }
-  .flow-spec__list li {
-    display: flex;
-    align-items: baseline;
-    gap: var(--s-2);
-  }
-  .check {
-    flex: none;
-    width: 0.58em;
-    height: 0.34em;
-    border: solid var(--accent);
-    border-width: 0 0 2px 2px;
-    transform: translateY(-0.22em) rotate(-45deg);
-  }
-  .flow-verdict {
-    position: absolute;
-    top: 50%;
-    right: max(14px, 4%);
-    display: grid;
-    justify-items: end;
-    gap: var(--s-2);
-    transform: translateY(-50%);
-  }
-  .flow-verdict small {
-    padding: 1px var(--s-1);
-    border-radius: var(--r-1);
-    background: var(--bg);
-    color: var(--ink-3);
-    font-size: var(--fs-meta);
-  }
-  @media (max-width: 559px) {
-    .flow-spec {
-      left: 50%;
+  @media (min-width: 980px) {
+    .bands-row {
+      grid-column: 2;
     }
-    .flow-verdict small {
+  }
+  /* One column: the rows take the right half, and on a phone more than half, without the command. */
+  @media (max-width: 979px) {
+    .bands-rows {
+      padding-left: 50%;
+    }
+    .bands-row {
+      padding-inline: 14px;
+    }
+  }
+  @media (max-width: 639px) {
+    .bands-rows {
+      padding-left: 38.5%;
+    }
+    .bands-row {
+      padding-inline: 4px;
+    }
+    .bands-step {
       display: none;
     }
+  }
+  /* The bands come in once, and then the text of the rows, from top to bottom. The straight bands
+     wait a moment, so they do not flash before the script draws, and show if it never does. */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html.motion-ok) .bands:not([data-bands-on]) .bands-rows {
+      animation: bands-wait 1ms 1.2s both;
+    }
+    :global(html.motion-ok) .bands-row > * {
+      transition: opacity var(--d-3) var(--ease-out), translate var(--d-4) var(--ease-out);
+      transition-delay: calc(var(--row-i) * var(--d-step));
+    }
+    :global(html.motion-ok) .bands[data-bands-on='coming'] .bands-row > * {
+      opacity: 0;
+      translate: -6px 0;
+      transition: none;
+    }
+  }
+  @keyframes bands-wait {
+    from { visibility: hidden; }
   }
 </style>

@@ -12,9 +12,8 @@
 // What it does not decide:
 // * a value is excluded when the page keeps it: when each of its pieces at " · " is, compared the
 //   same way, a part of a value of a key the home page still reads (leftHomeValues). The hero splits
-//   kept values at " · " and joins pieces with it (the spec card label and list, the verdict note),
-//   so such a value can be on the page by composition. An excluded value can come back in any place
-//   and pass;
+//   kept values at " · " and shows the pieces, one in each row of the bands, so such a value can be
+//   on the page by composition. An excluded value can come back in any place and pass;
 // * it compares whole values: a value cut in two, reworded or translated passes;
 // * it reads the HTML as text with regular expressions, so it does not see what a browser would
 //   hide, and a value split across two places (half in an attribute, half in the text) passes.
@@ -69,7 +68,7 @@ export function i18nEntries(text) {
 // decoded, no whitespace.
 const form = (value) => tight(shown(decode(value)));
 
-// The separator the hero splits kept values at and joins their pieces with.
+// The separator the hero splits kept values at.
 const PIECE = ' · ';
 
 // The values to look for: one per string, each item of an array on its own, of every left key the
