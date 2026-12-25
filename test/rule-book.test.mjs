@@ -375,6 +375,32 @@ test('find --base lists an undecided rule, and not one that the change revoked',
   }, book(LIST_RULE(), guess));
 });
 
+test('R3 find --base gives the approved words of a rule that has others with no new decision', () => {
+  const approved = { sentence: 'Overdue tasks come first.' };
+  const loose = { sentence: 'Overdue tasks may come first.' };
+  // [the rule now, whether the approved words are the ones shown, what is not shown]
+  const CASES = {
+    'other words': [LIST_RULE({}, loose), true, /may come/],
+    'no promise any more': [LIST_RULE({ Status: 'undecided' }, approved), true, /undecided/],
+    'other limits': [LIST_RULE({ Limits: 'not on Sundays' }, approved), true, /Sundays/],
+    'broken, says the change': [LIST_RULE({ Broken: 'not with a tie' }, approved), true, /a tie|\[broken\]/],
+    'no test any more': [LIST_RULE({ Proof: 'none: it was slow' }, approved), true, /slow|no test/],
+    'other words, decided': [LIST_RULE({ Decision: NEW_DECISION }, loose), false, /Overdue tasks come/],
+    'the same words, in another place': [LIST_RULE({ Covers: 'src/store.js «!task.done»' }, approved), false, /may come/],
+  };
+  withBook(({ base, call, edit, write }) => {
+    edit('src/store.js', '!task.done', '!task.done && task.due');
+    for (const [name, [now, shown, not]] of Object.entries(CASES)) {
+      write(BOOK, book(now));
+      const { stdout } = call('find', '--base', base);
+      assert.deepEqual(section(stdout, 'REACHED'), ['late-first.R1'], name);
+      assert.equal(/^late-first\.R1 \[as approved\] Title/m.test(stdout), shown, `${name}: ${stdout}`);
+      assert.doesNotMatch(stdout.slice(stdout.indexOf('REACHED')), not, name);
+      assert.deepEqual(section(stdout, 'TESTS TO RUN'), ['test/store.test.js'], name);
+    }
+  }, book(LIST_RULE({}, approved)));
+});
+
 test('find --base still asks for the test of a rule whose Proof: left in the change, by its name now, and not for one that is gone', () => {
   withBook(({ base, call, edit, git }) => {
     edit('src/store.js', '!task.done', 'true');
@@ -795,7 +821,7 @@ test('R4 what is not the promise changes with no decision: places, the title, sp
     write(BOOK, book(LIST_RULE(), ADD_RULE()));
     const result = call('check', '--base', base);
     assert.equal(result.status, 0, 'two tests may have become one');
-    assert.match(result.stdout, /note: .*fewer tests than at .*: late-first\.R1$/m);
+    assert.match(result.stdout, /note: .*fewer tests than they had: late-first\.R1$/m);
   }, book(LIST_RULE({ Proof: 'test/store.test.js «late-first.R1 overdue tasks come first»; test/store.test.js «todo.R1»' }), ADD_RULE()));
 });
 
@@ -876,6 +902,123 @@ test('every rule of a book born since the base is new, and a book that was there
   }, book(LIST_RULE()).replace(MARK, ''));
 });
 
+// A branch where the rule new.R1 was approved after the base, by the commit <approved>, after two
+// that wrote other words with no approval.
+const withYounger = (run, was = {}) => withBook((box) => {
+  const commit = (text, message) => {
+    box.write(BOOK, text);
+    box.git('add', '-A');
+    box.git('commit', '-q', '-m', message);
+    return box.git('rev-parse', 'HEAD').trim().slice(0, 7);
+  };
+  commit(book(LIST_RULE(), rule('new.R1', { Status: 'undecided', Approved: null }, { sentence: 'A draft.' })), 'draft');
+  commit(book(LIST_RULE(), rule('new.R1', { Approved: null }, { sentence: 'Another draft.' })), 'not approved yet');
+  const approved = commit(book(LIST_RULE(), rule('new.R1', was)), 'feature');
+  commit(book(LIST_RULE(), rule('new.R1', was), ADD_RULE({ Status: 'undecided', Approved: null })), 'another');
+  return run({ ...box, approved, commit });
+}, book(LIST_RULE()));
+
+test('R4 a rule approved after the base is compared with the words it was approved with', () => {
+  const silent = {
+    'its sentence changed': [{}, { sentence: 'For some cases, the promise holds.' }],
+    'its Limits: changed': [{ Limits: 'not on Sundays' }],
+    'Broken: appeared': [{ Broken: 'fails with a tie' }],
+    'it is undecided now': [{ Status: 'undecided' }],
+    'it is revoked now': [{ Status: 'revoked' }],
+  };
+  withYounger(({ approved, base, call, commit, write }) => {
+    const untouched = call('check', '--base', base);
+    assert.equal(untouched.status, 0, untouched.out);
+    assert.match(untouched.stdout, /: new: new\.R1, todo\.R1$/m);
+    for (const [what, [fields, words]] of Object.entries(silent)) {
+      for (const write2 of [write.bind(null, BOOK), (text) => commit(text, what)]) {
+        write2(book(LIST_RULE(), rule('new.R1', fields, words)));
+        const result = call('check', '--base', base);
+        assert.equal(result.status, 1, result.out);
+        assert.ok(result.stdout.includes(`new.R1: ${what} since ${approved}, with no new Decision:`), result.stdout);
+      }
+    }
+    write(BOOK, book(LIST_RULE()));
+    assert.match(call('check', '--base', base).stdout, new RegExp(`new\\.R1: gone since ${approved};`));
+
+    write(BOOK, book(LIST_RULE(), rule('new.R1', { Decision: NEW_DECISION }, { sentence: 'Another.' })));
+    const decided = call('check', '--base', base);
+    assert.equal(decided.status, 0, decided.out);
+    assert.match(decided.stdout, /: new: new\.R1; changed with a decision: new\.R1$/m);
+    write(BOOK, book(LIST_RULE(), rule('new.R1', { Status: 'revoked', Covers: null, Decision: NEW_DECISION })));
+    const left = call('check', '--base', base);
+    assert.equal(left.status, 0, left.out);
+    assert.match(left.stdout, /: revoked: new\.R1$/m, 'one that left is not told as new');
+  });
+});
+
+test('R4 a Decision: or an Approved: that a rule loses explains no other change of it', () => {
+  withBook(({ base, call, write }) => {
+    write(BOOK, book(LIST_RULE({}, { sentence: 'For some lists, the order holds.' })));
+    assert.match(call('check', '--base', base).stdout, /late-first\.R1: its sentence changed since/);
+    write(BOOK, book(LIST_RULE({ Status: 'undecided', Approved: null })));
+    assert.match(call('check', '--base', base).stdout, /late-first\.R1: it is undecided now since/);
+  }, book(LIST_RULE({ Decision: NEW_DECISION })));
+});
+
+test('R4 a rule approved in the branch that a merge of the default one drops is gone', () => {
+  withYounger(({ approved, base, call, commit, git, write }) => {
+    const theirs = book(LIST_RULE(), rule('other.R1'));
+    git('branch', 'feature');
+    git('checkout', '-q', '-b', 'default', base);
+    commit(theirs, 'another feature');
+    git('checkout', '-q', 'feature');
+    git('merge', '-q', '-s', 'ours', '--no-commit', 'default');
+    commit(theirs, 'a merge that takes their side of the book');
+    for (const from of [base, 'default']) {
+      const result = call('check', '--base', from);
+      assert.equal(result.status, 1, result.out);
+      assert.match(result.stdout, new RegExp(`new\\.R1: gone since ${approved};`), from);
+      assert.doesNotMatch(result.stdout, /other\.R1: /, 'theirs is new, and nothing else');
+    }
+  });
+});
+
+test('R4 the test of a rule approved after the base goes with it, and the rules of a file taken out are still missed', () => {
+  withYounger(({ approved, base, call, repo, write }) => {
+    write(BOOK, book(LIST_RULE(), rule('new.R1', { Status: 'revoked', Covers: null, Proof: null, Decision: NEW_DECISION })));
+    const result = call('check', '--base', base);
+    assert.equal(result.status, 1, result.out);
+    assert.match(result.stdout, /new\.R1: revoked, and its test is still there: test\/store\.test\.js «todo\.R1/);
+    const born = `${base}~1`;
+    rmSync(join(repo, BOOK));
+    for (const command of ['find', 'check']) {
+      const gone = call(command, '--base', born);
+      assert.equal(gone.status, 1, `${command}: ${gone.out}`);
+      assert.match(gone.stdout, new RegExp(`the rule book was on at ${base.slice(0, 7)}, and every rule`), command);
+    }
+    assert.notEqual(approved, base.slice(0, 7));
+  }, { Proof: 'test/store.test.js «todo.R1 a new task is kept»' });
+});
+
+test('R3 find --base also looks where a rule approved after the base was when it was approved', () => {
+  withYounger(({ base, call, edit, write }) => {
+    edit('src/store.js', 'tasks.push(task);', 'tasks.unshift(task);');
+    write(BOOK, book(LIST_RULE(), rule('new.R1', { Covers: 'src/export/csv.js' })));
+    const { stdout } = call('find', '--base', base);
+    assert.deepEqual(section(stdout, 'REACHED'), ['new.R1'], stdout);
+    assert.match(stdout, /^test\/store\.test\.js$/m, 'and runs the test it had');
+    assert.match(stdout, /^new\.R1 \[as approved\] /m, 'and gives the words it was approved with');
+  }, { Covers: 'src/store.js «export function add(tasks, task)»', Proof: 'test/store.test.js «todo.R1 a new task is kept»' });
+});
+
+test('a rule that is new and already revoked, with nothing to compare it with, is told apart, in git or not', () => {
+  withBook(({ base, call, git, write }) => {
+    write(BOOK, book(LIST_RULE(), rule('new.R1', { Status: 'revoked', Covers: null, Decision: NEW_DECISION }), rule('new.R2')));
+    for (const when of ['before the commit', 'after it']) {
+      if (when === 'after it') git('commit', '-q', '-am', 'feature');
+      const result = call('check', '--base', base);
+      assert.equal(result.status, 0, result.out);
+      assert.match(result.stdout, /: new: new\.R1 \(already revoked\), new\.R2$/m, when);
+    }
+  }, book(LIST_RULE()));
+});
+
 // --------------------------------------------------- on, off, git and arguments
 
 test('without the file or without the mark line the book is off: every command exits 2, changes nothing and says which', () => {
@@ -895,7 +1038,7 @@ test('without the file or without the mark line the book is off: every command e
       assert.equal(result.status, 2, `${args.join(' ')}: ${result.out}`);
       assert.match(result.stdout, /\.vibeflow\/rules\.md/);
     }
-  });
+  }, book(LIST_RULE()).replace(MARK, 'It was never on.'));
 });
 
 test('in a linked worktree that lacks the file, the script says that the main checkout has it', () => {

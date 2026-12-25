@@ -5,8 +5,8 @@
 // sleep. One line per check, then the verdict.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, realpathSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 
 // The kit needs Node 18 or later (Node 16 has no global fetch): below it, say so and exit 64 first.
 if (Number(process.versions.node.split('.')[0]) < 18) {
@@ -39,8 +39,9 @@ an hour or more asks for mains power.
 knowledge base: the files the analyze workflow writes, signed by .vibeflow/index.md. Present in
 the repository is ok, with conventions.md and the pattern docs under .vibeflow/patterns/ counted.
 Missing in a linked worktree whose main checkout has it is a stop, and the line ends with the
-mkdir and cp -RL command that copies it, run from the top of the worktree. None, here or in the
-main checkout, is attention: rounds run without patterns and conventions.
+mkdir and cp -RL command that copies it, run from the top of the worktree; a rule book that is
+on there (.vibeflow/rules.md) and that git does not track goes along when the worktree has none.
+None, here or in the main checkout, is attention: rounds run without patterns and conventions.
 
 network: a HEAD request to the host of the origin remote (<scheme>://<host[:port]> for an http
 or https remote, https://<host> for git@host:... and ssh://) and to every --probe-url, such as
@@ -121,23 +122,28 @@ function repository(repo, explicitDefault) {
   return { isRepo: true, lines };
 }
 
-// knowledge base state: start
-// The same block in preflight.mjs and check-briefing.mjs: a test keeps the two identical.
-// The knowledge base is what the analyze workflow writes, and .vibeflow/index.md, which only
-// analyze writes, is its sign. present: index.md is in <dir>. missing: it is not, <dir> is in a
-// linked worktree, and the main checkout (the first "worktree" line of git worktree list
-// --porcelain, compared with the top of <dir> by realpath) has it. none: neither, or outside git.
-// In a worktree of a submodule that first entry is the submodule's git folder
-// (<super>/.git/modules/<x>), not a checkout: the main checkout is its core.worktree.
-const KNOWLEDGE_ITEMS = ['index.md', 'conventions.md', 'decisions.md', 'patterns'];
+// rule book mark: start
+// The same block in every script that looks for it: a test keeps the copies identical.
+// The rule book is on only with this line in the file: a project that has a .vibeflow/rules.md of
+// its own sees no difference.
+const RULE_BOOK = '.vibeflow/rules.md';
+const ruleBookOn = (text) => /^\s*<!--\s*vibeflow:rules\s*-->\s*$/m.test(text ?? '');
+// rule book mark: end
 
-function knowledgeGit(dir, args) {
+// main checkout: start
+// The same block in every script that looks for it: a test keeps the copies identical.
+// The main checkout of the linked worktree that holds <dir>; null when <dir> is in the main one, in
+// a worktree of a bare repository or outside git. It is the first "worktree" line of git worktree
+// list --porcelain, compared with the top of <dir> by realpath. In a worktree of a submodule that
+// line is the submodule's git folder (<super>/.git/modules/<x>), not a checkout: the main checkout
+// is its core.worktree, resolved from it.
+function checkoutGit(dir, args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
   const result = spawnSync('git', args, { cwd: dir, env, encoding: 'utf8', timeout: 20_000 });
   return result.status === 0 ? result.stdout : null;
 }
 
-function knowledgeReal(path) {
+function checkoutPath(path) {
   try {
     return realpathSync(path);
   } catch {
@@ -145,27 +151,43 @@ function knowledgeReal(path) {
   }
 }
 
+function mainCheckout(dir) {
+  const top = checkoutGit(dir, ['rev-parse', '--show-toplevel'])?.trim();
+  const entry = /^worktree (.+)$/m.exec(checkoutGit(dir, ['worktree', 'list', '--porcelain']) ?? '')?.[1];
+  if (!top || !entry) return null;
+  const isCheckout = checkoutGit(entry, ['rev-parse', '--is-inside-work-tree'])?.trim() === 'true';
+  const worktree = isCheckout ? entry : checkoutGit(entry, ['--git-dir=' + entry, 'config', 'core.worktree'])?.trim();
+  const main = worktree ? resolve(entry, worktree) : null;
+  return main && checkoutPath(main) !== checkoutPath(top) ? main : null;
+}
+// main checkout: end
+
+// knowledge base state: start
+// The same block in preflight.mjs and check-briefing.mjs: a test keeps the two identical.
+// The knowledge base is what the analyze workflow writes, and .vibeflow/index.md, which only
+// analyze writes, is its sign. present: index.md is in <dir>. missing: it is not, <dir> is in a
+// linked worktree, and the main checkout has it. none: neither, or outside git.
+// The command that copies the base brings the rule book too, when it is on in the main checkout,
+// git does not track it there and <dir> has none. A tracked one is in the branches that have it.
+const KNOWLEDGE_ITEMS = ['index.md', 'conventions.md', 'decisions.md', 'patterns'];
+
 // A path for sh between single quotes; a single quote inside it becomes '\''.
 const shellQuoted = (path) => `'${path.replaceAll("'", "'\\''")}'`;
 
-// The first porcelain entry as a checkout: itself when it has a work tree; a git folder without
-// one (a submodule's) gives its core.worktree, resolved from it; a bare repository gives nothing.
-function knowledgeCheckout(entry) {
-  if (!entry) return null;
-  if (knowledgeGit(entry, ['rev-parse', '--is-inside-work-tree'])?.trim() === 'true') return entry;
-  const worktree = knowledgeGit(entry, ['--git-dir=' + entry, 'config', 'core.worktree'])?.trim();
-  return worktree ? resolve(entry, worktree) : null;
+function hasRuleBookToBring(checkout) {
+  try {
+    return ruleBookOn(readFileSync(join(checkout, RULE_BOOK), 'utf8')) && !checkoutGit(checkout, ['ls-files', '--', RULE_BOOK]);
+  } catch {
+    return false;
+  }
 }
 
 function knowledgeBase(dir) {
   if (existsSync(join(dir, '.vibeflow', 'index.md'))) return { state: 'present' };
-  const top = knowledgeGit(dir, ['rev-parse', '--show-toplevel'])?.trim();
-  if (!top) return { state: 'none' };
-  const list = knowledgeGit(dir, ['worktree', 'list', '--porcelain']) ?? '';
-  const main = knowledgeCheckout(/^worktree (.+)$/m.exec(list)?.[1]);
-  if (!main || knowledgeReal(main) === knowledgeReal(top)) return { state: 'none' };
-  if (!existsSync(join(main, '.vibeflow', 'index.md'))) return { state: 'none' };
+  const main = mainCheckout(dir);
+  if (!main || !existsSync(join(main, '.vibeflow', 'index.md'))) return { state: 'none' };
   const items = KNOWLEDGE_ITEMS.filter((item) => existsSync(join(main, '.vibeflow', item)));
+  if (hasRuleBookToBring(main) && !existsSync(join(dir, RULE_BOOK))) items.push(basename(RULE_BOOK));
   const sources = items.map((item) => shellQuoted(`${main}/.vibeflow/${item}`)).join(' ');
   const command = `mkdir -p .vibeflow && cp -RL ${sources} .vibeflow/`;
   const line = `knowledge base: missing in this worktree; the main checkout has it in ${main}/.vibeflow/. Copy it before any round: ${command}`;

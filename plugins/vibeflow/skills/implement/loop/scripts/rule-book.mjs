@@ -30,21 +30,31 @@ find    with paths: id, title and sentence of each rule whose Covers: or Proof: 
         PROOF CHANGED  the change is in the test that proves the rule
         SAME FILE      the change is elsewhere in a file the rule names
         TESTS TO RUN   the test files of all of them
-        The places a rule had at <commit> count too, and one that is no longer in the book comes
-        marked [gone].
+        The places a rule had at <commit>, or when it was approved if that was later, count too.
+        One that is no longer in the book comes marked [gone], and one that only the main
+        checkout's copy has, [not here]. One that no longer has the words it was approved with,
+        and no new Decision:, comes with those words, [as approved], and so does one that the
+        main checkout's copy has with others; show gives the words it has here.
 show    the block of each id, as it is written.
 check   one finding per line: a block that breaks the format, a path that git does not have in
         that letter case, a quoted text that no line of the file holds. With --base, also what
         changed in an approved rule since <commit> with no new Decision: (its sentence, its
         Limits:, a new Broken:, no test any more, a status that is no longer active), a rule
         that is gone, a new active one with no Approved:, and the test of a revoked rule that
-        is still there. It does not say whether a sentence is true, nor who approved it.
+        is still there. When <commit> has no rule book, a linked worktree is compared with the
+        main checkout's copy as it is now. A rule younger than either is compared with the first
+        commit since that has it approved. When that copy was written after this worktree was
+        made, or either is in git, what differs may be of either, and is told apart: newer
+        there, the rules that changed in it; not here, the ones it has and this one lacks; not
+        the same here, the ones it revoked, or where only it has the decision, the approval or
+        the test that explains the difference.
+        It does not say whether a sentence is true, nor who approved it.
 
 exit 0 listed, or sound · 1 findings, or an id that is not there · 2 no rule book, or it is off ·
      64 bad arguments`;
 
 // rule book mark: start
-// The same block in rule-book.mjs and review-package.mjs: a test keeps the two identical.
+// The same block in every script that looks for it: a test keeps the copies identical.
 // The rule book is on only with this line in the file: a project that has a .vibeflow/rules.md of
 // its own sees no difference.
 const RULE_BOOK = '.vibeflow/rules.md';
@@ -345,29 +355,76 @@ function findingsOf(book, files) {
   return found;
 }
 
-// What changed in the approved rules since the base with no new Decision:, and what the change
-// did to the book, by id.
-function lockOf(before, now, base, files) {
+const namesPlace = (rule, place) => [...coversOf(rule), ...proofOf(rule).places].some(({ text }) => text === place.text);
+// Whether the main checkout's rule names a place that this checkout never had, nor this rule names.
+const bornThere = (old, copy, rule) => [...coversOf(old), ...proofOf(old).places]
+  .some((place) => usable(place) && !copy.had(place) && !(rule && namesPlace(rule, place)));
+
+// Whether <younger> has a decision that <older>, the same rule in another book, does not have.
+const decidedAnew = (older, younger) => Boolean(valueOf(younger, 'Decision')) && !sameText(valueOf(younger, 'Decision'), valueOf(older, 'Decision'));
+const dayOf = (rule) => /\d{4}-\d{2}-\d{2}/.exec(valueOf(rule, 'Decision'))?.[0] ?? '';
+
+// What is not the same in an approved rule and in <old>, the words it was approved with: the changes
+// of this work and, in <there>, that the main checkout may have made one. <copy> is its rule book,
+// when it was written after this worktree was made. What explains a change by it is what only it has:
+// a decision not older than the one here, the approval, or a test that this checkout did not lose, as
+// the fix of a Broken: adds. With a place that this checkout never had, the change is of there. With
+// none nobody can tell: taking that line out of the rule here leaves the same two files.
+function changesOf(old, rule, copy, files) {
+  const decidedThere = copy && decidedAnew(rule, old) && dayOf(old) >= dayOf(rule);
+  const approvedThere = copy && Boolean(valueOf(old, 'Approved')) && !valueOf(rule, 'Approved') && statusOf(rule) === 'undecided';
+  const reworded = decidedThere || approvedThere;
+  const lost = proofOf(old).places.filter((place) => usable(place) && !namesPlace(rule, place));
+  const given = copy ? lost.filter((place) => !placeFinding(place, files) || !copy.had(place)).length : 0;
+  const changes = [
+    ['its sentence changed', !sameText(rule.sentence, old.sentence), reworded],
+    ['its Limits: changed', !sameText(valueOf(rule, 'Limits'), valueOf(old, 'Limits')), reworded],
+    [copy ? 'Broken: appeared here or left there' : 'Broken: appeared', valueOf(rule, 'Broken') && !valueOf(old, 'Broken'), decidedThere || given],
+    ['its test left', isLive(rule) && proofOf(old).kind === 'test' && proofOf(rule).kind !== 'test', given && given === lost.length],
+    [`it is ${statusOf(rule) || 'without a status'} now`, isLive(old) && statusOf(rule) !== 'active', approvedThere],
+  ].filter(([, changed]) => changed);
+  const own = changes.filter(([, , explained]) => !explained).map(([text]) => text);
+  const there = own.length < changes.length && (bornThere(old, copy, rule) ? 'newer there' : 'not the same here');
+  return { own, there, given };
+}
+
+// Whether the words of a rule are the ones approved, or others that a new decision gave it.
+function holds(old, rule, copy, files) {
+  const { own, there } = changesOf(old, rule, copy, files);
+  return !there && (!own.length || decidedAnew(old, rule));
+}
+
+// What changed in the approved rules since they were approved with no new Decision:, and what the
+// change did to the book, by id. <earlier> is the book it is compared with, and <younger> has the
+// rules approved after it.
+function lockOf(earlier, younger, now, files) {
   const found = [];
-  const was = new Map(before.filter((rule) => rule.id).map((rule) => [rule.id, rule]));
+  const was = new Map(earlier.book.filter((rule) => rule.id).map((rule) => [rule.id, rule]));
   const is = new Map(now.filter((rule) => rule.id).map((rule) => [rule.id, rule]));
-  const done = { new: [], 'changed with a decision': [], revoked: [] };
+  const done = { new: [], 'changed with a decision': [], revoked: [], 'newer there': [], 'not here': [], 'not the same here': [] };
   const kept = [];
   const fewer = [];
   for (const rule of is.values()) {
-    if (was.has(rule.id)) continue;
-    done.new.push(rule.id);
-    if (statusOf(rule) === 'active' && !valueOf(rule, 'Approved')) found.push({ line: rule.line, text: `${rule.id}: new since ${base} and active, with no Approved:` });
+    if (earlier.nothing || was.has(rule.id)) continue;
+    // One that left after it was approved is among the revoked ones, below.
+    if (isLive(rule)) done.new.push(rule.id);
+    else if (!younger.has(rule.id)) done.new.push(`${rule.id} (already revoked)`);
+    if (statusOf(rule) === 'active' && !valueOf(rule, 'Approved')) found.push({ line: rule.line, text: `${rule.id}: new since ${earlier.from} and active, with no Approved:` });
   }
-  for (const old of was.values()) {
+  const olds = [...[...was.values()].map((old) => ({ old, from: earlier.from, copy: earlier.copied && earlier })), ...younger.values()];
+  for (const { old, from, copy } of olds) {
     const rule = is.get(old.id);
     if (!rule) {
-      found.push({ line: 1, text: `${old.id}: gone since ${base}; a rule leaves with Status: revoked and a Decision:, and its block stays` });
+      // Taken out of the copy, or won by the main checkout after it was made: often nobody can tell.
+      if (!copy) found.push({ line: 1, text: `${old.id}: gone since ${from}; a rule leaves with Status: revoked and a Decision:, and its block stays` });
+      else if (statusOf(old) === 'active') done[bornThere(old, copy) ? 'newer there' : 'not here'].push(old.id);
       continue;
     }
     const say = (text) => found.push({ line: rule.line, text: `${rule.id}: ${text}` });
     if (!isLive(old) && isLive(rule)) {
-      say('back after it was revoked; an id never returns, so write a new rule');
+      // Revoked there since, or brought back here: the same two files.
+      if (copy) done['not the same here'].push(rule.id);
+      else say('back after it was revoked; an id never returns, so write a new rule');
       continue;
     }
     const left = isLive(old) && !isLive(rule);
@@ -381,28 +438,22 @@ function lockOf(before, now, base, files) {
       }
     }
     if (statusOf(old) === 'undecided') {
-      if (statusOf(rule) === 'active' && !valueOf(rule, 'Approved')) say(`active since ${base}, with no Approved:`);
+      if (statusOf(rule) === 'active' && !valueOf(rule, 'Approved')) say(`active since ${from}, with no Approved:`);
       continue;
     }
-    const changes = [
-      !sameText(rule.sentence, old.sentence) && 'its sentence changed',
-      !sameText(valueOf(rule, 'Limits'), valueOf(old, 'Limits')) && 'its Limits: changed',
-      valueOf(rule, 'Broken') && !valueOf(old, 'Broken') && 'Broken: appeared',
-      isLive(rule) && proofOf(old).kind === 'test' && proofOf(rule).kind !== 'test' && 'its test left',
-      isLive(old) && statusOf(rule) !== 'active' && `it is ${statusOf(rule) || 'without a status'} now`,
-    ].filter(Boolean);
-    if (testsOf(rule) && testsOf(rule) < testsOf(old)) fewer.push(rule.id);
-    if (!changes.length) continue;
-    const decided = valueOf(rule, 'Decision');
-    if (decided && !sameText(decided, valueOf(old, 'Decision'))) {
+    const { own, there, given } = changesOf(old, rule, copy, files);
+    if (there) done[there].push(rule.id);
+    if (testsOf(rule) && testsOf(rule) < testsOf(old) - given) fewer.push(rule.id);
+    if (!own.length) continue;
+    if (decidedAnew(old, rule)) {
       if (!left) done['changed with a decision'].push(rule.id);
     } else {
-      say(`${changes.join(', ')} since ${base}, with no new Decision: (undo it, or write in Decision: the date, who decided and why)`);
+      say(`${own.join(', ')} since ${from}, with no new Decision: (undo it, or write in Decision: the date, who decided and why)`);
     }
   }
   const notes = [];
   if (kept.length) notes.push(`revoked, and the test file it named whole is still there, maybe for others: ${listed(kept)}`);
-  if (fewer.length) notes.push(`${fewer.length} rule(s) with fewer tests than at ${base}: ${listed(fewer)}`);
+  if (fewer.length) notes.push(`${fewer.length} rule(s) with fewer tests than they had: ${listed(fewer)}`);
   return { found, done, notes };
 }
 
@@ -412,22 +463,65 @@ function counts(book) {
   return STATUSES.map((status) => `${book.filter((rule) => statusOf(rule) === status).length} ${status}`).join(', ');
 }
 
+// The book this one is compared with, and where it is: the one at the base or, when the base had
+// none, the main checkout's, which a linked worktree works on a copy of. With neither, every rule
+// is new, unless git could not have an earlier one: <nothing> says why.
+function earlierBook(top, base) {
+  const at = bookAt(top, base);
+  if (at) return { book: at, from: base };
+  const none = (nothing) => ({ book: [], from: base, nothing });
+  if (git(top, ['cat-file', '-e', `${base}:${RULE_BOOK}`]) !== null) return none('the rule book was not on there');
+  const isLink = (path) => lstatSync(join(top, path), { throwIfNoEntry: false })?.isSymbolicLink();
+  if (isLink('.vibeflow') || isLink(RULE_BOOK)) return none('the rule book is behind a link, which git does not follow');
+  const main = mainCheckout(top);
+  const text = main && readText(join(main, RULE_BOOK));
+  // Whether this checkout had a place at the base or in its last commit.
+  const had = ({ path, quoted }) => path === '.' || [base, 'HEAD'].some((commit) => (quoted === undefined
+    ? git(top, ['cat-file', '-e', `${commit}:${path}`]) !== null
+    : git(top, ['cat-file', 'blob', `${commit}:${path}`])?.includes(quoted)));
+  if (ruleBookOn(text)) return { book: parse(text), from: "the main checkout's copy", copied: writtenSince(top, main), had };
+  return none(git(top, ['check-ignore', '-q', '--', RULE_BOOK]) !== null && 'git ignores the rule book');
+}
+
+// Whether the main checkout's rule book may have changed after this one was copied from it: it was
+// written after this worktree was made. So may one that came with a branch, this one, which may be
+// older, or that one, which may be of other work. When it may not, every difference is of this work.
+// A copy that keeps the date sets back the time of the text, and not the one of the file.
+function writtenSince(top, main) {
+  if (bookAt(top, 'HEAD') || bookAt(main, 'HEAD')) return true;
+  const made = statSync(join(git(top, ['rev-parse', '--absolute-git-dir'])?.trim() ?? '', 'commondir'), { throwIfNoEntry: false });
+  return !made || statSync(join(main, RULE_BOOK)).ctimeMs > made.mtimeMs;
+}
+
+// The rules approved after the base that <book> lacks, each as the first commit that has it approved
+// wrote it. A promise younger than the base is one too, and without this a change to it would pass
+// for one more new rule. The full history has the commit whose rule a merge then dropped.
+function approvedSince(top, base, { book }) {
+  const known = new Set(book.map((rule) => rule.id));
+  const younger = new Map();
+  const commits = git(top, ['rev-list', '--reverse', '--full-history', `${base}..HEAD`, '--', RULE_BOOK]) ?? '';
+  for (const commit of commits.split('\n').filter(Boolean)) {
+    for (const rule of bookAt(top, commit) ?? []) {
+      if (!rule.id || known.has(rule.id) || younger.has(rule.id) || statusOf(rule) !== 'active' || !valueOf(rule, 'Approved')) continue;
+      younger.set(rule.id, { old: rule, from: commit.slice(0, 7) });
+    }
+  }
+  return younger;
+}
+
 function check(files, book, base) {
   const found = findingsOf(book, files);
+  // -q says whether it is ignored; -v, below, also prints the pattern that takes it back, as !/rules.md.
+  const ignored = git(files.top, ['check-ignore', '-q', '--', RULE_BOOK]) !== null;
   let since = '';
   let notes = [];
   if (base) {
-    // A book that was not there had no rule; one that was there and off has nothing to compare.
-    const before = bookAt(files.top, base) ?? (git(files.top, ['cat-file', '-e', `${base}:${RULE_BOOK}`]) === null ? [] : null);
-    if (before) {
-      const lock = lockOf(before, book, base, files);
-      found.push(...lock.found);
-      notes = lock.notes;
-      const parts = Object.entries(lock.done).filter(([, ids]) => ids.length).map(([what, ids]) => `${what}: ${listed(ids)}`);
-      since = `since ${base}: ${parts.join('; ') || 'no rule is new, decided again or revoked'}`;
-    } else {
-      since = `since ${base}: nothing to compare, the rule book was not on there`;
-    }
+    const earlier = earlierBook(files.top, base);
+    const lock = lockOf(earlier, approvedSince(files.top, base, earlier), book, files);
+    found.push(...lock.found);
+    notes = lock.notes;
+    const parts = Object.entries(lock.done).filter(([, ids]) => ids.length).map(([what, ids]) => `${what}: ${listed(ids)}`);
+    since = `since ${earlier.from}: ${parts.join('; ') || (earlier.nothing ? `nothing to compare, ${earlier.nothing}` : 'no rule is new, decided again or revoked')}`;
   }
   for (const { line, text } of found.sort((a, b) => a.line - b.line)) console.log(`${RULE_BOOK}:${line} ${text}`);
   console.log(`Rule book: ${counts(book)}; ${found.length} finding(s).`);
@@ -448,11 +542,12 @@ function check(files, book, base) {
   if (fenced.length) console.log(`note: in a code fence, and so not read as a rule: ${listed(fenced)}`);
   const others = [...new Set(book.flatMap((rule) => [...rule.fields.keys()]).filter((label) => !FIELDS.includes(label)))];
   if (others.length) console.log(`note: other fields, kept as they are: ${others.join(', ')}`);
-  // -q says whether it is ignored; -v also prints the pattern that takes it back, as !/rules.md.
-  if (git(files.top, ['check-ignore', '-q', '--', RULE_BOOK]) !== null) {
-    const ignored = git(files.top, ['check-ignore', '-v', '--', RULE_BOOK])?.split('\t')[0] ?? '';
-    const line = ignored.startsWith('.vibeflow/.gitignore:') ? '; the line !/rules.md in that file puts it in git' : '';
-    console.log(`note: git ignores the rule book (${ignored}), so it stays on this machine and --base has nothing to compare${line}`);
+  if (ignored) {
+    const pattern = git(files.top, ['check-ignore', '-v', '--', RULE_BOOK])?.split('\t')[0] ?? '';
+    const line = pattern.startsWith('.vibeflow/.gitignore:') ? '; the line !/rules.md in that file puts it in git' : '';
+    const main = mainCheckout(files.top);
+    const linked = main ? `; it goes away with this worktree, so take the rules that changed to ${join(main, RULE_BOOK)} before that, and not the whole file` : '';
+    console.log(`note: git ignores the rule book (${pattern}), so it stays on this machine and git has no earlier version of it${line}${linked}`);
   }
   return found.length ? 1 : 0;
 }
@@ -690,7 +785,9 @@ const under = (path, folder) => folder === '.' || path === folder || path.starts
 function findSince(files, book, base) {
   const changes = changesSince(files.top, base);
   const sidesOf = diffReader(files, base);
-  const before = new Map((bookAt(files.top, base) ?? []).map((rule) => [rule.id, rule]));
+  const earlier = earlierBook(files.top, base);
+  const younger = approvedSince(files.top, base, earlier);
+  const before = new Map([...earlier.book, ...[...younger.values()].map(({ old }) => old)].map((rule) => [rule.id, rule]));
 
   // Where the change meets a place: the place with its line in the file as it is now, or null when
   // the change is elsewhere in the file. A quoted text that neither side holds counts as met:
@@ -712,7 +809,7 @@ function findSince(files, book, base) {
 
   const groups = { REACHED: [], 'PROOF CHANGED': [], 'SAME FILE': [] };
   const changedUnder = new Set();
-  const gone = [...before.values()].filter((old) => old.id && !book.some((rule) => rule.id === old.id));
+  const gone = [...before.values()].filter((old) => old.id && isLive(old) && !book.some((rule) => rule.id === old.id));
   for (const rule of [...book.filter((one) => one.id && isLive(one)), ...gone]) {
     const old = before.get(rule.id);
     const look = (places) => {
@@ -731,7 +828,14 @@ function findSince(files, book, base) {
     };
     const covers = look([...coversOf(rule), ...(old ? coversOf(old) : [])]);
     const proof = look([...proofOf(rule).places, ...(old ? proofOf(old).places : [])]);
-    const entry = { rule, old, gone: gone.includes(rule), at: covers.met, test: proof.met };
+    // The words to judge the change by are the approved ones: a rule loosened here hides no break.
+    const copy = earlier.copied && old && !younger.has(rule.id) && earlier;
+    const lost = gone.includes(rule);
+    const other = old && !lost && statusOf(old) === 'active' && !holds(old, rule, copy, files);
+    let mark = copy && !isLive(old) && 'revoked in the main checkout';
+    if (lost) mark = copy ? 'not here' : 'gone';
+    if (other) mark = 'as approved';
+    const entry = { rule: other ? old : rule, old: other ? rule : old, mark, at: covers.met, test: proof.met };
     if (covers.met.length) groups.REACHED.push(entry);
     else if (proof.met.length) groups['PROOF CHANGED'].push(entry);
     else if (covers.shared || proof.shared) groups['SAME FILE'].push(entry);
@@ -747,8 +851,8 @@ function findSince(files, book, base) {
   for (const [name, entries] of Object.entries(groups)) {
     if (!entries.length) continue;
     console.log(`\n${name}: ${entries.length} rule(s); ${heads[name]}\n`);
-    for (const { rule, gone: left, at, test } of entries) {
-      console.log(titleOf(rule, left));
+    for (const { rule, mark, at, test } of entries) {
+      console.log(titleOf(rule, mark));
       if (name === 'REACHED') {
         console.log(`  ${rule.sentence}`);
         for (const label of ['Limits', 'Broken', 'Proof']) if (valueOf(rule, label)) console.log(`  ${label}: ${valueOf(rule, label)}`);
@@ -763,9 +867,9 @@ function findSince(files, book, base) {
   if (!changedUnder.size) console.log('No rule names a file of this change.');
 }
 
-function titleOf(rule, gone = false) {
+function titleOf(rule, mark = false) {
   const { kind } = proofOf(rule);
-  const marks = [gone && 'gone', statusOf(rule) === 'undecided' && 'undecided', valueOf(rule, 'Broken') && 'broken', kind === 'none' ? 'no test' : kind !== 'test' && kind];
+  const marks = [mark, statusOf(rule) === 'undecided' && 'undecided', valueOf(rule, 'Broken') && 'broken', kind === 'none' ? 'no test' : kind !== 'test' && kind];
   return [rule.id, ...marks.filter(Boolean).map((mark) => `[${mark}]`), rule.title].filter(Boolean).join(' ');
 }
 
@@ -831,12 +935,44 @@ function bookAt(top, commit) {
   return ruleBookOn(text) ? parse(text) : null;
 }
 
+// main checkout: start
+// The same block in every script that looks for it: a test keeps the copies identical.
+// The main checkout of the linked worktree that holds <dir>; null when <dir> is in the main one, in
+// a worktree of a bare repository or outside git. It is the first "worktree" line of git worktree
+// list --porcelain, compared with the top of <dir> by realpath. In a worktree of a submodule that
+// line is the submodule's git folder (<super>/.git/modules/<x>), not a checkout: the main checkout
+// is its core.worktree, resolved from it.
+function checkoutGit(dir, args) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+  const result = spawnSync('git', args, { cwd: dir, env, encoding: 'utf8', timeout: 20_000 });
+  return result.status === 0 ? result.stdout : null;
+}
+
+function checkoutPath(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+function mainCheckout(dir) {
+  const top = checkoutGit(dir, ['rev-parse', '--show-toplevel'])?.trim();
+  const entry = /^worktree (.+)$/m.exec(checkoutGit(dir, ['worktree', 'list', '--porcelain']) ?? '')?.[1];
+  if (!top || !entry) return null;
+  const isCheckout = checkoutGit(entry, ['rev-parse', '--is-inside-work-tree'])?.trim() === 'true';
+  const worktree = isCheckout ? entry : checkoutGit(entry, ['--git-dir=' + entry, 'config', 'core.worktree'])?.trim();
+  const main = worktree ? resolve(entry, worktree) : null;
+  return main && checkoutPath(main) !== checkoutPath(top) ? main : null;
+}
+// main checkout: end
+
 // Why there is no rule book here. In a linked worktree, a book that git does not carry is only in
 // the main checkout.
 function offReason(top, text) {
   if (text !== null) return `the rule book is off: ${RULE_BOOK} has no line <!-- vibeflow:rules -->`;
-  const main = /^worktree (.+)$/m.exec(git(top, ['worktree', 'list', '--porcelain']) ?? '')?.[1];
-  if (main && main !== top && existsSync(join(main, RULE_BOOK))) return `no ${RULE_BOOK} in this worktree; the main checkout has one, ${join(main, RULE_BOOK)}`;
+  const main = mainCheckout(top);
+  if (main && existsSync(join(main, RULE_BOOK))) return `no ${RULE_BOOK} in this worktree; the main checkout has one, ${join(main, RULE_BOOK)}`;
   return `no rule book: there is no ${RULE_BOOK}`;
 }
 
@@ -863,8 +999,9 @@ function main(argv) {
   const text = bookText(top);
   if (!ruleBookOn(text)) {
     console.log(offReason(top, text));
-    if (!base || !bookAt(top, base)) return 2;
-    console.log(`${RULE_BOOK}:1 the rule book was on at ${base}, and every rule of it left with no Decision:`);
+    const on = base && (bookAt(top, base) ? base : [...approvedSince(top, base, { book: [] }).values()][0]?.from);
+    if (!on) return 2;
+    console.log(`${RULE_BOOK}:1 the rule book was on at ${on}, and every rule of it left with no Decision:`);
     return 1;
   }
   const book = parse(text);
