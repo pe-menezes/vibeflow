@@ -15,8 +15,8 @@
 //
 // Nothing is invented here: the copy comes from src/i18n/en.ts (the keys of the hero), the
 // colours from the design system tokens (violet accent), the fonts from public/fonts/, the mark
-// from public/favicon.svg and the lines from the pure functions of src/lib/flow.js, as the hero
-// drew them before the bands, standing still (seed 7, time zero).
+// from public/favicon.svg and the bands from src/lib/bands.js, which the page of the share image
+// runs as the hero does, standing still.
 //
 // Chrome is needed only to take the screenshots. It is found through CHROME_PATH, which must exist
 // when set, or the usual macOS and Linux locations; a Chrome missing, failing, not finishing in
@@ -29,7 +29,6 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createLines, heroGeometry, lineCount, lineY, seededRandom, shapeAt } from '../src/lib/flow.js';
 
 const SITE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -72,7 +71,7 @@ export function readMark(svg) {
 }
 
 // The copy of the share image, from the strings of the hero: the title with the term
-// "spec-driven", the two notes, the spec card and the verdict.
+// "spec-driven" and the rows the bands end as, each with the command it comes from.
 export function heroContent(t) {
   const titleLines = t.heroTitle.split('\n').map((line) => {
     const found = /spec-driven/i.exec(line);
@@ -81,20 +80,14 @@ export function heroContent(t) {
       : { before: line, term: '', after: '' };
   });
   const stepItems = (desc) => desc.replace(/^✓\s*/, '').split(' · ');
-  const specName = /"([^"]+)"/.exec(t.heroQuickStart2Cmd)?.[1];
   return {
     titleLines,
-    notes: { before: t.heroFlowBefore, after: t.heroFlowAfter },
-    card: { label: specName ? `spec · ${specName}` : 'spec', items: stepItems(t.heroQuickStart2Desc) },
-    verdict: t.heroQuickStart4Desc.split('.')[0],
+    rows: [
+      ...stepItems(t.heroQuickStart2Desc).map((text) => ({ text, step: t.step2Title })),
+      ...stepItems(t.heroQuickStart3Desc).slice(0, 2).map((text) => ({ text, step: t.step3Title })),
+      { text: t.heroQuickStart4Desc.split('.')[0], step: t.step4Title },
+    ],
   };
-}
-
-// A token colour with an alpha, the same way createFlow() in flow.js derives its line colours.
-function withAlpha(hex, alpha) {
-  const h = /^#([0-9a-fA-F]{6})$/.exec(hex)?.[1];
-  if (!h) throw new Error(`expected a #rrggbb token, got ${hex}`);
-  return `rgb(${parseInt(h.slice(0, 2), 16)} ${parseInt(h.slice(2, 4), 16)} ${parseInt(h.slice(4, 6), 16)} / ${alpha})`;
 }
 
 // The light theme with the violet accent, by role.
@@ -110,12 +103,6 @@ export function palette(tokens) {
     accent: pick('--accent'),
     accentHalo: pick('--accent-halo'),
     accentInk: pick('--accent-ink'),
-    sheet: pick('--bg-sheet'),
-    ruleSoft: pick('--rule-soft'),
-    shadow: pick('--e-3'),
-    loose: withAlpha(pick('--ink-4'), 0.46),
-    held: withAlpha(pick('--accent'), 0.92),
-    looseDot: withAlpha(pick('--ink-3'), 0.9),
   };
 }
 
@@ -140,6 +127,7 @@ export function collectSources(siteDir = SITE_DIR) {
     mark: readMark(read('public/favicon.svg').toString('utf8')),
     palette: palette(tokens),
     fonts,
+    bands: read('src/lib/bands.js').toString('utf8'),
   };
 }
 
@@ -148,29 +136,10 @@ export function manifestInputs(sources) {
   const { strings, content, mark, palette: colors } = sources;
   return {
     title: strings.heroTitle,
-    notes: content.notes,
-    card: content.card,
-    verdict: content.verdict,
+    rows: content.rows,
     mark,
     colors,
   };
-}
-
-// ---------- The flow band ----------
-
-const HERO_SEED = 7;
-const STEP = 6;
-
-// The hero lines in the still frame (time zero), from the left edge to the right edge, as [x, y]
-// points. Past the gate heroGeometry() has ordered them, so they run flat and evenly spaced.
-export function flowLines(width, height) {
-  const lines = createLines(lineCount('hero', width), seededRandom(HERO_SEED));
-  return lines.map((line) => {
-    const points = [];
-    for (let x = 0; x < width; x += STEP) points.push([x, lineY('hero', line, x, 0, width, height)]);
-    points.push([width, lineY('hero', line, width, 0, width, height)]);
-    return points;
-  });
 }
 
 // ---------- The HTML ----------
@@ -185,40 +154,20 @@ function fontFaces(fonts) {
   @font-face { font-family: Newsreader; font-style: italic; font-weight: 300 600; src: url('${fonts.serifItalic}') format('woff2'); }`;
 }
 
-// Share image layout, in pixels of the 1600 x 900 image.
-const OG = { width: 1600, height: 900, margin: 96, bandTop: 478, bandHeight: 350, cardWidth: 330, verdictZone: 240 };
+// Share image layout, in pixels of the 1600 x 900 image: the margin around, and the rows, which go
+// from `column` to the right margin.
+const OG = { width: 1600, height: 900, margin: 96, column: 900, top: 506, row: 46, gap: 11 };
 
-function flowSvg(width, height, c) {
-  const lines = createLines(lineCount('hero', width), seededRandom(HERO_SEED));
-  const cut = heroGeometry(width).gate / width;
-  const paths = flowLines(width, height).map((points) => (
-    `<path d="${points.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y.toFixed(1)}`).join(' ')}"/>`
-  )).join('');
-  // Grains: the work on each line at time zero, none behind the spec card or the verdict.
-  const gate = heroGeometry(width).gate;
-  const cardHalf = OG.cardWidth / 2 + 25;
-  const grains = lines.map((line) => {
-    const x = line.u * width;
-    if ((x > gate - cardHalf && x < gate + cardHalf) || x > width - OG.verdictZone) return '';
-    const held = shapeAt('hero', line, x, width, height).order > 0.5;
-    return `<circle cx="${x.toFixed(1)}" cy="${lineY('hero', line, x, 0, width, height).toFixed(1)}" r="${held ? 4 : 3.2}" fill="${held ? c.accent : c.looseDot}"/>`;
-  }).join('');
-  return `<svg class="lines" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
-    <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" x2="${width}" y1="0" y2="0">
-      <stop offset="0" stop-color="${c.loose}"/><stop offset="${Math.max(0, cut - 0.12).toFixed(3)}" stop-color="${c.loose}"/>
-      <stop offset="${Math.min(1, cut + 0.01).toFixed(3)}" stop-color="${c.held}"/><stop offset="1" stop-color="${c.held}"/>
-    </linearGradient></defs>
-    <g fill="none" stroke="url(#g)" stroke-width="2" stroke-linejoin="round">${paths}</g>${grains}</svg>`;
-}
-
-export function buildOgHtml({ content, palette: c, mark, fonts }) {
-  const { width: W, height: H, margin, bandTop, bandHeight, cardWidth } = OG;
-  const gatePercent = (heroGeometry(W).gate / W) * 100;
+export function buildOgHtml({ content, palette: c, mark, fonts, bands }) {
+  const { width: W, height: H, margin, column, top, row, gap } = OG;
   const title = content.titleLines.map(({ before, term, after }) => (
     `${escapeHtml(before)}${term ? `<em><mark>${escapeHtml(term)}</mark></em>` : ''}${escapeHtml(after)}`
   )).join('<br>');
-  const fade = `linear-gradient(to bottom, transparent 0, ${c.ink} 15%, ${c.ink} 85%, transparent 100%)`;
+  const rows = content.rows.map(({ text, step }) => (
+    `<li data-band><i></i><span>${escapeHtml(text)}</span><small>${escapeHtml(step)}</small></li>`
+  )).join('');
   return `<!doctype html><meta charset="utf-8"><style>${fontFaces(fonts)}
+  :root { --ink: ${c.ink}; --accent: ${c.accent}; }
   * { box-sizing: border-box; margin: 0; }
   html, body { width: ${W}px; height: ${H}px; overflow: hidden; background: ${c.bg}; color: ${c.ink}; font-family: Geist, sans-serif; -webkit-font-smoothing: antialiased; }
   .top { position: absolute; top: 76px; left: ${margin}px; right: ${margin}px; display: flex; align-items: center; justify-content: space-between; }
@@ -229,24 +178,18 @@ export function buildOgHtml({ content, palette: c, mark, fonts }) {
   h1 { position: absolute; top: 196px; left: ${margin}px; font-family: Newsreader, serif; font-weight: 400; font-size: 132px; line-height: 0.98; letter-spacing: -0.032em; }
   h1 em { font-style: italic; }
   h1 mark { color: inherit; background: linear-gradient(${c.accentHalo}, ${c.accentHalo}) no-repeat 0 84% / 100% 0.42em; }
-  .band { position: absolute; left: 0; right: 0; top: ${bandTop}px; height: ${bandHeight}px; }
-  .lines { position: absolute; inset: 0; -webkit-mask-image: ${fade}; mask-image: ${fade}; }
-  .note { position: absolute; top: calc(100% - 6px); font-family: 'JetBrains Mono', monospace; font-size: 22px; letter-spacing: 0.05em; color: ${c.ink3}; }
-  .note.before { left: ${margin}px; } .note.after { right: ${margin}px; }
-  .spec { position: absolute; left: ${gatePercent}%; top: 50%; transform: translate(-50%, -50%); width: ${cardWidth}px; padding: 24px 26px 26px; border: 1px solid ${c.ruleSoft}; border-radius: 18px; background: ${c.sheet}; box-shadow: ${c.shadow}; }
-  .spec p { font-family: 'JetBrains Mono', monospace; font-size: 18px; letter-spacing: 0.14em; text-transform: uppercase; color: ${c.ink3}; }
-  .spec ul { display: grid; gap: 10px; margin-top: 16px; padding: 0; list-style: none; font-size: 24px; line-height: 1.2; }
-  .spec li { display: flex; align-items: baseline; gap: 12px; }
-  .spec i { flex: none; width: 14px; height: 8px; border: solid ${c.accent}; border-width: 0 0 3px 3px; transform: translateY(-4px) rotate(-45deg); }
-  .verdict { position: absolute; right: ${margin}px; top: 50%; transform: translateY(-50%); padding: 8px 20px; border-radius: 999px; background: ${c.accent}; color: ${c.accentInk}; font-family: 'JetBrains Mono', monospace; font-size: 26px; font-weight: 500; letter-spacing: 0.1em; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  ul { position: absolute; top: ${top}px; left: ${column}px; right: ${margin}px; display: grid; gap: ${gap}px; padding: 0; list-style: none; }
+  li { display: flex; align-items: center; gap: 16px; height: ${row}px; padding-inline: 22px; color: ${c.bg}; font-size: 24px; font-weight: 500; letter-spacing: -0.008em; }
+  li:last-child { color: ${c.accentInk}; }
+  li i { flex: none; width: 16px; height: 9px; border: solid; border-width: 0 0 3px 3px; transform: translateY(-3px) rotate(-45deg); }
+  li small { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 400; letter-spacing: 0; opacity: 0.72; }
   </style>
   <div class="top"><div class="brand"><svg viewBox="0 0 32 32"><path d="${mark}"/></svg>Vibeflow</div><div class="domain">vibeflow.run</div></div>
   <h1>${title}</h1>
-  <div class="band">${flowSvg(W, bandHeight, c)}
-    <span class="note before">${escapeHtml(content.notes.before)}</span><span class="note after">${escapeHtml(content.notes.after)}</span>
-    <div class="spec"><p>${escapeHtml(content.card.label)}</p><ul>${content.card.items.map((item) => `<li><i></i>${escapeHtml(item)}</li>`).join('')}</ul></div>
-    <div class="verdict">${escapeHtml(content.verdict)}</div>
-  </div>`;
+  <div data-bands><canvas></canvas><ul>${rows}</ul></div>
+  <script type="module">${bands}
+  createBands(document.querySelector('[data-bands]'));</script>`;
 }
 
 // The icon tile: the accent square with the mark in the accent ink. Rounded at 32 and 64; full
@@ -357,7 +300,7 @@ export function screenshot(chrome, work, html, name, { width, height, transparen
   writeFileSync(page, html);
   try {
     execFileSync(chrome, [
-      '--headless=new', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+      '--headless=new', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--force-prefers-reduced-motion',
       `--user-data-dir=${join(work, 'profile')}`, '--force-device-scale-factor=1',
       `--window-size=${width},${height}`, ...(transparent ? ['--default-background-color=00000000'] : []),
       '--virtual-time-budget=4000', `--screenshot=${out}`, pathToFileURL(page).href,

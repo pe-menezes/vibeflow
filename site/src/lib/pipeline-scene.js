@@ -1,43 +1,42 @@
-// The pipeline scene pinned to the scroll: the scroll is the timeline. Each quarter of it takes
-// the flow from one gate to the next and lights the step of that gate. Where the scene does not
-// pin (narrow or short screen, a stage taller than the screen, reduced motion, no script) the
-// section runs as a normal one, with
-// the flow drawn to the end and the four steps lit.
+// The pipeline scene pinned to the scroll: the scroll is the timeline. Each quarter of it is one
+// step: the bands fall into line, the spec draws its empty rows, the code fills them and the audit
+// checks them one by one. Where the scene does not pin (narrow or short screen, a stage taller than
+// the screen, reduced motion, no script) the section runs as a normal one, with everything done and
+// the four steps lit.
 //
 // sceneState() is pure and tested in test/site-pipeline.test.mjs; bindPipelineScene() is the only
 // part that touches the DOM, and nothing runs when the module loads.
-import { FRONT_STOPS, activeStep, clamp01, flowFront, scrollProgress } from './flow.js';
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
 // The same query the component's CSS pins the stage under (checked by the test).
 export const SCENE_QUERY = '(min-width: 860px) and (min-height: 660px) and (prefers-reduced-motion: no-preference)';
-// Past this progress the flow has reached the verdict.
-export const ARRIVAL = 0.93;
+// A step is done at this part of its quarter, and rests until the next one.
+export const DONE = 0.86;
 // The least and the most height of the band while the stage is pinned, in px (the component's CSS
 // writes the band row as minmax(BAND_MIN px, BAND_MAX px), checked by the test).
 export const BAND_MIN = 150;
-export const BAND_MAX = 420;
+export const BAND_MAX = 336;
 // Marks the scene root when its stage does not fit the screen: the CSS does not pin it then.
 const LOOSE = 'data-scene-loose';
-const ALL = [true, true, true, true];
 
-// What the scene shows at a scroll progress (0 to 1), pinned or not.
+// How far the pinned scene has scrolled, 0 to 1.
+export function scrollProgress(trackTop, trackHeight, stageHeight) {
+  return clamp01(-trackTop / Math.max(1, trackHeight - stageHeight));
+}
+
+// What the scene shows at a scroll progress (0 to 1), pinned or not: which steps are lit, and how
+// far each one is, from 0 to 1.
 export function sceneState(progress, pinned) {
-  if (!pinned) return { front: FRONT_STOPS[4], step: 3, gates: ALL, steps: ALL, arrived: true };
-  const p = clamp01(progress);
-  const step = activeStep(p);
-  return {
-    front: flowFront(p),
-    step,
-    gates: [0, 1, 2, 3].map((i) => i <= step),
-    steps: [0, 1, 2, 3].map((i) => i === step),
-    arrived: p > ARRIVAL,
-  };
+  const quarter = pinned ? clamp01(progress) * 4 : 4;
+  const [calm, spec, code, audit] = [0, 1, 2, 3].map((i) => clamp01((quarter - i) / DONE));
+  const step = Math.min(3, Math.floor(quarter));
+  return { steps: [0, 1, 2, 3].map((i) => !pinned || i === step), calm, spec, code, audit };
 }
 
 // Ties the scroll to the scene inside `root`: the track ([data-scene-track]), the stage
-// ([data-scene-stage]), the band ([data-scene-band]), the gates ([data-gate]), the steps
-// ([data-step]) and the verdict ([data-scene-end]). `flow` is what createFlow() returned for the
-// scene's canvas.
+// ([data-scene-stage]), the band ([data-scene-band]) and the steps ([data-step]). The CSS of the
+// band draws the spec, the code and the audit from how far they are, in --spec, --code and --audit;
+// `waves` is what createWindow() returned for the first window.
 //
 // The safety net: the stage pins only while its content fits the screen. Pinned, the stage has the
 // height of the screen and does not grow with what it holds, so the measure reads the content: from
@@ -51,14 +50,12 @@ export function sceneState(progress, pinned) {
 // carries the stage's declared height (the visible one, which stays while the browser bars collapse
 // and come back), and the measure takes the smaller of it and innerHeight. Without a ruler, or with
 // a ruler of no height, it takes innerHeight.
-export function bindPipelineScene(root, flow) {
+export function bindPipelineScene(root, waves) {
   const track = root.querySelector('[data-scene-track]');
   const stage = root.querySelector('[data-scene-stage]');
   const band = root.querySelector('[data-scene-band]');
   const ruler = root.querySelector('[data-scene-ruler]');
-  const gates = [...root.querySelectorAll('[data-gate]')];
   const steps = [...root.querySelectorAll('[data-step]')];
-  const end = root.querySelector('[data-scene-end]');
   if (!track || !stage) return;
   const scene = matchMedia(SCENE_QUERY);
   const motion = () => document.documentElement.classList.contains('motion-ok');
@@ -87,10 +84,9 @@ export function bindPipelineScene(root, flow) {
     const pinned = scene.matches && motion() && fits;
     const r = track.getBoundingClientRect();
     const s = sceneState(scrollProgress(r.top, r.height, stage.offsetHeight), pinned);
-    gates.forEach((g, i) => { g.dataset.active = String(s.gates[i]); });
     steps.forEach((el, i) => { el.dataset.active = String(s.steps[i]); });
-    if (end) end.hidden = !s.arrived;
-    flow.goTo(s.front);
+    for (const part of ['spec', 'code', 'audit']) band?.style.setProperty(`--${part}`, s[part].toFixed(4));
+    waves.goTo(s.calm);
   }
 
   // The layout changes with the screen, the media and the fonts; the scroll only moves it.

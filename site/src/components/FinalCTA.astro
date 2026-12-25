@@ -1,6 +1,8 @@
 ---
 import type { Locale } from '../i18n/utils';
 import { useTranslations } from '../i18n/utils';
+import name from '../../../docs/assets/logo-dark.svg?url';
+import nameStill from '../../../docs/assets/logo-dark-still.svg?url';
 
 interface Props {
   lang: Locale;
@@ -24,29 +26,19 @@ const t = useTranslations(lang);
       </p>
     </div>
     <p class="cta-credit">{t.ctaCreator}</p>
+    <picture class="cta-name">
+      <source media="(prefers-reduced-motion: reduce)" srcset={nameStill} />
+      <img src={name} alt="" width="838" height="230" loading="lazy" decoding="async" />
+    </picture>
   </div>
 </section>
 
 <style>
-  /* The dark stage, with the lines already in order in the background: the end of the flow. */
+  /* The dark stage, closed by the name as the README opens with it. */
   .cta {
-    position: relative;
     margin-top: clamp(64px, 10vw, 136px);
-    padding-block: clamp(72px, 11vw, 144px);
+    padding-block: clamp(72px, 11vw, 144px) clamp(32px, 4vw, 56px);
     overflow: hidden;
-  }
-  .cta::after {
-    content: '';
-    position: absolute;
-    inset: 18% 0 18% 42%;
-    background: repeating-linear-gradient(to bottom, var(--rule-on-deep) 0 1px, transparent 1px 12px);
-    -webkit-mask-image: linear-gradient(to right, transparent, black 55%);
-    mask-image: linear-gradient(to right, transparent, black 55%);
-    pointer-events: none;
-  }
-  .cta-inner {
-    position: relative;
-    z-index: 1;
   }
   .cta-title {
     max-width: 12ch;
@@ -74,6 +66,18 @@ const t = useTranslations(lang);
     margin-top: var(--s-6);
     color: var(--ink-5);
     font-size: var(--fs-meta);
+  }
+  /* The file has room around the letters (they take 70.4 to 770.6 of its 838 units across, 56 to 176
+     of its 230 down); the margins take it back, so the letters are as wide as the container. */
+  .cta-name {
+    display: block;
+    margin-top: clamp(64px, 9vw, 128px);
+  }
+  .cta-name img {
+    width: 119.7%;
+    max-width: none;
+    height: auto;
+    margin: -8% 0 -7.7% -10.06%;
   }
   .arrow {
     width: 16px;

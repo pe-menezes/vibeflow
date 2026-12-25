@@ -108,22 +108,21 @@ test('i18n: every key read as t.<key> anywhere under site/src exists in en.ts an
 // MediaQueryList does: a change of the query reaches only the `change` listeners (and `onchange`).
 // The stage fits the screen, so the scene pins wherever the query and the motion class allow it.
 function typedMediaHarness() {
-  const node = () => ({ dataset: {}, hidden: false });
-  const gates = [node(), node(), node(), node()];
-  const steps = [node(), node(), node(), node()];
-  const end = node();
+  const steps = [0, 1, 2, 3].map(() => ({ dataset: {} }));
+  // What the page is told: the numbers of the CSS of the band, and how far into line the waves are.
+  const told = {};
   const trackHeight = 3300;
   const stageHeight = 1000;
   let top = 0;
   const PAD = 40;
   const box = (from, height) => ({ getBoundingClientRect: () => ({ top: PAD + from, bottom: PAD + from + height, height }) });
-  const band = box(240, 300);
+  const band = { ...box(240, 300), style: { setProperty: (name, value) => { told[name] = Number(value); } } };
   const stage = { offsetHeight: stageHeight, children: [box(0, 200), band, box(580, 200)], padding: { paddingTop: `${PAD}px`, paddingBottom: `${PAD}px` } };
   const attrs = new Set();
-  const one = { '[data-scene-track]': { getBoundingClientRect: () => ({ top, height: trackHeight }) }, '[data-scene-stage]': stage, '[data-scene-band]': band, '[data-scene-end]': end };
+  const one = { '[data-scene-track]': { getBoundingClientRect: () => ({ top, height: trackHeight }) }, '[data-scene-stage]': stage, '[data-scene-band]': band };
   const root = {
     querySelector: (selector) => one[selector] ?? null,
-    querySelectorAll: (selector) => (selector === '[data-gate]' ? gates : selector === '[data-step]' ? steps : []),
+    querySelectorAll: (selector) => (selector === '[data-step]' ? steps : []),
     hasAttribute: (name) => attrs.has(name),
     toggleAttribute: (name, force = !attrs.has(name)) => { if (force) attrs.add(name); else attrs.delete(name); return force; },
   };
@@ -159,12 +158,12 @@ function typedMediaHarness() {
     if (typeof mql.onchange === 'function') mql.onchange(event);
   };
   const lit = () => steps.map((s) => s.dataset.active);
-  return { root, flow: { goTo() {} }, end, scrollTo, changeMedia, restore, lit };
+  return { root, waves: { goTo: (calm) => { told.calm = calm; } }, told, scrollTo, changeMedia, restore, lit };
 }
 
 // Contract: when the scene's media query flips with the page open (reduced motion turned on or
 // off, a tablet rotated across the query), the scene follows it: it lets go, with the four steps
-// lit and the verdict shown, and pins again, with one step lit, when the query matches again
+// lit and all done, and pins again, with one step lit, when the query matches again
 // (spec 2c).
 // Breaks when: the scene listens to the media query under another event name than `change` (a
 // typo, or an event a MediaQueryList never fires), so no browser ever calls it.
@@ -175,14 +174,15 @@ test('pipeline scene: it follows the change event of its media query, both ways'
   const { bindPipelineScene } = await import('../../site/src/lib/pipeline-scene.js');
   const h = typedMediaHarness();
   try {
-    bindPipelineScene(h.root, h.flow);
+    bindPipelineScene(h.root, h.waves);
     h.scrollTo(0.4);
     assert.deepEqual(h.lit(), ['false', 'true', 'false', 'false'], 'pinned at load: one step lit');
     h.changeMedia(false);
     assert.deepEqual(h.lit(), ['true', 'true', 'true', 'true'], 'the query stops matching: four steps lit');
-    assert.equal(h.end.hidden, false, 'the query stops matching: the verdict shows');
+    assert.deepEqual(h.told, { calm: 1, '--spec': 1, '--code': 1, '--audit': 1 }, 'the query stops matching: everything is done');
     h.changeMedia(true);
     assert.deepEqual(h.lit(), ['false', 'true', 'false', 'false'], 'the query matches again: one step lit');
+    assert.equal(h.told['--audit'], 0, 'the query matches again: the audit has not started');
   } finally {
     h.restore();
   }

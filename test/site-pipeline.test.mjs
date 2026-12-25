@@ -172,35 +172,44 @@ function generator(seed) {
 }
 const CASES = 400;
 
-test('unpinned, the scene shows everything: all gates and steps lit, the flow drawn to the end', async () => {
+test('scroll progress stays in [0, 1] and follows the track', async () => {
+  const { scrollProgress } = await import('../site/src/lib/pipeline-scene.js');
+  const r = generator(808);
+  for (let i = 0; i < CASES * 4; i++) {
+    const [top, track, stage] = [-5000 + 10000 * r(), 6000 * r(), 2000 * r()];
+    const expected = Math.min(1, Math.max(0, -top / Math.max(1, track - stage)));
+    assert.ok(Math.abs(scrollProgress(top, track, stage) - expected) < 1e-12, `track of ${track} at ${top}, stage of ${stage}`);
+  }
+});
+
+// How far each step is at a scroll progress, worked out here: from nothing to done in the first 86%
+// of its quarter, then at rest. In order: the bands into line, the spec, the code, the audit.
+const doneAt = (p) => [0, 1, 2, 3].map((i) => Math.min(1, Math.max(0, (4 * Math.min(1, Math.max(0, p)) - i) / 0.86)));
+const ALL_DONE = [1, 1, 1, 1];
+const stepAt = (p) => Math.min(3, Math.floor(4 * Math.min(1, Math.max(0, p))));
+const near = (got, expected, message) => got.forEach((v, i) => assert.ok(Math.abs(v - expected[i]) <= 5e-5 + 1e-9, `${message}: ${got}, not ${expected}`));
+
+test('unpinned, the scene shows everything: the four steps lit and all done', async () => {
   const { sceneState } = await import('../site/src/lib/pipeline-scene.js');
   const r = generator(11);
   for (let i = 0; i < CASES; i++) {
     const p = -0.5 + 2 * r();
-    const s = sceneState(p, false);
-    assert.deepEqual(s.gates, [true, true, true, true], `gates at ${p}`);
-    assert.deepEqual(s.steps, [true, true, true, true], `steps at ${p}`);
-    assert.equal(s.arrived, true, `arrived at ${p}`);
-    assert.ok(s.front >= 1, `front ${s.front} reaches past the last gate at ${p}`);
+    assert.deepEqual(sceneState(p, false), { steps: [true, true, true, true], calm: 1, spec: 1, code: 1, audit: 1 }, `at ${p}`);
   }
 });
 
-test('pinned, one step is lit per quarter of the scroll, gates light up to it, and the front never goes back', async () => {
+test('pinned, each quarter of the scroll lights one step and takes it from nothing to done', async () => {
   const { sceneState } = await import('../site/src/lib/pipeline-scene.js');
   const r = generator(23);
-  const progresses = Array.from({ length: CASES }, () => -0.2 + 1.4 * r()).sort((a, b) => a - b);
-  let previous = -Infinity;
-  for (const p of progresses) {
+  for (const p of [0, 0.25, 0.5, 0.75, 1, ...Array.from({ length: CASES }, () => -0.2 + 1.4 * r())]) {
     const s = sceneState(p, true);
-    const clamped = Math.min(1, Math.max(0, p));
-    const step = Math.min(3, Math.floor(4 * clamped));
-    assert.equal(s.step, step, `step at ${p}`);
-    assert.deepEqual(s.steps, [0, 1, 2, 3].map((i) => i === step), `steps at ${p}`);
-    assert.deepEqual(s.gates, [0, 1, 2, 3].map((i) => i <= step), `gates at ${p}`);
-    assert.equal(s.arrived, clamped > 0.93, `arrived at ${p}`);
-    assert.ok(s.front >= previous - 1e-12, `front went back from ${previous} to ${s.front} at ${p}`);
-    assert.ok(s.front > 0 && s.front <= 1.1, `front ${s.front} in the band at ${p}`);
-    previous = s.front;
+    assert.deepEqual(s.steps, [0, 1, 2, 3].map((i) => i === stepAt(p)), `steps at ${p}`);
+    near([s.calm, s.spec, s.code, s.audit], doneAt(p), `how far at ${p}`);
+  }
+  // So one step moves at a time, and each is done before the next one is lit.
+  for (const [i, part] of ['calm', 'spec', 'code', 'audit'].entries()) {
+    assert.equal(sceneState(i / 4, true)[part], 0, `${part} starts from nothing`);
+    assert.equal(sceneState((i + 0.99) / 4, true)[part], 1, `${part} is done before its quarter ends`);
   }
 });
 
@@ -218,22 +227,131 @@ test('the scene pins only where its CSS pins it: the same media query, under the
   assert.ok(!/position:\s*sticky/.test(style.replace(pinning[0][0], '')), 'sticky only inside the gated block');
 });
 
-test('the pipeline scene: canvas, four gates, four steps with their name and description, and the link to the commands', () => {
+test('the pipeline scene: a window of the band for each step, in order, and the steps with their name and description', () => {
   const how = component('HowItWorks');
   const markup = template(how);
-  assert.match(markup, /<canvas[^>]*data-flow="pipeline"[^>]*aria-hidden="true"/);
+  const steps = /const steps = \[([\s\S]*?)\n\];/.exec(how)?.[1] ?? '';
+  assert.deepEqual([...steps.matchAll(/title: t\.(\w+), desc: t\.(\w+), shows: '(\w+)'/g)].map((m) => m.slice(1)), [
+    ['step1Title', 'pipelineStep1Desc', 'waves'],
+    ['step2Title', 'pipelineStep2Desc', 'spec'],
+    ['step3Title', 'pipelineStep3Desc', 'code'],
+    ['step4Title', 'pipelineStep4Desc', 'audit'],
+  ]);
+  assert.match(how, /from '\.\.\/lib\/bands\.js'/);
   assert.match(how, /from '\.\.\/lib\/pipeline-scene\.js'/);
-  assert.match(markup, /<ol\b/, 'the steps are an ordered list');
-  for (const n of [1, 2, 3, 4]) {
-    for (const key of [`step${n}Title`, `pipelineStep${n}Desc`]) {
-      assert.match(how, new RegExp(`\\bt\\.${key}\\b`), `uses t.${key}`);
-    }
-  }
+  assert.match(markup, /<ol class="pipe-steps">/, 'the steps are an ordered list');
   // Each step: its name and its description, and no output line.
   const step = /<li class="pipe-step"[^>]*>([\s\S]*?)<\/li>/.exec(markup)?.[1] ?? '';
   assert.deepEqual([...step.matchAll(/<(h3|p)\b[^>]*>/g)].map((m) => m[1]), ['h3', 'p'], 'a step is its name and its description');
   assert.match(how, /\bt\.heroQuickStart4Desc\.split\('\.'\)\[0\]/, 'the verdict, from the first sentence of the audit output');
   assert.match(markup, /\{t\.featSeeAll\}/);
+});
+
+// The style of the component, the declarations of its rules with this exact selector, and one of them.
+const howStyle = (/<style>([\s\S]*?)<\/style>/.exec(component('HowItWorks'))?.[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
+const rulesOf = (selector, css = howStyle) =>
+  [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(',').some((one) => one.trim().replace(/\s+/g, ' ') === selector)).map((m) => m[2]).join(';');
+const declared = (selector, property, css) => {
+  const found = [...rulesOf(selector, css).matchAll(new RegExp(`(?:^|[\\s;])${property}:\\s*([^;]+);`, 'g'))].map((m) => m[1].trim());
+  assert.equal(found.length, 1, `${selector} declares ${property} once`);
+  return found[0];
+};
+// What a number the CSS works out is, with these custom properties: calc(), clamp() and min() as the browser reads them.
+function worked(expression, values) {
+  const js = expression
+    .replace(/var\((--[\w-]+)(?:,\s*[^()]+)?\)/g, (_, name) => {
+      assert.ok(name in values, `${name} in ${expression}`);
+      return `(${values[name]})`;
+    })
+    .replace(/\bcalc\(/g, '(')
+    .replace(/\b(clamp|min)\(/g, 'f.$1(');
+  return new Function('f', `return ${js}`)({ clamp: (lo, v, hi) => Math.max(lo, Math.min(v, hi)), min: Math.min });
+}
+const ROWS = [0, 1, 2, 3, 4, 5];
+const ticks = Array.from({ length: 401 }, (_, i) => i / 400);
+
+test('the spec draws its empty rows from window to window, all of them by the end', () => {
+  const drawn = (spec, name, row) => worked(declared('.pipe-window:not(.pipe-window--waves) .pipe-row::after', '--drawn'), {
+    '--rail': worked(declared(`.pipe-window--${name}`, '--rail'), { '--spec': spec }), '--row-i': row,
+  });
+  const places = ['spec', 'code', 'audit'].flatMap((name) => ROWS.map((row) => [name, row]));
+  let before = places.map(() => 0);
+  for (const spec of ticks) {
+    const now = places.map(([name, row]) => drawn(spec, name, row));
+    now.forEach((v, i) => {
+      const [name, row] = places[i];
+      assert.ok(v >= before[i] && v >= 0 && v <= 1, `row ${row} of the ${name} goes back at ${spec}`);
+      if (row > 0) assert.ok(v <= now[i - 1], `row ${row} of the ${name} comes before the one above it at ${spec}`);
+      if (i >= 6 && v > 0) assert.equal(now[i - 6], 1, `row ${row} of the ${name} starts before the one at its left is done, at ${spec}`);
+    });
+    if (spec === 0) assert.deepEqual(now, places.map(() => 0), 'nothing drawn at the start');
+    if (spec === 1) near(now, places.map(() => 1), 'all drawn at the end');
+    before = now;
+  }
+});
+
+test('the code fills all rows at a time, each a little after the one above; the audit fills them one by one', () => {
+  const filled = (name, value, row) => worked(declared(`.pipe-window--${name} .pipe-row`, '--filled'), { [`--${name}`]: value, '--row-i': row });
+  let before = ROWS.map(() => 0);
+  for (const code of ticks) {
+    const now = ROWS.map((row) => filled('code', code, row));
+    now.forEach((v, row) => {
+      assert.ok(v >= before[row] && v <= 1, `row ${row} empties at ${code}`);
+      if (row > 0) assert.ok(v <= now[row - 1] && now[row - 1] - v <= 0.13, `row ${row} is ${now[row - 1] - v} behind the one above at ${code}`);
+    });
+    if (code === 0) assert.deepEqual(now, ROWS.map(() => 0), 'the code starts from empty rows');
+    if (code === 1) near(now, ROWS.map(() => 1), 'the code fills every row');
+    before = now;
+  }
+  for (const audit of ticks) {
+    const now = ROWS.map((row) => filled('audit', audit, row));
+    near(now, ROWS.map((row) => Math.min(1, Math.max(0, 6 * audit - row))), `the audit at ${audit}`);
+    // The check, and the verdict in the last row, come once most of the row is there to hold them.
+    for (const [selector, property] of [['.pipe-check', 'transform'], ['.pipe-verdict', 'opacity']]) {
+      const value = declared(selector, property);
+      const shown = now.map((v) => worked(/scale\((.*)\)$/.exec(value)?.[1] ?? value, { '--filled': v }));
+      shown.forEach((v, row) => {
+        if (now[row] < 0.75) assert.equal(v, 0, `${selector} shows with ${now[row]} of row ${row}`);
+        if (now[row] === 1) assert.equal(v, 1, `${selector} is whole when row ${row} is`);
+      });
+    }
+  }
+});
+
+test('what is drawn of a row is what its number says, and at rest, with no script, everything is done', () => {
+  for (const [selector, name] of [['.pipe-window:not(.pipe-window--waves) .pipe-row::after', '--drawn'], ['.pipe-window:not(.pipe-window--spec) .pipe-row::before', '--filled']]) {
+    const [top, right, bottom, left] = /^(\S+) calc\((.*)\) (\S+) (\S+)$/.exec(declared(selector, 'inset')).slice(1);
+    assert.deepEqual([top, bottom, left], ['0', '0', '0'], `${selector} starts at the left and takes the whole height`);
+    for (const v of [0, 0.3, 1]) {
+      assert.ok(Math.abs(worked(right.replace('100%', '100'), { [name]: v }) - 100 * (1 - v)) < 1e-9, `${selector} at ${v}`);
+      assert.equal(worked(declared(selector, 'opacity'), { [name]: v }), v === 0 ? 0 : 1, `${selector}: no sliver when there is nothing, and solid as soon as there is`);
+    }
+  }
+  for (const part of ['--spec', '--code', '--audit']) {
+    assert.equal(declared('.pipe-band', part), '1', `${part} at rest`);
+    // Registered, so the browser eases the number between two scroll positions, and worth 1 on its own.
+    assert.match(howStyle, new RegExp(`@property ${part} \\{ syntax: '<number>'; inherits: true; initial-value: 1; \\}`));
+    assert.match(declared('.pipe-band', 'transition'), new RegExp(`(^|, )${part} var\\(--d-3\\)`), `${part} is eased`);
+  }
+  // The waves are the canvas; until it draws, and without it, the CSS has straight bands there, from the edge of the screen.
+  assert.equal(declared('.pipe-window.pipe-window--waves .pipe-row::before', 'left'), '-100vw');
+  assert.equal(declared('.pipe-window.pipe-window--waves[data-bands-on] .pipe-row::before', 'content'), 'none');
+  // The rows have the colour of the waves, and the verdict the accent, with the ink that reads on it.
+  assert.equal(declared('.pipe-window:not(.pipe-window--spec) .pipe-row::before', 'background'), `var(${/band: v\('(--[\w-]+)'\)/.exec(read('site/src/lib/bands.js'))[1]})`);
+  assert.equal(declared('.pipe-window--audit .pipe-row:last-child::before', 'background'), 'var(--accent)');
+  assert.equal(declared('.pipe-window--audit .pipe-row:last-child', 'color'), 'var(--accent-ink)');
+});
+
+test('each window sits over its step: the same four columns, starting at the same places', () => {
+  const wide = /@media \(min-width: 860px\) \{([\s\S]*?)\n  \}/.exec(howStyle)[1];
+  assert.equal(declared('.pipe-steps', 'grid-template-columns', wide), declared('.pipe-band', 'grid-template-columns'));
+  assert.equal(declared('.pipe-band', '--between', wide), declared('.pipe-steps', 'gap', howStyle.replace(wide, '')), 'the gap between two windows is the gap between two steps');
+  assert.equal(declared('.pipe-band', 'column-gap'), 'var(--between)');
+  // The windows then run on to the next one, to be as far from it as a row from the row below.
+  assert.equal(declared('.pipe-window:not(:last-child)', 'margin-right'), 'calc(var(--gap) - var(--between))');
+  assert.equal(declared('.pipe-window', 'row-gap'), 'var(--gap)');
+  // What is drawn under the text of a row stays in the band: without a layer of its own it would go under the page.
+  assert.equal(declared('.pipe-band', 'isolation'), 'isolate');
 });
 
 test('nothing in the three sections starts hidden: no hidden attribute and every step lit at rest', () => {
@@ -245,7 +363,7 @@ test('nothing in the three sections starts hidden: no hidden attribute and every
     assert.ok(!/display:\s*none/.test(style), `${name} hides something with display: none`);
   }
   const how = template(component('HowItWorks'));
-  assert.match(how, /data-active="true"/, 'steps and gates are lit at rest');
+  assert.match(how, /data-active="true"/, 'the steps are lit at rest');
 });
 
 test('the loop is a dark stage: the thesis struck on its second line, steps in sequence, a link to the details', () => {
@@ -394,10 +512,10 @@ test('where the scene pins, the stage and the track take the visible height (svh
 // the ruler stays; the caller then fires the resize.
 function fitHarness({ rest, restOff = rest, screen, matches, motion, looseAtStart, bandMin, bandMax, ruler }) {
   const attrs = new Set(looseAtStart ? ['data-scene-loose'] : []);
-  const node = () => ({ dataset: {}, hidden: false });
-  const gates = [node(), node(), node(), node()];
-  const steps = [node(), node(), node(), node()];
-  const end = node();
+  const steps = [0, 1, 2, 3].map(() => ({ dataset: {} }));
+  // What the scene says of each step: the waves are told how far into line they are, the CSS of the band the rest.
+  const told = {};
+  const waves = { goTo: (calm) => { told.calm = calm; } };
   const cssPinned = () => matches && motion && !attrs.has('data-scene-loose');
   const PAD = 32;
   const GAP = 24;
@@ -423,7 +541,8 @@ function fitHarness({ rest, restOff = rest, screen, matches, motion, looseAtStar
       return { top, bottom: top + height(), height: height() };
     },
   });
-  const band = Object.defineProperty(child(() => headHeight() + GAP, bandHeight), 'offsetHeight', { get: bandHeight });
+  const band = child(() => headHeight() + GAP, bandHeight);
+  band.style = { setProperty: (name, value) => { told[name] = Number(value); } };
   const stage = {
     get offsetHeight() { return stageHeight(); },
     children: [
@@ -434,13 +553,13 @@ function fitHarness({ rest, restOff = rest, screen, matches, motion, looseAtStar
     padding: { paddingTop: `${PAD}px`, paddingBottom: `${PAD}px` },
   };
   const track = { getBoundingClientRect: () => ({ top: trackTop(), height: trackHeight() }) };
-  const one = { '[data-scene-track]': track, '[data-scene-stage]': stage, '[data-scene-band]': band, '[data-scene-end]': end };
+  const one = { '[data-scene-track]': track, '[data-scene-stage]': stage, '[data-scene-band]': band };
   if (ruler !== undefined) {
     one['[data-scene-ruler]'] = { getBoundingClientRect: () => ({ top: 0, bottom: rulerHeight(), height: rulerHeight() }) };
   }
   const root = {
     querySelector: (selector) => one[selector] ?? null,
-    querySelectorAll: (selector) => (selector === '[data-gate]' ? gates : selector === '[data-step]' ? steps : []),
+    querySelectorAll: (selector) => (selector === '[data-step]' ? steps : []),
     hasAttribute: (name) => attrs.has(name),
     toggleAttribute: (name, force = !attrs.has(name)) => { if (force) attrs.add(name); else attrs.delete(name); return force; },
   };
@@ -470,7 +589,8 @@ function fitHarness({ rest, restOff = rest, screen, matches, motion, looseAtStar
     screen = value;
     define('innerHeight', value);
   };
-  return { root, steps, end, attrs, fire, changeMedia, setMatches, setScreen, restore, cssPinned, flow: { goTo() {} } };
+  const done = () => [told.calm, told['--spec'], told['--code'], told['--audit']];
+  return { root, steps, attrs, fire, changeMedia, setMatches, setScreen, restore, cssPinned, waves, done };
 }
 
 test('pinned only where the stage fits the screen: the measure gives the same answer pinned and loose, and never flips', async () => {
@@ -486,7 +606,7 @@ test('pinned only where the stage fits the screen: the measure gives the same an
           const where = `screen ${screen}, stage ${slack >= 0 ? '+' : ''}${slack} px, query ${matches}, motion ${motion}, loose at start ${looseAtStart}`;
           const h = fitHarness({ rest, screen, matches, motion, looseAtStart, bandMin: BAND_MIN, bandMax: BAND_MAX });
           try {
-            bindPipelineScene(h.root, h.flow);
+            bindPipelineScene(h.root, h.waves);
             const pinned = matches && motion && fits;
             for (const [type, p] of [['scroll', 0.4], ['resize', 0.4], ['scroll', 0.6], ['resize', 0.6], ['scroll', 0.1], ['change', 0.1], ['scroll', 0.4]]) {
               if (type === 'change') h.changeMedia();
@@ -497,7 +617,7 @@ test('pinned only where the stage fits the screen: the measure gives the same an
               const step = Math.min(3, Math.floor(4 * p));
               const expected = pinned ? [0, 1, 2, 3].map((i) => String(i === step)) : ['true', 'true', 'true', 'true'];
               assert.deepEqual(lit, expected, `steps after ${type} at ${p} (${where})`);
-              if (!pinned) assert.equal(h.end.hidden, false, `verdict shown loose (${where})`);
+              near(h.done(), pinned ? doneAt(p) : ALL_DONE, `how far after ${type} at ${p} (${where})`);
             }
           } finally {
             h.restore();
@@ -509,14 +629,14 @@ test('pinned only where the stage fits the screen: the measure gives the same an
 });
 
 // The query changes with the page open (the reduced motion preference turned on or off, or the
-// screen crossing the query): the scene measures again, and the loose mark, the lit steps and the
-// verdict are the ones of a page opened already in the new state. The content is laid out
+// screen crossing the query): the scene measures again, and the loose mark, the lit steps and how far
+// each one is are the ones of a page opened already in the new state. The content is laid out
 // differently under the query and without it, so the measure before the change says nothing about
 // the one after.
 test('a media change with the page open measures again: the scene is what a page opened in that state shows', async () => {
   const { bindPipelineScene, BAND_MIN, BAND_MAX } = await import('../site/src/lib/pipeline-scene.js');
   const restFor = (screen, fits) => screen - BAND_MIN + (fits ? -120 : 120);
-  const view = (h) => ({ loose: h.attrs.has('data-scene-loose'), lit: h.steps.map((s) => s.dataset.active), verdict: !h.end.hidden });
+  const view = (h) => ({ loose: h.attrs.has('data-scene-loose'), lit: h.steps.map((s) => s.dataset.active), done: h.done() });
   let cases = 0;
   for (const screen of [700, 900, 1080]) {
     for (const fitsBefore of [true, false]) {
@@ -531,7 +651,7 @@ test('a media change with the page open measures again: the scene is what a page
             const h = fitHarness({ ...common, matches: !turnsOn, looseAtStart: false });
             let changed;
             try {
-              bindPipelineScene(h.root, h.flow);
+              bindPipelineScene(h.root, h.waves);
               h.fire('scroll', p);
               assert.equal(h.attrs.has('data-scene-loose'), !fitsBefore, `loose mark before the change (${where})`);
               h.setMatches(turnsOn);
@@ -543,7 +663,7 @@ test('a media change with the page open measures again: the scene is what a page
             const fresh = fitHarness({ ...common, matches: turnsOn, looseAtStart: false });
             let opened;
             try {
-              bindPipelineScene(fresh.root, fresh.flow);
+              bindPipelineScene(fresh.root, fresh.waves);
               fresh.fire('scroll', p);
               opened = view(fresh);
             } finally {
@@ -584,7 +704,7 @@ test('the measure compares the content with the smaller of the ruler and innerHe
           const where = `innerHeight ${screen}, ruler ${name} (${ruler}), content ${content} (${slack >= 0 ? '+' : ''}${slack} px), loose at start ${looseAtStart}`;
           const h = fitHarness({ rest: small - BAND_MIN + slack, screen, ruler, matches: true, motion: true, looseAtStart, bandMin: BAND_MIN, bandMax: BAND_MAX });
           try {
-            bindPipelineScene(h.root, h.flow);
+            bindPipelineScene(h.root, h.waves);
             for (const [type, p] of [['scroll', 0.4], ['resize', 0.4], ['scroll', 0.6], ['change', 0.6], ['scroll', 0.1]]) {
               if (type === 'change') h.changeMedia();
               else h.fire(type, p);
@@ -592,7 +712,7 @@ test('the measure compares the content with the smaller of the ruler and innerHe
               const step = Math.min(3, Math.floor(4 * p));
               const expected = fits ? [0, 1, 2, 3].map((i) => String(i === step)) : ['true', 'true', 'true', 'true'];
               assert.deepEqual(h.steps.map((s) => s.dataset.active), expected, `steps after ${type} at ${p} (${where})`);
-              if (!fits) assert.equal(h.end.hidden, false, `verdict shown loose (${where})`);
+              near(h.done(), fits ? doneAt(p) : ALL_DONE, `how far after ${type} at ${p} (${where})`);
             }
           } finally {
             h.restore();
@@ -612,7 +732,7 @@ test('the measure compares the content with the smaller of the ruler and innerHe
 // of the measure does not move, so the loose mark and the lit steps stay as they were.
 test('with the ruler still, innerHeight going up and down does not flip the scene', async () => {
   const { bindPipelineScene, BAND_MIN, BAND_MAX } = await import('../site/src/lib/pipeline-scene.js');
-  const view = (h) => ({ loose: h.attrs.has('data-scene-loose'), lit: h.steps.map((s) => s.dataset.active), verdict: !h.end.hidden });
+  const view = (h) => ({ loose: h.attrs.has('data-scene-loose'), lit: h.steps.map((s) => s.dataset.active), done: h.done() });
   let cases = 0;
   for (const ruler of [660, 900, 1248]) {
     const walks = [
@@ -627,7 +747,7 @@ test('with the ruler still, innerHeight going up and down does not flip the scen
             const where = `ruler ${ruler}, innerHeight ${walk.join(' > ')}, content ${slack >= 0 ? '+' : ''}${slack} px over the ruler, loose at start ${looseAtStart}, at ${p}`;
             const h = fitHarness({ rest: ruler - BAND_MIN + slack, screen: walk[0], ruler, matches: true, motion: true, looseAtStart, bandMin: BAND_MIN, bandMax: BAND_MAX });
             try {
-              bindPipelineScene(h.root, h.flow);
+              bindPipelineScene(h.root, h.waves);
               h.fire('scroll', p);
               const first = view(h);
               assert.equal(first.loose, !fits, `loose mark at load (${where})`);

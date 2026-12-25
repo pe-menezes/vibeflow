@@ -32,30 +32,28 @@ function generator(seed) {
 // band, steps) and padding fit a screen as tall as the stage, as on a desktop where the scene pins.
 // Without the band the script skips that measure, a path the page never takes.
 function sceneHarness({ matches, motion, trackHeight = 3300, stageHeight = 1000 }) {
-  const node = () => ({ dataset: {}, hidden: false });
-  const gates = [node(), node(), node(), node()];
-  const steps = [node(), node(), node(), node()];
-  const end = node();
+  const steps = [0, 1, 2, 3].map(() => ({ dataset: {} }));
   let top = 0;
   const track = { getBoundingClientRect: () => ({ top, height: trackHeight }) };
   const PAD = 40;
   const box = (from, height) => ({ getBoundingClientRect: () => ({ top: PAD + from, bottom: PAD + from + height, height }) });
-  const band = box(240, 300);
+  // What the page is told: the numbers the CSS of the band draws from, and how far into line the waves are.
+  const told = {};
+  const band = { ...box(240, 300), style: { setProperty: (name, value) => { told[name] = Number(value); } } };
+  const waves = { goTo: (calm) => { told.calm = calm; } };
   const stage = {
     offsetHeight: stageHeight,
     children: [box(0, 200), band, box(580, 200)],
     padding: { paddingTop: `${PAD}px`, paddingBottom: `${PAD}px` },
   };
   const attrs = new Set();
-  const one = { '[data-scene-track]': track, '[data-scene-stage]': stage, '[data-scene-band]': band, '[data-scene-end]': end };
+  const one = { '[data-scene-track]': track, '[data-scene-stage]': stage, '[data-scene-band]': band };
   const root = {
     querySelector: (selector) => one[selector] ?? null,
-    querySelectorAll: (selector) => (selector === '[data-gate]' ? gates : selector === '[data-step]' ? steps : []),
+    querySelectorAll: (selector) => (selector === '[data-step]' ? steps : []),
     hasAttribute: (name) => attrs.has(name),
     toggleAttribute: (name, force = !attrs.has(name)) => { if (force) attrs.add(name); else attrs.delete(name); return force; },
   };
-  const fronts = [];
-  const flow = { goTo: (front) => fronts.push(front) };
   const listeners = {};
   const media = { matches, listeners: [] };
   const saved = {
@@ -85,37 +83,44 @@ function sceneHarness({ matches, motion, trackHeight = 3300, stageHeight = 1000 
     media.matches = value;
     for (const f of media.listeners) f();
   };
-  const lit = (list) => list.map((n) => n.dataset.active);
-  return { root, flow, fronts, gates, steps, end, scrollTo, changeMedia, restore, lit };
+  const lit = () => steps.map((n) => n.dataset.active);
+  return { root, waves, told, scrollTo, changeMedia, restore, lit };
+}
+
+// How far each step is at progress p of the pinned scene: from nothing to done in the first 86% of
+// its quarter, and at rest from there on. Everything done is what a reader with no scene gets.
+const doneAt = (p) => {
+  const [calm, spec, code, audit] = [0, 1, 2, 3].map((i) => Math.min(1, Math.max(0, (4 * Math.min(1, Math.max(0, p)) - i) / 0.86)));
+  return { calm, '--spec': spec, '--code': code, '--audit': audit };
+};
+const ALL_DONE = { calm: 1, '--spec': 1, '--code': 1, '--audit': 1 };
+function same(told, expected, where) {
+  assert.deepEqual(Object.keys(told).sort(), Object.keys(expected).sort(), `what the page is told ${where}`);
+  for (const [name, value] of Object.entries(expected)) assert.ok(Math.abs(told[name] - value) < 1e-4, `${name} ${where}: ${told[name]}, expected ${value}`);
 }
 
 // Contract: on a wide, tall screen with motion allowed, the scroll drives the scene in the page:
 // at progress p (the share of the track scrolled past the pinned stage) the step lit is the
-// floor of 4p (capped at 3) and only it, the gates are lit up to it, the verdict shows only past
-// 0.93, the flow front handed to the canvas is flowFront(p) of src/lib/flow.js, and all of it
-// follows the scroll back when the reader scrolls up.
-// Breaks when: the scroll listener is dropped, the steps get the gates' state (all lit up to the
-// current one), the verdict's `hidden` is inverted, the canvas is not told the front, the progress
-// is measured without the stage height, or the pin ignores the media query or the motion class.
-// Not covered by: test/site-pipeline.test.mjs exercises only the pure sceneState(); nothing runs
-// bindPipelineScene(), the one part that writes to the page, and every mutant of it listed above
-// survives the implementer's tests (measured by the audit on a scratch copy).
-test('pipeline scene: the scroll lights one step per quarter, gates up to it and the verdict at the end, and follows the scroll back', async () => {
-  const { bindPipelineScene, ARRIVAL } = await import('../../site/src/lib/pipeline-scene.js');
-  const { flowFront } = await import('../../site/src/lib/flow.js');
+// floor of 4p (capped at 3) and only it; the waves of the first window are told how far into line
+// they are and the CSS of the band gets --spec, --code and --audit, each going from 0 to 1 in its
+// own quarter; and all of it follows the scroll back when the reader scrolls up.
+// Breaks when: the scroll listener is dropped, the steps are lit up to the current one, a number
+// goes to the page under another name or in another's place, the waves are not told, the progress is
+// measured without the stage height, or the pin ignores the media query or the motion class.
+// Not covered by: test/site-pipeline.test.mjs checks what the page is told at three scroll
+// positions, going up and down once; here it is told at 240, up and then back.
+test('pipeline scene: the scroll lights one step per quarter, takes each one from nothing to done, and follows the scroll back', async () => {
+  const { bindPipelineScene } = await import('../../site/src/lib/pipeline-scene.js');
   const h = sceneHarness({ matches: true, motion: true });
   try {
-    bindPipelineScene(h.root, h.flow);
+    bindPipelineScene(h.root, h.waves);
     const r = generator(5);
     const up = Array.from({ length: 120 }, () => -0.1 + 1.2 * r()).sort((a, b) => a - b);
     for (const p of [...up, ...[...up].reverse()]) {
       h.scrollTo(p);
-      const q = Math.min(1, Math.max(0, p));
-      const step = Math.min(3, Math.floor(4 * q));
-      assert.deepEqual(h.lit(h.steps), [0, 1, 2, 3].map((i) => String(i === step)), `steps at ${p}`);
-      assert.deepEqual(h.lit(h.gates), [0, 1, 2, 3].map((i) => String(i <= step)), `gates at ${p}`);
-      assert.equal(h.end.hidden, !(q > ARRIVAL), `verdict hidden at ${p}`);
-      assert.ok(Math.abs(h.fronts.at(-1) - flowFront(q)) < 1e-9, `front ${h.fronts.at(-1)} at ${p}, expected ${flowFront(q)}`);
+      const step = Math.min(3, Math.floor(4 * Math.min(1, Math.max(0, p))));
+      assert.deepEqual(h.lit(), [0, 1, 2, 3].map((i) => String(i === step)), `steps at ${p}`);
+      same(h.told, doneAt(p), `at ${p}`);
     }
   } finally {
     h.restore();
@@ -124,26 +129,23 @@ test('pipeline scene: the scroll lights one step per quarter, gates up to it and
 
 // Contract: wherever the scene does not pin (the media query fails: narrow or short screen, or
 // reduced motion; or the script that sets html.motion-ok did not run) the section reads as a
-// normal one at any scroll: four steps and four gates lit, the verdict shown, the flow drawn past
-// the last gate; and a media change while the page is open (rotating a tablet, turning on reduced
-// motion) puts the scene back to that state.
+// normal one at any scroll: four steps lit and everything done, down to the verdict; and a media
+// change while the page is open (rotating a tablet, turning on reduced motion) puts the scene back
+// to that state.
 // Breaks when: the pin check keeps only one of its two conditions, or the media listener is lost,
 // leaving a narrow or reduced-motion reader with three dimmed steps and no verdict.
 // Not covered by: the implementer's tests check sceneState(p, false) but never what decides
 // `pinned`, nor the media listener.
-test('pipeline scene: unpinned, at any scroll everything is lit and the verdict shows; a media change unpins a pinned scene', async () => {
+test('pipeline scene: unpinned, at any scroll everything is lit and done; a media change unpins a pinned scene', async () => {
   const { bindPipelineScene } = await import('../../site/src/lib/pipeline-scene.js');
-  const { FRONT_STOPS } = await import('../../site/src/lib/flow.js');
   for (const [matches, motion] of [[false, true], [true, false], [false, false]]) {
     const h = sceneHarness({ matches, motion });
     try {
-      bindPipelineScene(h.root, h.flow);
+      bindPipelineScene(h.root, h.waves);
       for (const p of [0, 0.2, 0.45, 0.7, 0.9, 1]) {
         h.scrollTo(p);
-        assert.deepEqual(h.lit(h.steps), ['true', 'true', 'true', 'true'], `steps at ${p} (query ${matches}, motion ${motion})`);
-        assert.deepEqual(h.lit(h.gates), ['true', 'true', 'true', 'true'], `gates at ${p} (query ${matches}, motion ${motion})`);
-        assert.equal(h.end.hidden, false, `verdict at ${p} (query ${matches}, motion ${motion})`);
-        assert.ok(h.fronts.at(-1) > FRONT_STOPS[3], `front past the last gate at ${p}`);
+        assert.deepEqual(h.lit(), ['true', 'true', 'true', 'true'], `steps at ${p} (query ${matches}, motion ${motion})`);
+        same(h.told, ALL_DONE, `at ${p} (query ${matches}, motion ${motion})`);
       }
     } finally {
       h.restore();
@@ -151,12 +153,13 @@ test('pipeline scene: unpinned, at any scroll everything is lit and the verdict 
   }
   const h = sceneHarness({ matches: true, motion: true });
   try {
-    bindPipelineScene(h.root, h.flow);
+    bindPipelineScene(h.root, h.waves);
     h.scrollTo(0.4);
-    assert.deepEqual(h.lit(h.steps), ['false', 'true', 'false', 'false'], 'pinned before the media change');
+    assert.deepEqual(h.lit(), ['false', 'true', 'false', 'false'], 'pinned before the media change');
+    same(h.told, doneAt(0.4), 'before the media change');
     h.changeMedia(false);
-    assert.deepEqual(h.lit(h.steps), ['true', 'true', 'true', 'true'], 'unpinned after the media change');
-    assert.equal(h.end.hidden, false, 'verdict shown after the media change');
+    assert.deepEqual(h.lit(), ['true', 'true', 'true', 'true'], 'unpinned after the media change');
+    same(h.told, ALL_DONE, 'after the media change');
   } finally {
     h.restore();
   }
@@ -164,7 +167,7 @@ test('pipeline scene: unpinned, at any scroll everything is lit and the verdict 
 
 // Contract: the scene pins only while its stage fits the screen, and that answer follows the
 // screen on every resize, both ways: a window made shorter than the stage lets the scene go (four
-// steps lit, the verdict shown), and made tall enough again it pins again, with one step lit,
+// steps lit, all done), and made tall enough again it pins again, with one step lit,
 // always the answer a page opened at that size gets.
 // Breaks when: the resize listener only redraws (update) and no longer measures (refit), or the
 // measure is taken once at load and cached, so a window shrunk below the stage stays pinned with
@@ -194,25 +197,22 @@ test('pipeline scene: the pin follows the screen height on every resize, both wa
   const box = (from, height) => ({
     getBoundingClientRect: () => ({ top: contentTop() + from(), bottom: contentTop() + from() + height(), height: height() }),
   });
-  const band = box(() => HEAD + GAP, bandHeight);
+  const told = {};
+  const band = { ...box(() => HEAD + GAP, bandHeight), style: { setProperty: (name, value) => { told[name] = Number(value); } } };
   const stage = {
     get offsetHeight() { return stageHeight(); },
     children: [box(() => 0, () => HEAD), band, box(() => HEAD + GAP + bandHeight() + GAP, () => STEPS)],
     padding: { paddingTop: `${PAD}px`, paddingBottom: `${PAD}px` },
   };
-  const node = () => ({ dataset: {}, hidden: false });
-  const gates = [node(), node(), node(), node()];
-  const steps = [node(), node(), node(), node()];
-  const end = node();
+  const steps = [0, 1, 2, 3].map(() => ({ dataset: {} }));
   const one = {
     '[data-scene-track]': { getBoundingClientRect: () => ({ top: trackTop(), height: trackHeight() }) },
     '[data-scene-stage]': stage,
     '[data-scene-band]': band,
-    '[data-scene-end]': end,
   };
   const root = {
     querySelector: (selector) => one[selector] ?? null,
-    querySelectorAll: (selector) => (selector === '[data-gate]' ? gates : selector === '[data-step]' ? steps : []),
+    querySelectorAll: (selector) => (selector === '[data-step]' ? steps : []),
     hasAttribute: (name) => attrs.has(name),
     toggleAttribute: (name, force = !attrs.has(name)) => { if (force) attrs.add(name); else attrs.delete(name); return force; },
   };
@@ -226,7 +226,7 @@ test('pipeline scene: the pin follows the screen height on every resize, both wa
   define('getComputedStyle', (el) => el.padding ?? { paddingTop: '0px', paddingBottom: '0px' });
   define('innerHeight', screen);
   try {
-    bindPipelineScene(root, { goTo() {} });
+    bindPipelineScene(root, { goTo: (calm) => { told.calm = calm; } });
     assert.equal(attrs.has('data-scene-loose'), false, `pinned at load on a screen of ${screen} px (the stage needs ${need})`);
     const r = generator(17);
     const around = [-60, -9, -1, 0, 1, 9, 60];
@@ -240,7 +240,7 @@ test('pipeline scene: the pin follows the screen height on every resize, both wa
       assert.equal(attrs.has('data-scene-loose'), !fits, `loose mark after the resize (${where})`);
       const lit = steps.map((s) => s.dataset.active);
       assert.deepEqual(lit, fits ? ['false', 'true', 'false', 'false'] : ['true', 'true', 'true', 'true'], `steps after the resize (${where})`);
-      if (!fits) assert.equal(end.hidden, false, `verdict shown loose (${where})`);
+      same(told, fits ? doneAt(0.4) : ALL_DONE, `after the resize (${where})`);
     }
   } finally {
     for (const [name, descriptor] of Object.entries(saved)) {
@@ -296,7 +296,8 @@ test('pipeline scene: the ruler is read at every measure, so the pin follows the
     const box = (from, height) => ({
       getBoundingClientRect: () => ({ top: contentTop() + from(), bottom: contentTop() + from() + height(), height: height() }),
     });
-    const band = box(() => HEAD + GAP, bandHeight);
+    const told = {};
+    const band = { ...box(() => HEAD + GAP, bandHeight), style: { setProperty: (name, value) => { told[name] = Number(value); } } };
     const stage = {
       get offsetHeight() { return stageHeight(); },
       children: [box(() => 0, () => HEAD), band, box(() => HEAD + GAP + bandHeight() + GAP, () => STEPS)],
@@ -306,20 +307,16 @@ test('pipeline scene: the ruler is read at every measure, so the pin follows the
     // outside it, whether or not the scene is loose.
     const rulerHeight = () => (matches ? visible : 0);
     const ruler = { getBoundingClientRect: () => ({ top: 0, bottom: rulerHeight(), height: rulerHeight() }) };
-    const node = () => ({ dataset: {}, hidden: false });
-    const gates = [node(), node(), node(), node()];
-    const steps = [node(), node(), node(), node()];
-    const end = node();
+    const steps = [0, 1, 2, 3].map(() => ({ dataset: {} }));
     const one = {
       '[data-scene-track]': { getBoundingClientRect: () => ({ top: trackTop(), height: trackHeight() }) },
       '[data-scene-stage]': stage,
       '[data-scene-band]': band,
       '[data-scene-ruler]': ruler,
-      '[data-scene-end]': end,
     };
     const root = {
       querySelector: (selector) => one[selector] ?? null,
-      querySelectorAll: (selector) => (selector === '[data-gate]' ? gates : selector === '[data-step]' ? steps : []),
+      querySelectorAll: (selector) => (selector === '[data-step]' ? steps : []),
       hasAttribute: (name) => attrs.has(name),
       toggleAttribute: (name, force = !attrs.has(name)) => { if (force) attrs.add(name); else attrs.delete(name); return force; },
     };
@@ -333,7 +330,7 @@ test('pipeline scene: the ruler is read at every measure, so the pin follows the
     define('getComputedStyle', (el) => el.padding ?? { paddingTop: '0px', paddingBottom: '0px' });
     define('innerHeight', inner);
     try {
-      bindPipelineScene(root, { goTo() {} });
+      bindPipelineScene(root, { goTo: (calm) => { told.calm = calm; } });
       walk.forEach(([nextMatches, nextVisible, nextInner], i) => {
         const queryChanged = nextMatches !== matches;
         [matches, visible, inner] = [nextMatches, nextVisible, nextInner];
@@ -348,7 +345,7 @@ test('pipeline scene: the ruler is read at every measure, so the pin follows the
         } else {
           assert.deepEqual(lit, ['true', 'true', 'true', 'true'], `steps, query off (${where})`);
         }
-        if (!pinnedByCss()) assert.equal(end.hidden, false, `verdict shown where the stage does not pin (${where})`);
+        same(told, pinnedByCss() ? doneAt(0.4) : ALL_DONE, where);
       });
     } finally {
       for (const [name, descriptor] of Object.entries(saved)) {
