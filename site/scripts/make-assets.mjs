@@ -13,10 +13,10 @@
 // sources, so a change to the hero copy, the mark or a colour token fails the suite until the
 // assets are generated again.
 //
-// Nothing is invented here: the copy comes from src/i18n/en.ts (the keys Hero.astro uses), the
+// Nothing is invented here: the copy comes from src/i18n/en.ts (the keys of the hero), the
 // colours from the design system tokens (violet accent), the fonts from public/fonts/, the mark
-// from public/favicon.svg and the lines from the pure functions of src/lib/flow.js, in the still
-// frame the hero draws with reduced motion (seed 7, time zero).
+// from public/favicon.svg and the lines from the pure functions of src/lib/flow.js, as the hero
+// drew them before the bands, standing still (seed 7, time zero).
 //
 // Chrome is needed only to take the screenshots. It is found through CHROME_PATH, which must exist
 // when set, or the usual macOS and Linux locations; a Chrome missing, failing, not finishing in
@@ -71,8 +71,8 @@ export function readMark(svg) {
   return found[1];
 }
 
-// The hero copy as Hero.astro shows it: the title with the term "spec-driven", the two notes, the
-// spec card and the verdict.
+// The copy of the share image, from the strings of the hero: the title with the term
+// "spec-driven", the two notes, the spec card and the verdict.
 export function heroContent(t) {
   const titleLines = t.heroTitle.split('\n').map((line) => {
     const found = /spec-driven/i.exec(line);

@@ -254,9 +254,9 @@ const SCALE = {
 function declarations(css, selector) {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const out = {};
-  for (const m of text.matchAll(/(^|\})\s*([^{}@]+?)\s*\{([^{}]*)\}/g)) {
-    if (m[2].trim() !== selector) continue;
-    for (const d of m[3].split(';')) {
+  for (const m of text.matchAll(/(?<=^|\})\s*([^{}@]+?)\s*\{([^{}]*)\}/g)) {
+    if (m[1].trim() !== selector) continue;
+    for (const d of m[2].split(';')) {
       const i = d.indexOf(':');
       if (i > 0) out[d.slice(0, i).trim()] = d.slice(i + 1).trim().replace(/\s+/g, ' ');
     }
@@ -284,13 +284,13 @@ test('global.css lifts the type scale one step, on :root, over the design system
   }
 });
 
-test('the hero call and the spec card list take the sizes of the approved mock-up', () => {
+test('the hero call and the rows of the bands take the sizes of the approved mock-ups', () => {
   const style = styleOf(component('Hero'));
   const lede = declarations(style, '.hero-lede');
   assert.equal(lede['font-size'], 'clamp(1.25rem, 2.1vw, 1.6rem)');
   assert.equal(lede['line-height'], '1.3');
   assert.equal(lede['max-width'], '22ch');
-  assert.equal(declarations(style, '.flow-spec__list')['font-size'], 'clamp(.95rem, 1.3vw, 1.05rem)');
+  assert.equal(declarations(style, '.bands-row')['font-size'], 'clamp(.94rem, 1.32vw, 1.06rem)');
 });
 
 test('no page links to the sections that left the home page', () => {
