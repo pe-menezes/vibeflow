@@ -228,7 +228,7 @@ Vibeflow stores its durable project context in one directory:
 ├── index.md
 ├── conventions.md
 ├── decisions.md
-├── rules.md       # optional, still kept by hand: what the product promises
+├── rules.md       # optional: what the product promises, approved by you
 ├── patterns/
 ├── prds/
 ├── specs/
@@ -255,8 +255,10 @@ keep the whole folder out with a `.vibeflow/` line in `.git/info/exclude`.
 `rules.md` is the rule book: an optional file with the rules the product
 promises, on only with the line `<!-- vibeflow:rules -->` in it. The loop kit has
 its format (`rule-book.md`) and a script that finds the rules a change reaches and
-checks the file against the code (`rule-book.mjs`). No workflow writes or enforces
-it yet.
+checks the file against the code (`rule-book.mjs`). `gen-spec` asks you to approve
+what a feature changes in it, in one list before the spec is saved, and `implement`
+writes what was approved and proven when the work ends. No workflow stops a change
+that breaks one of its rules yet.
 
 The knowledge base is what `analyze` writes (`index.md`, `conventions.md`,
 `decisions.md`, `patterns/`), signed by `.vibeflow/index.md`. When
