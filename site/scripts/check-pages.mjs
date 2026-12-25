@@ -37,6 +37,7 @@ const ORACLE_SECTIONS = [
   ['rule-report', 'Report'],
   ['when-to-use', 'Usage'],
   ['spec-lock', 'Lock'],
+  ['rule-book', 'Book'],
   ['reaudit-limit', 'Limit'],
 ];
 const PAGES = {
