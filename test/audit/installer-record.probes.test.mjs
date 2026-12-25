@@ -56,7 +56,7 @@ const USER_FILE = { copilot: '.github/workflows/ci.yml', cursor: '.cursor/rules/
 const PAPERS = ['prds/x.md', 'specs/x.md', 'audits/x-audit.md', 'reviews/x.diff'];
 const VIBEFLOW_GITIGNORE = [
   '# Vibeflow: the knowledge base is versioned; the papers of one feature are not.',
-  '/*', '!/.gitignore', '!/index.md', '!/conventions.md', '!/decisions.md', '!/patterns/', '!/hotfixes/', '!/loop/', '/loop/*', '!/loop/config.md', '!/install.json', '',
+  '/*', '!/.gitignore', '!/index.md', '!/conventions.md', '!/decisions.md', '!/rules.md', '!/patterns/', '!/hotfixes/', '!/loop/', '/loop/*', '!/loop/config.md', '!/install.json', '',
 ].join('\n');
 
 // ---- a server, a scratch CLI, a run

@@ -248,7 +248,7 @@ function git(workspace, project, ...args) {
 
 const VIBEFLOW_GITIGNORE = [
   '# Vibeflow: the knowledge base is versioned; the papers of one feature are not.',
-  '/*', '!/.gitignore', '!/index.md', '!/conventions.md', '!/decisions.md', '!/patterns/', '!/hotfixes/', '!/loop/', '/loop/*', '!/loop/config.md', '!/install.json', '',
+  '/*', '!/.gitignore', '!/index.md', '!/conventions.md', '!/decisions.md', '!/rules.md', '!/patterns/', '!/hotfixes/', '!/loop/', '/loop/*', '!/loop/config.md', '!/install.json', '',
 ].join('\n');
 
 async function withProject(run) {
