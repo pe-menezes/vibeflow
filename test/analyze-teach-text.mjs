@@ -7,6 +7,7 @@
 //
 //   analyze/scope.md            analyze `--scope <path>`
 //   analyze/satellite.md        analyze `--satellite <url>`
+//   analyze/rules.md            analyze `--rules [<area>]`
 //   analyze/architect-memory.md analyze Phase 5, when the host exposes an
 //                               architect memory directory (the shared skill
 //                               only: Cursor and Copilot have no such memory)
@@ -42,6 +43,7 @@ export const EDITIONS = {
 export const REFERENCES = {
   scope: 'analyze/scope.md',
   satellite: 'analyze/satellite.md',
+  rules: 'analyze/rules.md',
   architectMemory: 'analyze/architect-memory.md',
   import: 'teach/import.md',
 };
@@ -49,7 +51,7 @@ export const REFERENCES = {
 // The references each edition of a workflow reads, in the order it reads them.
 export function referencesOf(workflow, edition) {
   if (workflow === 'teach') return ['import'];
-  return edition === 'shared' ? ['scope', 'satellite', 'architectMemory'] : ['scope', 'satellite'];
+  return edition === 'shared' ? ['rules', 'satellite', 'scope', 'architectMemory'] : ['rules', 'satellite', 'scope'];
 }
 
 const readRepo = (path) => readFileSync(join(ROOT, path), 'utf8');
@@ -76,6 +78,7 @@ export function reference(key) {
 
 export const scopeMode = () => reference('scope');
 export const satelliteMode = () => reference('satellite');
+export const rulesMode = () => reference('rules');
 export const architectMemory = () => reference('architectMemory');
 export const teachImport = () => reference('import');
 

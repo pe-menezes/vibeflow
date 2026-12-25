@@ -39,7 +39,7 @@ checks.
 - A rule that before the change was `undecided` (the code does it and nobody
   promised it) or had `Broken:` (the code was known to miss it) is no promise to
   keep: it stops nothing, no pack or `## Preservation` carries it, and the report
-  or the reply names it.
+  or the reply names it. One that the user has promised since is a promise.
 
 The code is what gets fixed: the sentence, the `Limits:` and the test stay,
 and no `Broken:` is written to let a change through. A test may follow a name
@@ -58,9 +58,10 @@ or a call that the work changes, as long as it still checks the same.
 3. **The rule book.** Run `check --base` with the same base, in a re-audit the
    `Base:` of the first audit. Look for the user's decision, as above or in the body
    of the pull request, behind each rule it lists as changed or revoked: one that
-   leaves in the change that breaks it is not under REACHED. Of the new ones, only
-   those of this spec are compared with it. Outside the loop, `show` each rule that
-   the spec carries with `Approved:`, by its whole id, `<spec slug>.R<n>`.
+   leaves in the change that breaks it is not under REACHED. Of the ones it lists as
+   new or `promised` (`undecided` before), only those of this spec are compared with
+   it. Outside the loop, `show` each rule that the spec carries with `Approved:`, by
+   its whole id, `<spec slug>.R<n>`.
 
    In a linked worktree, a rule `newer there` changed in the main checkout after
    this copy was made, which is no finding. One `not here` or `not the same here`
@@ -74,7 +75,7 @@ or a call that the work changes, as long as it still checks the same.
    | a test changed so that it no longer proves its rule | `defect`, `proof` |
    | an approved rule that changed or left with no decision of the user, or one of this spec that entered with no `Approved:` there, or with other words than the spec approved and no later `Decision:` | `defect`, `implementation` |
    | a rule already broken before the work: where the feature branch left the default one, in a loop part and its re-audits; at the `Base:` of the first audit, in any other re-audit | `low` |
-   | new rules of no spec here, as one question to the user; a rule the spec approved that is not in the rule book; the rest of what `check` says | `low` |
+   | new or `promised` rules of no spec here, with their words, as one question to the user; a rule the spec approved that is not in the rule book; an `undecided` rule that the change made false and that still says the old; the rest of what `check` says | `low` |
 
    In a loop part, the ending writes the rule book, so what is not there yet is no
    finding.
@@ -109,9 +110,11 @@ or a call that the work changes, as long as it still checks the same.
    broken one is a failed attempt, as any broken `Preservation` property.
 3. **The rule book.** Take out a `Broken:` that the fix made false, or leave in it
    only the case that is still broken, and add the regression test to the rule's
-   `Proof:`. Nothing else in the file changes. Run `check --base` on it. The commit
-   instruction takes the file with the fix; where git ignores it, the report passes on
-   what the note of `check` says to do.
+   `Proof:`. In an `undecided` rule that the fix made false, write what the code does
+   now, without its old `Question:`. A rule whose words change here, `Broken:`
+   included, loses its `Checked:`. Nothing else in the file changes. Run `check --base`
+   on it. The commit instruction takes the file with the fix; where git ignores it, the
+   report passes on what the note of `check` says to do.
 4. **The report** names each rule reached, and how it ended.
 
 ## In quick and prompt-pack
