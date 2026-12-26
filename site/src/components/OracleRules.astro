@@ -19,10 +19,30 @@ const { lang } = Astro.props;
 const t = useTranslations(lang);
 const sections: Section[] = [
   {
+    id: 'behavior',
+    title: t.oraclePageBehaviorTitle,
+    text: t.oraclePageBehaviorText,
+    code: t.oraclePageBehaviorCode,
+  },
+  {
     id: 'rule-in-spec',
     title: t.oraclePageSpecTitle,
     text: t.oraclePageSpecText,
     code: t.oraclePageSpecCode,
+  },
+  {
+    id: 'rule-book',
+    title: t.oraclePageBookTitle,
+    text: t.oraclePageBookText,
+    code: t.oraclePageBookCode,
+    after: t.oraclePageBookNote,
+  },
+  {
+    id: 'rule-broken',
+    title: t.oraclePageBreakTitle,
+    text: t.oraclePageBreakText,
+    code: t.oraclePageBreakCode,
+    after: t.oraclePageBreakNote,
   },
   {
     id: 'oracle-test',
@@ -44,6 +64,11 @@ const sections: Section[] = [
     after: t.oraclePageReportNote,
   },
   {
+    id: 'existing-project',
+    title: t.oraclePageExistingTitle,
+    text: t.oraclePageExistingText,
+  },
+  {
     id: 'when-to-use',
     title: t.oraclePageUsageTitle,
     text: t.oraclePageUsageText,
@@ -52,11 +77,6 @@ const sections: Section[] = [
     id: 'spec-lock',
     title: t.oraclePageLockTitle,
     text: t.oraclePageLockText,
-  },
-  {
-    id: 'rule-book',
-    title: t.oraclePageBookTitle,
-    text: t.oraclePageBookText,
   },
   {
     id: 'reaudit-limit',

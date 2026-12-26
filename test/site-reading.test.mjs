@@ -84,6 +84,7 @@ const RUNNING = {
   Hero: {},
   HowItWorks: {
     '.pipe-step__desc': [BODY, 'the description of each pipeline step, a sentence'],
+    '.rule-step__desc': [UI, 'what happens to the rule in each step, in four narrow columns'],
   },
   Loop: {
     '.loop-step p': [BODY, 'the description of each of the five roles, a sentence'],
@@ -132,6 +133,11 @@ const OTHER = {
     '.pipe-row': ['clamp(.82rem, 1.32vw, 1.06rem)', 'the verdict in the last row of the band, at the size of the approved mock-up (literal size)'],
     '.pipe-step__cmd': [D3, 'a command name'],
     '.pipe-extra': [META, 'the line with the link to the commands page'],
+    '.rule-band': [UI, 'the name of a spec or of the rule, in its band'],
+    '.rule-band b': ['var(--fs-data)', 'the id of the rule, mono'],
+    '.rule-step__title': [D3, 'what happens to the rule in the step'],
+    '.rule-proof code': ['var(--fs-data)', 'what the step looks like in its file, mono'],
+    '.rule-foot span': [META, 'the note beside the link'],
   },
   Loop: {
     '.loop-title': ['clamp(2.4rem, 6.4vw, 5.2rem)', 'the display heading of the thesis (literal size)'],

@@ -8,8 +8,8 @@
 // * what left each home section is gone from its component: the hero chip and long description,
 //   the pipeline subtitle, step outputs and extra commands, the loop's link to its lists, the
 //   edition descriptions, answers, notes and closing line;
-// * the rules block has its own title and subtitle, four cards ending in a marked report, and
-//   the walkthrough link above the link to commands;
+// * the rules block has its own title and subtitle, the bands of the rule, four steps ending in the
+//   broken one, and the walkthrough link above the link to commands;
 // * an "@" inside a word of an install command is a break point unless a version follows it, and
 //   the copy button keeps the exact command;
 // * the Claude Code tabs open on the terminal one;
@@ -119,17 +119,17 @@ test('the pipeline keeps the oracle walkthrough and commands links below the ste
   }
   const rules = /<article\b[^>]*\bid="oracle-rules"[^>]*>([\s\S]*?)<\/article>/.exec(markup);
   assert.ok(rules, 'the original anchor still points to the rules block');
-  assert.match(rules[1], /^\s*<h3\b[^>]*>\{t\.oracleHomeTitle\}<\/h3>\s*<p\b[^>]*>\{t\.oracleHomeSubtitle\}<\/p>\s*<ol\b[^>]*>\s*\{ruleSteps\.map\(/);
-  assert.match(frontmatter(how), /\[t\.oracleHomeSpec, t\.oracleHomeTest, t\.oracleHomeAudit, t\.oracleHomeReport\]/, 'the four steps in order');
-  assert.match(rules[1], /<li\b[^>]*class:list=\{\['gx-cartao', 'pipe-rules__step', \{ 'pipe-rules__step--result': i === ruleSteps\.length - 1 \}\]\}/);
-  assert.match(rules[1], /<span\b[^>]*'gx-chip--marcado': i === ruleSteps\.length - 1[^>]*>\{i \+ 1\}<\/span>/);
+  assert.match(rules[1].replace(/<!--[\s\S]*?-->/g, ''), /^\s*<h3\b[^>]*>\{t\.oracleHomeTitle\}<\/h3>\s*<p\b[^>]*>\{t\.oracleHomeSubtitle\}<\/p>\s*<div class="rule-bands" role="img" aria-label=\{t\.oracleHomeFlowLabel\}>[\s\S]*?<\/div>\s*<ol\b[^>]*>\s*\{ruleSteps\.map\(/);
+  const stepKeys = [...frontmatter(how).matchAll(/\bt\.oracleHomeStep(\d)(\w+)/g)].map(([, n, part]) => n + part);
+  assert.deepEqual(stepKeys, [1, 2, 3, 4].flatMap((n) => ['Title', 'Desc', 'File', 'Proof'].map((part) => n + part)), 'the four steps in order');
+  assert.match(rules[1], /<li\b[^>]*class:list=\{\['rule-step', \{ 'rule-step--broken': i === ruleSteps\.length - 1 \}\]\}/);
   assert.doesNotMatch(rules[1], /<canvas\b/);
 
   const links = [...markup.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map((m) => m[0]);
   assert.equal(links.length, 2, 'two links in the section');
   assert.match(links[0], /href=\{`\/\$\{lang\}\/oracle-rules`\}[^>]*>\{t\.oracleHomeLink\}<\/a>/);
   assert.ok(rules[1].includes(links[0]), 'the walkthrough link is inside the rules block');
-  assert.ok(rules[1].indexOf(links[0]) > rules[1].indexOf('</ol>'), 'the walkthrough link follows the cards');
+  assert.ok(rules[1].indexOf(links[0]) > rules[1].indexOf('</ol>'), 'the walkthrough link follows the steps');
   assert.match(links[1], /href=\{`\/\$\{lang\}\/commands`\}[^>]*>\{t\.featSeeAll\}<\/a>/);
   assert.ok(markup.indexOf(links[1]) > rules.index + rules[0].length, 'the commands link stays below the rules block');
 });
