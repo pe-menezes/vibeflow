@@ -133,9 +133,11 @@ img {
   display: block;
 }
 
+/* No ligatures: a literal, such as a marker to copy or a flag, shows the characters it has. */
 code {
   font-family: var(--font-mono);
   font-size: 0.88em;
+  font-variant-ligatures: none;
 }
 
 :focus-visible {

@@ -47,6 +47,15 @@ const artifacts = [
     agent: t.anatomyDecisionsAgent,
     edit: t.anatomyDecisionsEdit,
   },
+  {
+    id: 'rules-md',
+    name: t.anatomyRulesName,
+    tagline: t.anatomyRulesTagline,
+    what: t.anatomyRulesWhat,
+    why: t.anatomyRulesWhy,
+    agent: t.anatomyRulesAgent,
+    edit: t.anatomyRulesEdit,
+  },
 ];
 
 const loopFolders = [
@@ -70,7 +79,7 @@ const patternsBullets = [
   t.anatomyVsPatternsBullet4,
 ];
 
-// The sections after the four artifacts; together with the artifacts they make the index.
+// The sections after the artifacts; together with the artifacts they make the index.
 const loopSection = { id: 'loop-folders', title: t.anatomyLoopTitle };
 const vsSection = { id: 'patterns-vs-conventions', title: t.anatomyVsTitle };
 const manualSection = { id: 'manual', title: t.anatomyCtaTitle };
@@ -440,8 +449,10 @@ const toc = [...artifacts.map((a) => ({ id: a.id, title: a.name })), loopSection
       align-items: baseline;
     }
   }
+  /* No ligatures: the text names markers such as <!-- vibeflow:rules -->, to be copied as they are. */
   .entry-def dd {
     max-width: var(--doc-measure);
+    font-variant-ligatures: none;
     color: var(--ink-3);
     line-height: 1.6;
   }

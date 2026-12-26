@@ -31,13 +31,16 @@ const fail = (msg) => problems.push(msg);
 
 const HEADER_IDS = ['header', 'hamburger', 'mobile-menu'];
 const ORACLE_SECTIONS = [
+  ['behavior', 'Behavior', true],
   ['rule-in-spec', 'Spec', true],
+  ['rule-book', 'Book', true],
+  ['rule-broken', 'Break', true],
   ['oracle-test', 'Test', true],
   ['mutation-check', 'Mutation', true],
   ['rule-report', 'Report'],
+  ['existing-project', 'Existing'],
   ['when-to-use', 'Usage'],
   ['spec-lock', 'Lock'],
-  ['rule-book', 'Book'],
   ['reaudit-limit', 'Limit'],
 ];
 const PAGES = {
