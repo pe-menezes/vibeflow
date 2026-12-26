@@ -8,8 +8,9 @@
 //   the audit a check on every row and, in the last one, the verdict, the only text of the band. The
 //   four steps are in the document, lit and not hidden, each with its name and description and no
 //   output line; the link to the commands page is there, and the old pipeline subtitle and extra
-//   commands line are not. The rules walkthrough has its own title, subtitle, four numbered cards
-//   with a marked result, and link above the commands link;
+//   commands line are not. The life of a rule has its own title and subtitle, the bands named by
+//   oracleHomeFlowLabel, four steps with what each one looks like in its file, the last one marked
+//   as broken, and its link and note above the commands link;
 // * the order of the sections: hero, pipeline, loop, editions, closing;
 // * the loop: a dark stage, the thesis with its second line struck, every step of today, none of
 //   the four operation lists (they live on the commands page), no link to them, and one link, to
@@ -107,27 +108,26 @@ function checkPipeline(html, lang, where) {
     fail(where + ': the pipeline must link to the oracle rules and commands pages, in that order');
   }
   const rules = /<article\b[^>]*\sid="oracle-rules"[^>]*>([\s\S]*?)<\/article>/.exec(body)?.[1] ?? '';
-  const opening = /^\s*<h3\b[^>]*>([\s\S]*?)<\/h3>\s*<p\b[^>]*>([\s\S]*?)<\/p>\s*<ol\b/.exec(rules);
+  const opening = /^\s*<h3\b[^>]*>([\s\S]*?)<\/h3>\s*<p\b[^>]*>([\s\S]*?)<\/p>\s*(<div\b[^>]*>)([\s\S]*?)<\/div>\s*<ol\b/.exec(rules.replace(/<!--[\s\S]*?-->/g, ''));
   if (!opening || plain(opening[1]) !== key('oracleHomeTitle') || plain(opening[2]) !== key('oracleHomeSubtitle')) {
-    fail(where + ': the rules block must open with its title and subtitle, before the cards');
+    fail(where + ': the rules block must open with its title and subtitle, before the bands and the steps');
   }
-  const list = /<ol\b[^>]*>([\s\S]*?)<\/ol>\s*<a\b/.exec(rules)?.[1] ?? '';
-  const cards = [...list.matchAll(/(<li\b[^>]*>)\s*(<span\b[^>]*>)(\d+)<\/span>\s*<p\b[^>]*>([\s\S]*?)<\/p>\s*<\/li>/g)];
-  const expectedSteps = ['oracleHomeSpec', 'oracleHomeTest', 'oracleHomeAudit', 'oracleHomeReport'].map(key);
-  if (cards.length !== expectedSteps.length || (list.match(/<li\b/g) ?? []).length !== expectedSteps.length) {
-    fail(where + ': the rules block must have four numbered cards followed by its link');
+  const ruleBands = [...(opening?.[4] ?? '').matchAll(/<span\b[^>]*>([\s\S]*?)<\/span>/g)].map((m) => plain(m[1]));
+  const expectedBands = [key('oracleHomeSpecOne'), key('oracleHomeSpecTwo'), `${key('oracleHomeRuleId')} ${key('oracleHomeRule')}`];
+  if (JSON.stringify(ruleBands) !== JSON.stringify(expectedBands)) fail(`${where}: the bands of the rule read ${JSON.stringify(ruleBands)}`);
+  if (attr(opening?.[3] ?? '', 'role') !== 'img' || attr(opening?.[3] ?? '', 'aria-label') !== key('oracleHomeFlowLabel')) {
+    fail(where + ': the bands of the rule are not an image named by oracleHomeFlowLabel');
   }
-  cards.forEach(([, card, chip, number, label], i) => {
-    const cardClasses = (attr(card, 'class') ?? '').split(/\s+/);
-    const chipClasses = (attr(chip, 'class') ?? '').split(/\s+/);
-    const result = i === expectedSteps.length - 1;
-    if (number !== String(i + 1) || plain(label) !== expectedSteps[i] || !cardClasses.includes('gx-cartao')) {
-      fail(`${where}: rules card ${i + 1} is out of order or missing its number, text or card style`);
-    }
-    if (cardClasses.includes('pipe-rules__step--result') !== result || chipClasses.includes('gx-chip--marcado') !== result) {
-      fail(`${where}: only the last rules card should have the result style`);
-    }
+  const list = /<ol\b[^>]*>([\s\S]*?)<\/ol>\s*<p\b/.exec(rules)?.[1] ?? '';
+  const ruleSteps = [...list.matchAll(/(<li\b[^>]*>)([\s\S]*?)<\/li>/g)];
+  if (ruleSteps.length !== 4) fail(where + ': the rules block must have four steps followed by its link');
+  ruleSteps.forEach(([, item, inside], i) => {
+    const expected = ['Title', 'Desc', 'File', 'Proof'].map((part) => key(`oracleHomeStep${i + 1}${part}`)).join('');
+    if (squash(plain(inside)) !== squash(expected)) fail(`${where}: step ${i + 1} of the rule reads "${plain(inside)}"`);
+    const broken = (attr(item, 'class') ?? '').split(/\s+/).includes('rule-step--broken');
+    if (broken !== (i === 3)) fail(`${where}: only the last step of the rule should be marked as broken`);
   });
+  if (!squash(plain(rules)).endsWith(squash(key('oracleHomeLink') + key('oracleHomeNote')))) fail(where + ': the rules block must end with its link and its note');
   const band = /<div[^>]*class="[^"]*\bpipe-band\b[^"]*"[^>]*>/.exec(body)?.[0] ?? '';
   if (attr(band, 'role') !== 'img') fail(`${where}: the pipeline band is not role="img"`);
   if (attr(band, 'aria-label') !== key('pipelineFlowLabel')) fail(`${where}: the pipeline band is not named by pipelineFlowLabel`);

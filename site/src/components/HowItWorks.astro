@@ -1,6 +1,7 @@
 ---
 import type { Locale } from '../i18n/utils';
 import { useTranslations } from '../i18n/utils';
+import InlineCode from './InlineCode.astro';
 
 interface Props {
   lang: Locale;
@@ -20,7 +21,13 @@ const steps = [
 // sentence of the audit output ("PASS").
 const rows = [0, 1, 2, 3, 4, 5];
 const verdict = t.heroQuickStart4Desc.split('.')[0];
-const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit, t.oracleHomeReport];
+// The life of a rule: what happens, and what it looks like in the file where it happens.
+const ruleSteps = [
+  { title: t.oracleHomeStep1Title, desc: t.oracleHomeStep1Desc, file: t.oracleHomeStep1File, proof: t.oracleHomeStep1Proof },
+  { title: t.oracleHomeStep2Title, desc: t.oracleHomeStep2Desc, file: t.oracleHomeStep2File, proof: t.oracleHomeStep2Proof },
+  { title: t.oracleHomeStep3Title, desc: t.oracleHomeStep3Desc, file: t.oracleHomeStep3File, proof: t.oracleHomeStep3Proof },
+  { title: t.oracleHomeStep4Title, desc: t.oracleHomeStep4Desc, file: t.oracleHomeStep4File, proof: t.oracleHomeStep4Proof },
+];
 ---
 
 <section class="pipe" id="how" data-pipeline-scene>
@@ -64,15 +71,25 @@ const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit, t.orac
   <article id="oracle-rules" class="container pipe-rules" aria-labelledby="oracle-rules-title">
     <h3 id="oracle-rules-title" class="section-title pipe-rules__title">{t.oracleHomeTitle}</h3>
     <p class="section-sub pipe-rules__subtitle">{t.oracleHomeSubtitle}</p>
-    <ol class="pipe-rules__steps" role="list">
+    <!-- The specs end where their work ends; the band of the rule runs under them, past the screen. -->
+    <div class="rule-bands" role="img" aria-label={t.oracleHomeFlowLabel}>
+      <span class="rule-band rule-band--one">{t.oracleHomeSpecOne}</span>
+      <span class="rule-band rule-band--two">{t.oracleHomeSpecTwo}</span>
+      <span class="rule-band rule-band--rule"><b>{t.oracleHomeRuleId}</b> {t.oracleHomeRule}</span>
+    </div>
+    <ol class="rule-steps" role="list">
       {ruleSteps.map((step, i) => (
-        <li class:list={['gx-cartao', 'pipe-rules__step', { 'pipe-rules__step--result': i === ruleSteps.length - 1 }]}>
-          <span class:list={['gx-chip', { 'gx-chip--marcado': i === ruleSteps.length - 1 }]} aria-hidden="true">{i + 1}</span>
-          <p>{step}</p>
+        <li class:list={['rule-step', { 'rule-step--broken': i === ruleSteps.length - 1 }]}>
+          <h4 class="rule-step__title">{step.title}</h4>
+          <p class="rule-step__desc">{step.desc}</p>
+          <p class="rule-proof"><span class="gx-rotulo">{step.file}</span><code>{step.proof}</code></p>
         </li>
       ))}
     </ol>
-    <a class="gx-link" href={`/${lang}/oracle-rules`}>{t.oracleHomeLink}</a>
+    <p class="rule-foot">
+      <a class="gx-link" href={`/${lang}/oracle-rules`}>{t.oracleHomeLink}</a>
+      <span><InlineCode text={t.oracleHomeNote} /></span>
+    </p>
   </article>
 
   <p class="container pipe-extra">
@@ -280,38 +297,138 @@ const ruleSteps = [t.oracleHomeSpec, t.oracleHomeTest, t.oracleHomeAudit, t.orac
     scroll-margin-top: var(--s-6);
   }
   .pipe-rules__title {
-    max-width: 30ch;
+    max-width: 24ch;
     margin-bottom: 0;
   }
   .pipe-rules__subtitle {
     margin-block: var(--s-3) 0;
   }
-  .pipe-rules__steps {
+
+  /* Two rows, in the columns of the steps below: the specs, one after the other, and the rule, that
+     passes both. What goes on leaves by the right edge of the screen. */
+  .rule-bands {
+    --gap: clamp(6px, 0.8vw, 11px);
     display: grid;
-    gap: var(--s-3);
-    margin-block: var(--s-5);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gap);
+    margin-top: clamp(28px, 4vw, 48px);
+    margin-right: calc(50% - 50vw);
+    forced-color-adjust: none;
+  }
+  .rule-band {
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    min-height: clamp(40px, 4vw, 52px);
+    padding: var(--s-2) clamp(12px, 1.4vw, 18px);
+    border-radius: var(--r-2);
+    background: var(--ink);
+    color: var(--bg);
+    font-size: var(--fs-ui);
+    line-height: 1.2;
+  }
+  .rule-band--one {
+    grid-column: span 2;
+  }
+  .rule-band--two,
+  .rule-band--rule {
+    border-radius: var(--r-2) 0 0 var(--r-2);
+  }
+  .rule-band--rule {
+    grid-column: 1 / -1;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 500;
+  }
+  .rule-band b {
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: var(--fs-data);
+    font-weight: 400;
+    opacity: 0.8;
+  }
+
+  .rule-steps {
+    display: grid;
+    gap: var(--s-6) var(--s-5);
+    margin-top: var(--s-5);
     padding: 0;
     list-style: none;
   }
-  .pipe-rules__step {
+  .rule-step {
+    display: grid;
+    align-content: start;
+    gap: var(--s-2);
+  }
+  .rule-step__title {
+    font-family: var(--font-display);
+    font-size: var(--fs-d3);
+    font-style: italic;
+    font-weight: 400;
+    line-height: 1.1;
+  }
+  .rule-step__desc {
+    color: var(--ink-2);
+    font-size: var(--fs-ui);
+    line-height: 1.5;
+  }
+  .rule-proof {
+    display: grid;
+    gap: var(--s-1);
+    align-content: start;
+    margin-top: var(--s-2);
+    padding: var(--s-3);
+    border-radius: var(--r-2);
+    background: var(--bg-alt);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .rule-proof code {
+    font-size: var(--fs-data);
+    overflow-wrap: break-word;
+  }
+  .rule-step--broken .rule-proof {
+    box-shadow: inset 0 0 0 1px var(--neg);
+  }
+  .rule-step--broken .rule-proof .gx-rotulo {
+    color: var(--neg);
+  }
+  .rule-foot {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--s-3);
-    padding: var(--s-3) var(--s-4);
-    line-height: 1.45;
+    gap: var(--s-2) var(--s-5);
+    margin-top: var(--s-6);
   }
-  .pipe-rules__step--result {
-    background: var(--accent-halo);
-    box-shadow: inset 0 0 0 1px var(--accent-edge);
+  .rule-foot span {
+    color: var(--ink-3);
+    font-size: var(--fs-meta);
   }
-  @media (min-width: 720px) {
-    .pipe-rules__steps {
+  @media (min-width: 640px) {
+    .rule-steps {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+  /* Four columns: each piece of the bands starts over its step. The last column of the bands also
+     has what is left to the edge of the screen. */
   @media (min-width: 980px) {
-    .pipe-rules__steps {
+    .rule-steps {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: auto auto 1fr;
+      row-gap: 0;
+    }
+    .rule-step {
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+      row-gap: var(--s-2);
+    }
+    .rule-bands {
+      --edge: calc((100vw - min(100vw, var(--w-page))) / 2 + 40px);
+      --col: calc((100% - var(--edge) - 3 * var(--s-5)) / 4);
+      grid-template-columns: calc(3 * (var(--col) + var(--s-5)) - var(--gap)) minmax(0, 1fr);
+    }
+    .rule-band--one {
+      grid-column: auto;
     }
   }
 
