@@ -198,7 +198,10 @@ test('the oracle rules walkthrough and home block have one translation for each 
     const lines = (value) => [value].flat();
     assert.equal(Array.isArray(en[key]), Array.isArray(pt[key]), key);
     assert.equal(lines(en[key]).length, lines(pt[key]).length, key);
-    for (const copy of [en, pt]) assert.ok(lines(copy[key]).every((line) => typeof line === 'string' && line.trim()), key);
+    // A code block may have a blank line between two filled ones; nothing else may be empty.
+    for (const copy of [en, pt]) {
+      assert.ok(lines(copy[key]).every((line, i, all) => typeof line === 'string' && (line.trim() || (i > 0 && i < all.length - 1))), key);
+    }
   }
 });
 
@@ -206,7 +209,7 @@ test('the oracle rules walkthrough shows both test outcomes under the diff and e
   const source = read(ORACLE);
   const template = markup(source);
   const ids = [...frontmatter(source).matchAll(/^\s{4}id: '([^']+)'/gm)].map(([, id]) => id);
-  assert.deepEqual(ids, ['rule-in-spec', 'oracle-test', 'mutation-check', 'rule-report', 'when-to-use', 'spec-lock', 'rule-book', 'reaudit-limit']);
+  assert.deepEqual(ids, ['behavior', 'rule-in-spec', 'rule-book', 'rule-broken', 'oracle-test', 'mutation-check', 'rule-report', 'existing-project', 'when-to-use', 'spec-lock', 'reaudit-limit']);
   assert.match(template, /<h1\b[^>]*>\{t\.oraclePageTitle\}<\/h1>\s*<p\b[^>]*>\{t\.oraclePageIntro\}<\/p>\s*<p\b[^>]*>\{t\.oraclePageExample\}<\/p>/);
   const comparison = /<\/pre>\}\s*\{id === 'mutation-check' && \(\s*<div class="oracle-comparison">([\s\S]*?)\n\s*\)\}/.exec(template)?.[1] ?? '';
   const cardCopy = [...comparison.matchAll(/\bt\.(oraclePage\w+)/g)].map(([, key]) => key);
@@ -224,7 +227,7 @@ test('the oracle rules walkthrough shows both test outcomes under the diff and e
 
   const [en, pt] = rulesLocales.map(rulesCopy);
   assert.deepEqual(en.oraclePageReportColumns, ['Rule', 'Test', 'Sabotage case', 'Mutants killed', 'Mutants survived']);
-  assert.equal(pt.oracleHomeTitle, 'Você aprova as regras. O Vibeflow prova que elas valem.');
+  assert.equal(pt.oracleHomeTitle, 'A spec acaba. O que você aprovou continua valendo.');
   for (const [lang, copy] of [['en', en], ['pt-br', pt]]) {
     assert.match(copy.oraclePageRuleTestResult, /\b4\b.*\b16\b/, lang);
     assert.match(copy.oraclePageReportNote, /(Rules section|seção Rules).*(pull request.*`--loop`|`--loop`.*pull request)/, lang);
@@ -407,7 +410,7 @@ test('the anatomy gives every section an anchor, and the index links to each one
   const src = read(ANATOMY);
   const ids = [...frontmatter(src).matchAll(/\bid: '([^']+)'/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'ids are unique');
-  assert.ok(ids.length >= 7, `four artifacts, the loop folders, the comparison and the manual: ${ids}`);
+  assert.ok(ids.length >= 8, `five artifacts, the loop folders, the comparison and the manual: ${ids}`);
   for (const id of ids) assert.match(id, /^[a-z][a-z0-9-]*$/, `${id} is a plain anchor`);
 });
 
