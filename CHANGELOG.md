@@ -1,5 +1,26 @@
 # Changelog
 
+### v1.31.1 (2026-12-26)
+
+Before `implement --loop` leaves a file out of a part, it asks the kit who uses that file. In most languages the answer was "nobody", whoever used it. Now it finds them in any language, and where it cannot tell it says so.
+
+**Fixed**
+
+- **`who-reads.mjs` finds who uses a file in any language** ([#101](https://github.com/pe-menezes/vibeflow/pull/101)): it looked only for the path of the file or its name with the extension, and most languages leave the extension out of an import (`from app.billing import ledger`, `import { total } from './ledger'`). Now it reads the import: over several lines, from a relative path, from a short path of the project (`@/billing/ledger`), by the name of a package of the repository, or by the folder of a file that speaks for it (`index`, `__init__`, `mod`). It also finds a short file name, such as `db.py`, which it used to skip, and takes a folder as the thing asked about.
+- **It no longer says "nobody" where it cannot tell** ([#101](https://github.com/pe-menezes/vibeflow/pull/101)): in some languages, such as Go, Swift, Java or C#, code uses a file without naming it. There it looks for what the file declares and marks those lines `maybe`, which exits 1, like a reader. When it finds no use at all, it shows up to five lines that only have the name of the file, marked `word`, and says which declared names it looked for. The loop's orchestrator reads both before it leaves the file out.
+- The path of the file comes first in the list, then the imports, and the files that do not fit in it are named. The import of another file with the same name stays out ([#101](https://github.com/pe-menezes/vibeflow/pull/101)).
+- A file with tens of thousands of names, a repository with `submodule.recurse` or `color.ui=always`, and a `CMakeLists.txt`, which is not prose, no longer change the answer ([#101](https://github.com/pe-menezes/vibeflow/pull/101)).
+
+The kit is one for every host: Claude Code, Codex and Hermes get it with the plugin, and Cursor, Copilot and OpenCode with `npx setup-vibeflow@latest --<edition> --force`.
+
+Measured on five real projects, one in Python, three in TypeScript and this repository in JavaScript, against the imports read from their code: of 11,764 imports, 1.31.0 found 489 and this version 11,763, 6 of them marked `maybe`. No line that 1.31.0 listed as a reader was lost, in 535 files of four of these projects and of a Swift one. On 240 files that no other imports, both give the same answer, "nobody" for 187, so the answer is still worth something. In that Swift app, 1.31.0 said "nobody" for 24 of its 31 source files, and this version for none. The other languages were checked on small projects, in `test/who-reads-any-language.test.mjs`.
+
+**Known limits**
+
+- It reads text, not the language: an import written in a way it does not know comes out as a `word` line, not as a reader.
+- It does not see what a framework loads by its folder (a route, a migration), nor a name put together while the program runs.
+- A line with the same file name in another folder still reads as a reader, as before.
+
 ### v1.31.0 (2026-12-25)
 
 In a project that already exists, `analyze --rules <area>` writes what one area of the product does today as rules of `.vibeflow/rules.md`, and brings you the points that only you can decide. The rules stop nothing until you say yes to their words. It never runs by itself, and it does not map a whole project.
