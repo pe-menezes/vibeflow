@@ -114,10 +114,11 @@ test('rows: an Ended before its Started, and a minute 60, are warnings and do no
   assert.deepEqual(report.warnings.map((w) => w.line).sort((a, b) => a - b), [8, 9]);
 });
 
-// Contract: a row-shaped line left in the Rounds section after the table is a warning, never a silent drop.
-// Breaks when: the table reader stops at the first line that does not start with "|" and looks no further.
-// Not covered by: the implementer's first fixtures had no blank line inside a table; the contract test added later uses another fixture (a prose line between rows). A fix that counts the row without a warning also fails this case, since that would be a guess.
-test('rows: a rounds row left after a blank line inside the Rounds section is a warning, never a silent drop', () => {
+// Contract: a rounds row after a blank line inside the Rounds section counts as any other, never a silent drop.
+// Breaks when: the table reader stops at the first line that does not start with "|".
+// Not covered by: the implementer's first fixtures had no blank line inside a table.
+// Changed on 2026-12-27: until then the row was a warning and stayed out of the numbers, because counting it was taken for a guess. In a real ledger the blank line came with a line the loop itself writes between two rows, and the row after it was a round.
+test('rows: a rounds row after a blank line inside the Rounds section is counted, never a silent drop', () => {
   const dir = mkdtempSync(join(tmpdir(), 'vibeflow-probe-loop-stats-'));
   try {
     const loopDir = join(dir, '.vibeflow/loop');
@@ -136,17 +137,18 @@ test('rows: a rounds row left after a blank line inside the Rounds section is a 
     const result = runScript('loop-stats.mjs', [dir, '--json'], hermeticEnv(dir));
     assert.equal(result.status, 0, result.out);
     const report = JSON.parse(result.stdout);
-    // line 9 is the re-audit row; whatever the script does with it, it may not vanish unreported
-    assert.ok(report.warnings.some((w) => w.line === 9), `row on line 9 dropped silently: ${JSON.stringify(report)}`);
+    // the re-audit row, on line 9, is what closes the part
+    assert.deepEqual(report.warnings, []);
+    assert.equal(partOf(report, 'f', '1').clockMinutes, 240, `row on line 9 dropped silently: ${JSON.stringify(report)}`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-// Contract: in a CRLF ledger, a row after a blank line is a warning and a row under the next heading is not read.
+// Contract: in a CRLF ledger, a row after a blank line counts and a row under the next heading is not read.
 // Breaks when: a trailing "\r" defeats the blank-line or the heading detection.
 // Not covered by: test/loop-stats.test.mjs, whose fixtures are all LF.
-test('rows: in a CRLF ledger, a row after a blank line is a warning and a row under the next heading is not read', () => {
+test('rows: in a CRLF ledger, a row after a blank line counts and a row under the next heading is not read', () => {
   const dir = mkdtempSync(join(tmpdir(), 'vibeflow-probe-loop-stats-'));
   try {
     const loopDir = join(dir, '.vibeflow/loop');
@@ -163,9 +165,9 @@ test('rows: in a CRLF ledger, a row after a blank line is a warning and a row un
     const result = runScript('loop-stats.mjs', [dir, '--json'], hermeticEnv(dir));
     assert.equal(result.status, 0, result.out);
     const report = JSON.parse(result.stdout);
-    assert.deepEqual(report.warnings.map((w) => w.line), [7], JSON.stringify(report.warnings));
+    assert.deepEqual(report.warnings, []);
     assert.deepEqual(report.parts.map((p) => p.part), ['1']);
-    assert.equal(partOf(report, 'f', '1').clockNote, 'no PASS yet');
+    assert.equal(partOf(report, 'f', '1').clockMinutes, 120);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
