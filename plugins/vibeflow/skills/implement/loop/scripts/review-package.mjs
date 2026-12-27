@@ -100,29 +100,134 @@ const knowledgeOf = (dir, untracked) => new Set(untracked.filter((path) => isKno
 const knowledgeLeftOut = (paths) => `Knowledge base left out: ${paths.size} untracked path(s) under .vibeflow/ (index.md, conventions.md, decisions.md, patterns/${paths.has(RULE_BOOK) ? ', rules.md' : ''}); they are the project's knowledge, not a change.`;
 // knowledge base paths: end
 
-// The same detector as check-briefing.mjs: a test keeps the two blocks identical.
-// The patterns are split so secret scanners do not flag this file.
+// secret detector: begin
+// The same block in check-briefing.mjs and review-package.mjs: a kit script imports only node:
+// modules, and a test keeps the two identical. It knows a secret by its format, by the name it is
+// set to and by its shape, so a brand or a language it never heard of does not hide one. The
+// patterns are split so secret scanners do not flag this file, and every repeat has a ceiling, so
+// a long line costs time in proportion to its length.
 const SECRET = new RegExp([
   'sk-' + 'proj-', 'sk-' + 'ant-', 'gh' + '[pousr]_[A-Za-z0-9]{20,}', 'github' + '_pat_',
   'AK' + 'IA[0-9A-Z]{16}', 'xox' + '[baprs]-[A-Za-z0-9-]{10,}',
   '-----BEGIN [A-Z ]*PRIVATE ' + 'KEY-----',
-  // A database URL with a password: at most 256 characters for the user and for the password, so a
-  // long line costs time in proportion to its length.
-  '(postgres(ql)?|mysql|mongodb(\\+srv)?|redis|amqp)://[^:\\s/]{1,256}:[^@\\s]{1,256}@',
   '[sr]k' + '_live_[A-Za-z0-9]{10,}', 'AI' + 'za[0-9A-Za-z_-]{35}',
+  // The address of a webhook: who has it can post.
+  'hooks\\.slack\\.com/services/T', 'discord(?:app)?\\.com/api/webhooks/\\d',
+  // A signed token (JWT): its header and the start of what it carries.
+  'ey' + 'J[A-Za-z0-9_-]{8,256}\\.ey' + 'J[A-Za-z0-9_-]{8}',
+  // A bearer token; with no digit it is the name of one (YOUR_API_KEY).
+  '[Bb]earer[ \\t]{1,16}(?=[A-Za-z._~+/=-]{0,64}\\d)[A-Za-z0-9._~+/=-]{20}',
   // A name that says it holds a secret (any case; it starts at a word boundary and has at most 64
   // characters on each side of the word), set with = or : to a literal value of 8 to 256
   // characters: quoted, with no space and no $; or bare, running to the end of the line (a ; or ,
-  // and a comment may follow, and a \r may end the line). Not a literal value: one read from a call
-  // or the environment, the word undefined, null, true, false, none or nil alone (any case; a quote
-  // before the word must close right after it), or a path (it starts with / or .). Every repeat has
-  // a ceiling, so a long line costs time in proportion to its length.
+  // and a comment may follow, and a \r or a Unicode line separator ends the line too). Not a
+  // literal value: one read from a call or the environment, the word undefined, null, true, false,
+  // none or nil alone (any case; a quote before the word must close right after it), or a path (it
+  // starts with / or .).
   '\\b[\\w.-]{0,64}(' + ['PASSWORD', 'PASSWD', 'SECRET', 'TOKEN', 'API[_-]?KEY', 'PRIVATE[_-]KEY', 'ACCESS[_-]KEY']
     .map((word) => word.replace(/[A-Z]/g, (c) => `[${c}${c.toLowerCase()}]`)).join('|') + ')[\\w.-]{0,64}["\']?[ \\t]{0,64}[=:][ \\t]{0,64}'
     + '(?!(?<quote>["\']?)([/.]|(' + ['UNDEFINED', 'NULL', 'TRUE', 'FALSE', 'NONE', 'NIL']
       .map((word) => word.replace(/[A-Z]/g, (c) => `[${c}${c.toLowerCase()}]`)).join('|') + ')\\k<quote>(?![A-Za-z0-9_+/=@:-])))'
-    + '("[^\\s"$]{8,256}"|\'[^\\s\'$]{8,256}\'|[A-Za-z0-9_+/=@:-]{8,256}(?=[ \\t]{0,64}[;,]?[ \\t]{0,64}(#|//|\\r?\\n|\\r?$)))',
+    + '("[^\\s"$]{8,256}"|\'[^\\s\'$]{8,256}\'|[A-Za-z0-9_+/=@:-]{8,256}(?=[ \\t]{0,64}[;,]?[ \\t]{0,64}(#|//|[\\r\\n\\u2028\\u2029]|$)))',
 ].join('|'));
+// An address with a password, whatever its scheme, with a user or without one. In an address of
+// the web an @ can also be in the path, so there the password has no slash.
+const ADDRESS = /(?<![A-Za-z0-9])(?:(?:https?|wss?|ssh):\/\/[^:\s/?#@"'`()]{0,256}:([^@\s/?#"'`()]{1,256})|(?!(?:[a-z]{1,16}\+)?(?:https?|wss?|ssh):)[A-Za-z][A-Za-z0-9+.-]{0,31}:\/\/[^:\s/]{0,256}:([^@\s]{1,256}))@/g;
+// A value between quotes, wherever it is; and a bare one, set to a name or inside a tag.
+const QUOTED = /(["'`])([^\s"'`]{8,256})\1/g;
+const BARE = /(?:=>|:=|[=:>])[ \t]{0,64}(?=([^\s"'`;<]{8,256}))/g;
+// The name before a value and what joins the two: name = , "name": , 'name' => , set('name', ,
+// key="name" value= , <name> , <item name="name">.
+const NAME = /([\p{L}\p{N}_.-]{1,64})(["'`]?\]?[ \t]{0,16}(?:=>|:=|[=:])|["'][ \t]{0,16},|["'][ \t]{1,16}value=|["']?>)[ \t]{0,64}$/u;
+// What a password is called where it is not called password, and what a key is called. The words
+// are few on purpose: a generated key needs none of them.
+const SAYS_SECRET = /passw(?:or)?d|secret|token|api[_-]?key|private[_-]?key|access[_-]?key/i;
+const PASSWORD = new Set(['passphrase', 'senha', 'contraseña', 'contrasena', 'passe', 'passwort', 'kennwort', 'wachtwoord']);
+const KEY = new Set(['key', 'chave', 'clave', 'llave', 'cle', 'clé', 'chiave', 'schluessel', 'schlüssel', 'sleutel']);
+// A name that ends in one of these has something that anybody may read.
+const NO_SECRET = new Set(['id', 'ids', 'hash', 'checksum', 'digest', 'integrity', 'etag', 'fingerprint', 'revision', 'commit', 'sha', 'h1']);
+
+const wordsOf = (name) => name.replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, '$1 $2').toLowerCase().split(/[^\p{L}\p{N}]+/u)
+  .map((word) => word.replace(/(?<=\p{L}{3})\d+$/u, '')).filter(Boolean);
+
+// What stands in the place of a value: a variable, a field of a template, a placeholder, a mask.
+const isVariable = (value) => /^(?:[$#@%]?\{[^}]*\}+|\$\([^)]*\)|\$\w+|<[^>]*>|%\(?\w*\)?[sdvq]|%\w+%|\[[^\]]*\]|\\\([^)]*\)|[*.…•]+)$/i.test(value);
+
+// A generated key looks like no word: small letters, capitals and digits that change from one to
+// the next at almost every character, with a fair share of each and a long run with no hyphen,
+// which a name made of short words does not have. A checksum looks the same, and says what it is.
+function isGenerated(value) {
+  if (!/[\w+/=~-]{24}/.test(value) || /^(?:sha\d+|md5|h1)[-:=]|^0x[\da-f]+$/i.test(value)) return false;
+  return value.split(/[.:]/).some((part) => {
+    if (!/^[\w+/=~-]{24,}$/.test(part) || !/[A-Za-z\d]{14}/.test(part)) return false;
+    const [small, capitals, digits] = [/[a-z]/g, /[A-Z]/g, /\d/g].map((kind) => (part.match(kind) ?? []).length);
+    const size = small + capitals + digits;
+    const runs = part.match(/[a-z]+|[A-Z]+|\d+/g) ?? [];
+    return size >= 24 && size / runs.length < 2.1 && Math.min(small, capitals) >= size * 0.15 && digits > 0;
+  });
+}
+
+// What a value has to be, whatever the name: letters and digits, and no variable. A bare one that
+// has a bracket is a piece of code.
+const isLiteral = (value, quote) => /\d/.test(value) && /\p{L}/u.test(value) && (quote || !/[()[\]{}<>|\\;]/.test(value)) && !isVariable(value);
+
+// Whether a literal is a secret, by what is written before it: the name it is set to.
+function isSecret(before, value, quote) {
+  const [, name, link] = NAME.exec(before) ?? [, '', ''];
+  const words = wordsOf(name);
+  const last = words.at(-1) ?? '';
+  const isKey = words.some((word) => KEY.has(word));
+  const saysSecret = SAYS_SECRET.test(name);
+  // In an address, a long piece is as a rule what a page or a file is known by.
+  const isAddress = /^\/\/|:\/\//.test(value) || (!isKey && !saysSecret && !/^sig/.test(last) && /:\/\/\S*$/.test(before));
+  // In a document, what is between backticks can be a file, a command or the name of anything.
+  if (isAddress || (quote === '`' && (!name || /[.:/]/.test(value)))) return false;
+  if (!NO_SECRET.has(last) && !words.includes('public')) {
+    if (isGenerated(value)) return true;
+    // Under the name of a key, small letters and digits alone (or hexadecimal) are enough.
+    if (isKey && /[a-z\d]{24}/i.test(value) && value.match(/\d+/g).length >= 4) return true;
+  }
+
+  // From here on only the name says it, so the value cannot be a path or the name of something:
+  // settings.token2, password2, refreshToken2.
+  if (/^[/.~]|\$[A-Za-z_{(]/.test(value)) return false;
+  if (/^[!&*]?[A-Za-z_$][\w$]*(?:(?:[?!]?\.|::|->)[A-Za-z_$][\w$]*)+[!?]?$/.test(value) && !quote) return false;
+  const isName = /^[A-Za-z_-]+\d{1,2}$/.test(value);
+  // Two texts given to a function are a name and its value when the first one ends in the word
+  // (DB_PASSWORD, and not tokens.json) and the second one could be a password.
+  if (link.endsWith(',') && (!quote || isName || !/(?:passw(?:or)?d|secret|token|key|pass|pwd)$/.test(last) || !/^[\w!@#%^&*~?+=.$-]+$/.test(value))) return false;
+  // After a >, the name opens the tag that the value is in: not </token>, nor token->next.
+  if (link.endsWith('>') && !/=>[ \t]*$|<[^/<>]*>[ \t]*$/.test(before)) return false;
+  // A bare value is set as in a .env or a command (NAME=value), in a tag or in YAML.
+  const isTight = /[^\s:]=$|>$/.test(before);
+  if (!quote && !isTight && !/[^\s:]:[ \t]+$/.test(before)) return false;
+  if (saysSecret) return Boolean(quote) || /[!#%^&*~?]/.test(value) || (isTight && !isName);
+  if (words.some((word) => PASSWORD.has(word))) return true;
+  // "pass:" is as well how a test says that it passed, and how a document counts its rounds.
+  if (!/^(?:pass|pwd)$/.test(last)) return false;
+  return isTight || /["']/.test(quote) || (words.length > 1 && !quote && !/[.:/]/.test(value));
+}
+
+function holdsSecret(text) {
+  if (SECRET.test(text)) return true;
+  for (const [address, web, other] of text.matchAll(ADDRESS)) {
+    const password = web ?? other;
+    // Documents are full of https://user:password@host, which is no password. A database is held
+    // back all the same.
+    const isExample = /^(?:pass(?:word|wd)?|pwd?|secret|token|redacted|x+)$/i.test(password) && !/^(?:postgres|mysql|mongodb|redis|amqp)/.test(address);
+    if (!isExample && !isVariable(password)) return true;
+  }
+  const before = (end) => text.slice(Math.max(0, end - 160), end);
+  for (const { index, 1: quote, 2: value } of text.matchAll(QUOTED)) {
+    if (isLiteral(value, quote) && isSecret(before(index), value, quote)) return true;
+  }
+  for (const { index, 0: sign, 1: whole } of text.matchAll(BARE)) {
+    const value = whole.replace(/[,)\]}]+$/, '');
+    if (isLiteral(value, '') && isSecret(before(index + sign.length), value, '')) return true;
+  }
+  return false;
+}
+// secret detector: end
 
 const USAGE = `usage: review-package.mjs <dir> <base> <out> [--max-bytes <n>]
 
@@ -132,8 +237,9 @@ Writes to <out> the commits since <base>, git status, each changed file with its
 of context, and every untracked, not ignored file. File diffs that do
 not fit under --max-bytes (default ${DEFAULT_MAX_BYTES}) are left out and listed at the top.
 A file diff with a line that looks like a secret or credential (the detector of
-check-briefing.mjs: a known key or token format, a database URL with a password, or a name
-such as PASSWORD, SECRET or TOKEN set to a literal value) is left out whole and listed under
+check-briefing.mjs: a known key or token format, an address with a password, a name such as
+PASSWORD, SECRET or TOKEN set to a literal value, or a value with the shape of a generated
+key, in any language; the kit README has the details) is left out whole and listed under
 WITHHELD at the top, with its size and the number of the first line that matched (in the base,
 for a removed line): read it with git. A file whose path looks like a secret is withheld the
 same way, listed without its path and with the git command that lists it, also where git writes
@@ -250,7 +356,8 @@ function secretLine(chunk) {
 // line the last check would stop keeps its file diff out instead.
 function looksSecret(printed) {
   const line = printed.endsWith('\r') ? printed.slice(0, -1) : printed;
-  return SECRET.test(line) || SECRET.test(line.trim());
+  const trimmed = line.trim();
+  return holdsSecret(line) || (trimmed !== line && holdsSecret(trimmed));
 }
 
 // Whether a file diff's path looks like a secret: the path, the `## New file:` heading, or a line

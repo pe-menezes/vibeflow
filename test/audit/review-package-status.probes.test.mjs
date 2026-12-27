@@ -15,8 +15,9 @@ import { runScript, withSandbox } from '../loop-helpers.mjs';
 
 const LINE_NOTE = '(line left out: it looks like a secret or credential; see HEADER LINES LEFT OUT at the top)';
 const NO_UNTRACKED = '(no untracked file in the change; a file added since the base and already in git is marked new under Files and lines)';
-// Split so secret scanners do not flag this file.
-const SECRET_VALUE = `${'f4ke'}${'Va1ue9x7Q'}`;
+// Split so secret scanners do not flag this file. It has no digit, so the detector alone does not
+// match it in the middle of a line.
+const SECRET_VALUE = `${'fake'}${'ValueOfNobody'}`;
 const SECRET_NAME = `${'API'}${'_TOKEN'}=${SECRET_VALUE}`;
 
 function section(text, heading, next) {

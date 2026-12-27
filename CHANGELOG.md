@@ -1,5 +1,26 @@
 # Changelog
 
+### v1.31.2 (2026-12-26)
+
+Before an audit, the kit puts the whole change in one file, the review package, and leaves out of it each file with a line that looks like a secret. It knew a secret by a short list of brands and names, and common ones got in. Now it knows one by its shape too, whatever the brand, the name or the language.
+
+**Fixed**
+
+- **An address with a password is held back whatever its scheme** ([#102](https://github.com/pe-menezes/vibeflow/pull/102)): with no user (`redis://:…@host`), over TLS (`rediss`, `amqps`), in SQL Server and MariaDB, with the driver in it (`postgresql+asyncpg`), and in a proxy, a mail server or a git remote.
+- **A generated key is known by its shape** ([#102](https://github.com/pe-menezes/vibeflow/pull/102)): 24 characters or more that mix small letters, capitals and digits, under any name, in any language, or alone between quotes. Under the name of a key, hexadecimal is enough. A signed token (JWT), a `Bearer` token and the address of a Slack or Discord webhook are known too.
+- **More names, and more places** ([#102](https://github.com/pe-menezes/vibeflow/pull/102)): `DB_PASS`, `MYSQL_PWD` and the word for password in Portuguese, Spanish, French, German and Dutch; a value with punctuation in a `.env`; base64 that starts with `/`; and a password in the middle of a line, before a command, in an option, in a connection string, in a tag, or given to a function next to its name.
+- `check-briefing.mjs`, which has the same detector, also stops when the value is on the line after its name ([#102](https://github.com/pe-menezes/vibeflow/pull/102)).
+- An address whose password is only a variable (`${DB_PASSWORD}`) is no longer held back ([#102](https://github.com/pe-menezes/vibeflow/pull/102)).
+
+The kit is one for every host: Claude Code, Codex and Hermes get it with the plugin, and Cursor, Copilot and OpenCode with `npx setup-vibeflow@latest --<edition> --force`.
+
+Measured with made-up secrets, 3,000 random ones of each of 16 shapes: 1.31.1 held back one shape, 13% of another and none of the other 14, and this version from 86% to 100% of 15 and none of the last one, hexadecimal under a neutral name. What it takes for a secret and is not one is still little: on the 8,168 files of ten real projects, the files with a line held back went from 243 to 260, most of the new ones made-up passwords in tests, and of 4,698 real briefings none stops, before or now. On 10 million random lines, all that 1.31.1 held back is still held, but for the addresses whose password is a variable or a mask (`***`).
+
+**Known limits**
+
+- What looks the same as ordinary text gets through: a password with spaces, or one with no digit under a name such as `DB_PASS`, and hexadecimal under a name that is not of a key. The kit's `README.md` has the whole list.
+- The detector only keeps a secret out of the package. The one who accuses it is the audit, by the rule SEC104 of its Critical Gate, and that did not change.
+
 ### v1.31.1 (2026-12-26)
 
 Before `implement --loop` leaves a file out of a part, it asks the kit who uses that file. In most languages the answer was "nobody", whoever used it. Now it finds them in any language, and where it cannot tell it says so.

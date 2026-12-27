@@ -13,7 +13,7 @@ import { runScript, withSandbox } from './loop-helpers.mjs';
 const LINE_NOTE = '(line left out: it looks like a secret or credential; see HEADER LINES LEFT OUT at the top)';
 const NO_UNTRACKED = '(no untracked file in the change; a file added since the base and already in git is marked new under Files and lines)';
 // Split so secret scanners do not flag this file; the same name as in loop-scripts.test.mjs.
-const SECRET_LOOKING_NAME = `${'API'}${'_TOKEN'}=${'f4ke'}${'Va1ue9x7Q'}`;
+const SECRET_LOOKING_NAME = `${'API'}${'_TOKEN'}=${'fake'}${'ValueOfNobody'}`;
 
 const NAMES = {
   plain: 'file',
