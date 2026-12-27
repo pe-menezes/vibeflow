@@ -245,11 +245,11 @@ test('review-package: under diff.suppressBlankEmpty the WITHHELD line is still t
 });
 
 // Contract: a scratch file with a password line next to an access key leaves whole, the password line included.
-// Breaks when: only the matching line (the access key, line 3) is cut out of the file, leaving the password line, whose bare value holding "!" the detector does not name.
+// Breaks when: only the matching line (the access key, line 3) is cut out of the file, leaving the password line, whose value with spaces the detector does not name.
 // Not covered by: the implementer's new-file secret test has no other credential-like line in the file.
 test('review-package: a scratch notes file with a password line and an access key stays out whole', () => {
   withSandbox((box) => {
-    const password = `${'not-a-real-'}${'secret!ABC123'}`;
+    const password = `"${'not a real '}${'secret ABC123'}"`;
     box.write('local-notes.txt', `scratch notes, never meant for git\nDB_PASSWORD=${password}\nAWS key for the staging box: ${FAKE_ACCESS_KEY}\n`);
     const result = packageOf(box, box.base);
     assert.equal(result.status, 0, result.out);
@@ -439,9 +439,10 @@ test('review-package: a database URL with a long generated user name or password
   });
 });
 
-// A file name that looks like a secret, and the value inside it, assembled at run time.
-const SECRET_NAME = `${'API'}${'_TOKEN'}=${'f4ke'}${'Va1ue9x7Q'}`;
-const SECRET_NAME_VALUE = `${'f4ke'}${'Va1ue9x7Q'}`;
+// A file name that looks like a secret, and the value inside it, assembled at run time. The value
+// has no digit, so the detector alone does not match it in the middle of a line.
+const SECRET_NAME = `${'API'}${'_TOKEN'}=${'fake'}${'ValueOfNobody'}`;
+const SECRET_NAME_VALUE = `${'fake'}${'ValueOfNobody'}`;
 const FAKE_GITHUB_TOKEN = `${'gh'}${'p_'}${'A1b2C3d4E5f6G7h8I9j0'}${'K1l2M3n4O5p6Q7r8'}`;
 
 // Commits what the sandbox holds and returns the new commit, the base of the round that follows.
@@ -905,9 +906,9 @@ test('check-briefing --pair: a secret in the executor briefing given to --pair n
 });
 
 // Contract: no line prints a value the detector flags, even when the briefing breaks it across a continuation line.
-// Breaks when: today's code, which tests the raw text (where "API_TOKEN=" ends a line) but quotes the item it joined with a space; the case turns green when the gap closes.
+// Breaks when: only the raw text is tested, where "API_TOKEN=" ends a line, while the facts line quotes the item it joined with a space.
 // Not covered by: the implementer's secret cases keep the name and the value on one line.
-test('check-briefing: a value on the continuation line of a fact never reaches the output', { todo: 'open gap: the detector reads the raw lines, the facts line quotes the joined item' }, () => {
+test('check-briefing: a value on the continuation line of a fact never reaches the output', () => {
   scratch((dir) => {
     const text = executorBriefing().replace('## Facts\n', `## Facts\n* the service reads API_TOKEN=\n  ${SECRET_NAME_VALUE}\n`);
     const result = runScript('check-briefing.mjs', [write(dir, 'feature-rules-executor.md', text)], hermeticEnv(dir));
