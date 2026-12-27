@@ -105,7 +105,7 @@ Under the heading `## Rounds` in the ledger, one row per round, written at dispa
 | 1 | reaudit | 1 | 2026-10-20 10:55 | 2026-10-20 11:10 | PASS |
 ```
 
-Role is `executor`, `audit`, `fix` or `reaudit`; Round is `0` for the executor and its audit and the round number starting at `1` for a fix and its re-audit; times are `YYYY-MM-DD HH:MM` in local time without a zone; an empty Ended is a round in progress; Verdict is `PASS`, `PARTIAL` or `FAIL` for audit rows and `-` for executor and fix rows.
+Role is `executor`, `audit`, `fix` or `reaudit`; Round is `0` for the executor and its audit and the round number starting at `1` for a fix and its re-audit; times are `YYYY-MM-DD HH:MM` in local time without a zone; an empty Ended is a round in progress; Verdict is `PASS`, `PARTIAL` or `FAIL` for audit rows and `-`, or the state the round ended with, for executor and fix rows. A note goes in parentheses after the role or the verdict, as in `audit (Codex)` and `FAIL (F1, F2)`, and never names another verdict. Other lines of the ledger may come between the rows: only a heading ends the table.
 
 ## Orchestrator discipline
 

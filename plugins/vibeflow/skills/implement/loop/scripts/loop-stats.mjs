@@ -24,21 +24,29 @@ executor, audit, fix or reaudit; Round is 0 for the first executor and its audit
 for fix rounds and their re-audits; times are YYYY-MM-DD HH:MM; Verdict is PASS, PARTIAL or
 FAIL on audit rows and - on executor and fix rows. An empty Ended is a round in progress: it
 counts in the part's rounds, has no verdict yet, and the part reads "in progress" until a PASS.
-The table is read up to the next heading; a row-shaped line after the table is a warning.
+The table is read up to the next heading: other lines of the ledger, such as "Spec lock:" and
+"Decision:", may come between its rows.
+
+A note in parentheses may follow the Role or the Verdict: audit (Codex), FAIL (F1, F2). An
+executor or fix row may have, in place of the -, the state its round ended with: DONE, DONE WITH
+CAVEATS, NEEDS CONTEXT or BLOCKED. A verdict whose note names another verdict is a warning.
 
 Times are the orchestrator's local time without a zone, and the clock is their wall-clock
 difference: a round that crosses a daylight-saving change is off by the size of the shift.
 
-Reports per feature and part: rounds, fix rounds, the round-0 audit's verdict and the clock
-from the round-0 executor's start to the end of the first PASS audit or re-audit. Totals:
-parts, first-audit PASS rate, mean fix rounds, median clock. Malformed rows and tables are
-listed as warnings and skipped. --json prints the same report as one JSON object.
+Reports per feature and part: rounds, fix rounds, the verdict of the first round-0 audit that
+ended and the clock from the round-0 executor's start to the end of the first PASS audit or
+re-audit. Totals: parts, first-audit PASS rate, mean fix rounds, median clock. Malformed rows
+and tables are listed as warnings and skipped. --json prints the same report as one JSON object.
 
 exit 0 report written · 64 bad arguments or <repo> is not a readable directory`;
 
 const COLUMNS = ['part', 'role', 'round', 'started', 'ended', 'verdict'];
 const ROLES = new Set(['executor', 'audit', 'fix', 'reaudit']);
 const VERDICTS = new Set(['PASS', 'PARTIAL', 'FAIL']);
+const NAMED_VERDICT = /\b(?:PASS|PARTIAL|FAIL)\b/g;
+// An executor or fix row has no verdict: a dash, or the state its round ended with (roles/executor.md).
+const STATES = new Set(['-', 'DONE', 'DONE WITH CAVEATS', 'NEEDS CONTEXT', 'BLOCKED']);
 
 function fail(message) {
   console.error(`loop-stats: ${message}`);
@@ -50,6 +58,12 @@ function cells(line) {
   if (body.startsWith('|')) body = body.slice(1);
   if (body.endsWith('|')) body = body.slice(0, -1);
   return body.split('|').map((cell) => cell.trim());
+}
+
+// The word of a cell, without the note that may follow it in parentheses: `audit (Codex)`.
+function word(cell) {
+  const note = cell.indexOf('(');
+  return note === -1 || !cell.endsWith(')') ? cell : cell.slice(0, note).trimEnd();
 }
 
 // Minutes since the epoch for a wall-clock time, or null. The arithmetic runs on UTC, so
@@ -67,9 +81,11 @@ function minutes(text) {
 
 function parseRow(fields) {
   if (fields.length !== COLUMNS.length) return { reason: `expected ${COLUMNS.length} cells, found ${fields.length}` };
-  const [part, role, roundText, startedText, endedText, verdict] = fields;
+  const [part, roleText, roundText, startedText, endedText, verdictText] = fields;
+  const role = word(roleText);
+  const verdict = word(verdictText);
   if (!part) return { reason: 'empty Part' };
-  if (!ROLES.has(role)) return { reason: `Role "${role}" is not executor, audit, fix or reaudit` };
+  if (!ROLES.has(role)) return { reason: `Role "${roleText}" is not executor, audit, fix or reaudit` };
   if (!/^\d+$/.test(roundText)) return { reason: `Round "${roundText}" is not a whole number` };
   const round = Number(roundText);
   if ((role === 'executor' || role === 'audit') && round !== 0) return { reason: `${role} row in round ${round}: only round 0 has an ${role}` };
@@ -80,23 +96,26 @@ function parseRow(fields) {
   // An empty Ended is a round still running (the rounds-table contract in orchestrator.md).
   if (endedText === '') {
     if (isAudit ? !['', '-'].includes(verdict) : verdict !== '-') {
-      return { reason: `Verdict "${verdict}" on a ${role} row in progress (empty Ended) must be ${isAudit ? 'empty or -' : '-'}` };
+      return { reason: `Verdict "${verdictText}" on a ${role} row in progress (empty Ended) must be ${isAudit ? 'empty or -' : '-'}` };
     }
     return { row: { part, role, round, started, ended: null, verdict: null } };
   }
   const ended = minutes(endedText);
   if (ended === null) return { reason: `Ended "${endedText}" is not a valid date and time (YYYY-MM-DD HH:MM)` };
   if (ended < started) return { reason: `Ended ${endedText} is before Started ${startedText}` };
-  if (isAudit && !VERDICTS.has(verdict)) return { reason: `Verdict "${verdict}" on an ${role} row is not PASS, PARTIAL or FAIL` };
-  if (!isAudit && verdict !== '-') return { reason: `Verdict "${verdict}" on a ${role} row must be -` };
+  if (isAudit && !VERDICTS.has(verdict)) return { reason: `Verdict "${verdictText}" on an ${role} row is not PASS, PARTIAL or FAIL` };
+  // `PASS (verdict FAIL only in the sandbox)` has two to choose from, and choosing would be a guess.
+  if (isAudit && new Set(verdictText.match(NAMED_VERDICT)).size > 1) return { reason: `Verdict "${verdictText}" on an ${role} row names more than one verdict` };
+  if (!isAudit && !STATES.has(verdict)) return { reason: `Verdict "${verdictText}" on a ${role} row must be -, or DONE, DONE WITH CAVEATS, NEEDS CONTEXT or BLOCKED` };
   return { row: { part, role, round, started, ended, verdict: isAudit ? verdict : null } };
 }
 
 const HEADING = /^#{1,6}\s/;
+const isRow = (line) => line.trim().startsWith('|');
 
-// The rows of the first "## Rounds" table of one ledger, with the warnings it raised. The
-// section runs to the next heading; a row-shaped line in it after the table is a warning, so
-// a row left behind a stray blank line never vanishes from the numbers unreported.
+// The rows of the "## Rounds" table of one ledger, with the warnings it raised. The table is every
+// line of the section that starts with "|", up to the next heading: the ledger is also the loop's
+// log, and `rules-lock.mjs` and the session add their lines at its end, so they come between rows.
 function readLedger(text, file, warnings) {
   const lines = text.split(/\r?\n/);
   const heading = lines.findIndex((line) => line.trim() === '## Rounds');
@@ -105,8 +124,8 @@ function readLedger(text, file, warnings) {
     return [];
   }
   let index = heading + 1;
-  while (index < lines.length && lines[index].trim() === '') index += 1;
-  if (index >= lines.length || !lines[index].trim().startsWith('|')) {
+  while (index < lines.length && !isRow(lines[index]) && !HEADING.test(lines[index].trim())) index += 1;
+  if (index >= lines.length || !isRow(lines[index])) {
     warnings.push({ file, line: heading + 1, reason: 'no table under "## Rounds"; ledger skipped' });
     return [];
   }
@@ -121,15 +140,11 @@ function readLedger(text, file, warnings) {
     return [];
   }
   const rows = [];
-  for (index += 2; index < lines.length && lines[index].trim().startsWith('|'); index += 1) {
+  for (index += 2; index < lines.length && !HEADING.test(lines[index].trim()); index += 1) {
+    if (!isRow(lines[index])) continue;
     const parsed = parseRow(cells(lines[index]));
     if (parsed.reason) warnings.push({ file, line: index + 1, reason: `${parsed.reason}; row skipped` });
     else rows.push({ ...parsed.row, line: index + 1 });
-  }
-  for (; index < lines.length && !HEADING.test(lines[index].trim()); index += 1) {
-    if (lines[index].trim().startsWith('|')) {
-      warnings.push({ file, line: index + 1, reason: 'row outside the table under "## Rounds" (after a blank or other line); row skipped' });
-    }
   }
   return rows;
 }
@@ -140,7 +155,8 @@ function earliest(rows, key) {
 
 function summarizePart(feature, part, file, rows, warnings) {
   const roundNumbers = new Set(rows.map((row) => row.round));
-  const firstAuditRow = earliest(rows.filter((row) => row.role === 'audit'), 'started');
+  // An audit left open has no verdict: the first audit is the first one that ended.
+  const firstAuditRow = earliest(rows.filter((row) => row.role === 'audit' && row.verdict !== null), 'started');
   const executor = earliest(rows.filter((row) => row.role === 'executor'), 'started');
   const firstPass = earliest(rows.filter((row) => row.verdict === 'PASS'), 'ended');
   const inProgress = rows.some((row) => row.ended === null);
