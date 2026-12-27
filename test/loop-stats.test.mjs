@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -234,37 +234,181 @@ test('no ledgers is a clean zero; a missing repository or no argument exits 64',
   });
 });
 
-// Rows outside the table, rounds still running, and the time zone of the ledger times.
+// The ledger is also the loop's log: rules-lock.mjs and the session add their lines at its end, which
+// is where the rounds table usually is, so they fall between two of its rows.
 
-test('a row-shaped line after the table but inside the Rounds section is a warning; lines after the next heading are not read', () => {
+const SHOP = [
+  '| 1 | executor | 0 | 2026-10-20 08:00 | 2026-10-20 09:00 | - |',
+  '| 1 | audit | 0 | 2026-10-20 09:00 | 2026-10-20 10:00 | PASS |',
+  '| 2 | executor | 0 | 2026-10-20 10:00 | 2026-10-20 11:00 | - |',
+  '| 2 | audit | 0 | 2026-10-20 11:00 | 2026-10-20 12:00 | FAIL |',
+  '| 2 | fix | 1 | 2026-10-20 12:00 | 2026-10-20 13:00 | - |',
+  '| 2 | reaudit | 1 | 2026-10-20 13:00 | 2026-10-20 14:30 | PASS |',
+  '| 3 | executor | 0 | 2026-10-20 15:00 |  | - |',
+];
+
+// The parts of each ledger, without the names that tell one ledger from another.
+function partsByLedger(report) {
+  const found = new Map();
+  for (const { feature, file, ...rest } of report.parts) {
+    if (!found.has(feature)) found.set(feature, []);
+    found.get(feature).push(rest);
+  }
+  return found;
+}
+
+// Every ledger of `variants` ({ name: lines under "## Rounds" }) reads as the clean SHOP table does.
+function readsAsShop(variants) {
   scratch((dir) => {
-    writeLedgers(dir, {
-      'eps.md': [
-        '## Rounds', '', HEADER,
-        '| 1 | executor | 0 | 2026-10-20 08:00 | 2026-10-20 09:00 | - |',
-        '| 1 | audit | 0 | 2026-10-20 09:00 | 2026-10-20 10:00 | FAIL |',
-        '',
-        '| 1 | fix | 1 | 2026-10-20 10:00 | 2026-10-20 11:00 | - |',
-        'some prose',
-        '| 1 | reaudit | 1 | 2026-10-20 11:00 | 2026-10-20 12:00 | PASS |',
-        '',
-        '## Notes',
-        '',
-        '| a | table | that | is | not | rounds |',
-        '',
-      ].join('\n'),
-    });
+    const ledgers = { 'clean.md': ['## Rounds', '', HEADER, ...SHOP, ''].join('\n') };
+    for (const [name, lines] of Object.entries(variants)) ledgers[`${name}.md`] = ['## Rounds', '', ...lines, ''].join('\n');
+    writeLedgers(dir, ledgers);
     const report = statsJson(dir);
-    const warnings = report.warnings.filter((w) => w.file.endsWith('eps.md'));
-    assert.deepEqual(warnings.map((w) => w.line), [8, 10], JSON.stringify(warnings));
-    for (const w of warnings) assert.match(w.reason, /outside the table/);
-    // skipped, never counted: the part keeps only the table's rows
-    const p = part(report, 'eps', '1');
-    assert.equal(p.rounds, 1);
-    assert.equal(p.fixRounds, 0);
-    assert.match(p.clockNote, /no PASS/);
+    const parts = partsByLedger(report);
+    assert.equal(parts.get('clean').length, 3);
+    for (const name of Object.keys(variants)) {
+      assert.deepEqual(parts.get(name), parts.get('clean'), `${name}: ${JSON.stringify(report.warnings.filter((w) => w.file.endsWith(`/${name}.md`)))}`);
+    }
+    assert.deepEqual(report.warnings, []);
+  });
+}
+
+test('a ledger the kit itself writes counts every round: rules-lock.mjs puts its line at the end, inside the table', () => {
+  scratch((dir) => {
+    writeLedgers(dir, { 'shop.md': `# Loop: shop\n\n## Rounds\n\n${HEADER}\n` });
+    const ledger = join(dir, '.vibeflow/loop/shop.md');
+    for (const [name, verdict] of [['1', 'PASS'], ['2', 'PARTIAL']]) {
+      const spec = join(dir, `shop-part-${name}.md`);
+      writeFileSync(spec, `# Spec: shop, part ${name}\n`);
+      const record = runScript('rules-lock.mjs', ['record', spec, ledger], hermeticEnv(dir));
+      assert.equal(record.status, 0, record.out);
+      appendFileSync(ledger, [
+        `| ${name} | executor | 0 | 2026-10-20 09:00 | 2026-10-20 09:40 | - |`,
+        `| ${name} | audit | 0 | 2026-10-20 09:45 | 2026-10-20 10:20 | ${verdict} |`,
+        '',
+      ].join('\n'));
+    }
+    const report = statsJson(dir);
+    assert.deepEqual(report.warnings, []);
+    assert.equal(report.totals.parts, 2);
+    assert.equal(report.totals.auditedParts, 2);
+    assert.equal(report.totals.firstAuditPass, 1);
+    assert.equal(part(report, 'shop', '1').clockMinutes, 80);
+    assert.equal(part(report, 'shop', '2').firstAudit, 'PARTIAL');
   });
 });
+
+test('no other line of the ledger, before the table or in any place between its rows, changes the numbers', () => {
+  const between = {
+    lock: [`Spec lock: ${'a'.repeat(64)} .vibeflow/specs/shop.md`],
+    decision: ['Decision: keep the old name — why: other code imports it — cost if wrong: one rename'],
+    triage: ['Triage: 2 F1 — limit — needs a file edited by hand'],
+    check: ['Check: 1 executor 0 — npm test | tail -3 — 12 passed'],
+    ending: ['Ending: by hand — no origin remote — feat/shop'],
+    item: ['* Follow-up: rename the helper'],
+    prose: ['Round 0 stopped with NEEDS CONTEXT at 15:13: the port was taken.'],
+    blank: [''],
+    paragraph: ['', 'Decision: the audit reads the two files whole', ''],
+  };
+  const table = [HEADER, ...SHOP];
+  const variants = { all: table.flatMap((row) => [...Object.values(between).flat(), row]) };
+  for (const [name, lines] of Object.entries(between)) {
+    for (let at = 0; at <= table.length; at += 1) {
+      variants[`${name}-${at}`] = [...table.slice(0, at), ...lines, ...table.slice(at)];
+    }
+  }
+  readsAsShop(variants);
+});
+
+test('the table still ends at the next heading, of any level, and a section with no table does not take the one of the next', () => {
+  scratch((dir) => {
+    const after = ['', 'Decision: one more part', '', '| 9 | executor | 0 | 2026-10-20 08:00 | 2026-10-20 09:00 | - |', '| a | table | that | is | not | rounds |', ''];
+    writeLedgers(dir, {
+      'two.md': ['## Rounds', '', HEADER, ...SHOP, '', '## Notes', ...after].join('\n'),
+      'three.md': ['## Rounds', '', HEADER, ...SHOP, '### Notes', ...after].join('\n'),
+    });
+    const report = statsJson(dir);
+    assert.deepEqual(report.warnings, []);
+    for (const parts of partsByLedger(report).values()) assert.deepEqual(parts.map((p) => p.part), ['1', '2', '3']);
+  });
+  scratch((dir) => {
+    writeLedgers(dir, { 'none.md': ['## Rounds', '', 'Decision: no round yet', '## Old rounds', '', HEADER, ...SHOP, ''].join('\n') });
+    const report = statsJson(dir);
+    assert.deepEqual(report.parts, []);
+    assert.equal(report.warnings.length, 1);
+    assert.match(report.warnings[0].reason, /no table under/);
+  });
+});
+
+test('a note in parentheses after the role or the verdict changes nothing, nor does the state of the round on an executor or fix row', () => {
+  const swap = (index, from, to) => [HEADER, ...SHOP.map((row, i) => (i === index ? row.replace(from, to) : row))];
+  readsAsShop({
+    'role-executor': swap(0, '| executor |', '| executor (Codex) |'),
+    'role-audit': swap(1, '| audit |', '| audit (Claude) |'),
+    'role-fix': swap(4, '| fix |', '| fix(Codex) |'),
+    'role-reaudit': swap(5, '| reaudit |', '| reaudit (Claude, merge of main) |'),
+    'pass': swap(1, 'PASS', 'PASS (0 defects, 1 risk-gap closed by probes, 3 low)'),
+    'fail': swap(3, 'FAIL', 'FAIL (F1 (closed), F2)'),
+    'fail-twice': swap(3, 'FAIL', 'FAIL (the second FAIL of the day; 2 tests fail)'),
+    'open-note': swap(6, '| - |', '| - (waits for the port) |'),
+    'done': swap(0, '| - |', '| DONE |'),
+    'caveats': swap(0, '| - |', '| DONE WITH CAVEATS |'),
+    'context': swap(2, '| - |', '| NEEDS CONTEXT |'),
+    'blocked': swap(4, '| - |', '| BLOCKED (the rule names another target) |'),
+    'dash-note': swap(4, '| - |', '| - (BLOCKED on F1) |'),
+  });
+});
+
+test('a row that could mean something else is still a warning and stays out of the numbers', () => {
+  const at = '2026-10-20 08:00 | 2026-10-20 09:00';
+  const refused = {
+    'a role with another name': `| 1 | auditor | 0 | ${at} | PASS |`,
+    'a review that is not an audit of the loop': `| 1 | Codex review | 0 | ${at} | PASS |`,
+    'a verdict the note takes back': `| 1 | audit | 0 | ${at} | PASS (verdict FAIL only in the sandbox) |`,
+    'a softened verdict': `| 1 | audit | 0 | ${at} | PASS in substance (Codex) |`,
+    'a verdict with the note loose': `| 1 | reaudit | 1 | ${at} | FAIL on F3 (Codex); F1 closed |`,
+    'a verdict with more after the note': `| 1 | audit | 0 | ${at} | PASS (Codex), to run again |`,
+    'a note with no verdict': `| 1 | audit | 0 | ${at} | (F1, F2) |`,
+    'an audit with the state of a round': `| 1 | audit | 0 | ${at} | DONE |`,
+    'an executor with a verdict': `| 1 | executor | 0 | ${at} | PASS |`,
+    'an executor with another word': `| 1 | executor | 0 | ${at} | almost done |`,
+    'a round that ended, with no end': '| 1 | executor | 0 | 2026-10-20 08:00 |  | DONE |',
+    'an executor out of round 0': `| 1 | executor | 1 | ${at} | - |`,
+    'a round with a note': `| 1 | reaudit | 1 (second) | ${at} | PASS |`,
+  };
+  scratch((dir) => {
+    writeLedgers(dir, Object.fromEntries(Object.entries(refused).map(([name, row]) => [`${name}.md`, `## Rounds\n\n${HEADER}\n${row}\n`])));
+    const report = statsJson(dir);
+    assert.deepEqual(report.parts, []);
+    assert.deepEqual(report.warnings.map((w) => [w.file.slice('.vibeflow/loop/'.length, -'.md'.length), w.line]), Object.keys(refused).sort().map((name) => [name, 5]));
+    for (const w of report.warnings) assert.match(w.reason, /row skipped$/);
+  });
+});
+
+test('the first audit is the first one that ended: an attempt left open does not hide the verdict of the next', () => {
+  scratch((dir) => {
+    writeLedgers(dir, {
+      'retry.md': ['## Rounds', '', HEADER,
+        '| 1 | executor | 0 | 2026-10-20 08:00 | 2026-10-20 09:00 | - |',
+        '| 1 | audit | 0 | 2026-10-20 09:00 |  | - |',
+        '| 1 | audit | 0 | 2026-10-20 09:30 | 2026-10-20 10:00 | PASS |',
+        '| 2 | executor | 0 | 2026-10-20 08:00 | 2026-10-20 09:00 | - |',
+        '| 2 | audit | 0 | 2026-10-20 09:00 |  | - |',
+        ''].join('\n'),
+    });
+    const report = statsJson(dir);
+    assert.deepEqual(report.warnings, []);
+    const p = part(report, 'retry', '1');
+    assert.equal(p.firstAudit, 'PASS');
+    assert.equal(p.firstAuditPass, true);
+    assert.equal(p.clockMinutes, 120);
+    assert.equal(part(report, 'retry', '2').firstAudit, null);
+    assert.equal(part(report, 'retry', '2').firstAuditPass, null);
+    assert.equal(report.totals.auditedParts, 1);
+  });
+});
+
+// Rounds still running, and the time zone of the ledger times.
 
 test('an empty Ended is a round in progress: it counts, the part reads "in progress" and no warning is raised', () => {
   scratch((dir) => {

@@ -1,5 +1,26 @@
 # Changelog
 
+### v1.31.3 (2026-12-27)
+
+`stats` says how the loop is doing: how many parts passed the first audit, how many fix rounds they took and how long. It reads that from the rounds table of each ledger, and it left out rounds that were in the table. Now it counts them.
+
+**Fixed**
+
+- **The lines the loop adds to the ledger no longer cut the rounds table** ([#103](https://github.com/pe-menezes/vibeflow/pull/103)): `rules-lock.mjs` writes `Spec lock:` at the end of the ledger, which is often the end of the table, and `stats` stopped reading there. Now only a heading ends the table, whatever comes between two rows: `Spec lock:`, `Decision:`, `Check:`, a line of text or a blank one.
+- **A note no longer takes the row out of the numbers** ([#103](https://github.com/pe-menezes/vibeflow/pull/103)): `audit (Codex)`, `FAIL (F1, F2)`, and the state the round ended with (`DONE WITH CAVEATS`, `BLOCKED`) on an executor or fix row. The loop's orchestrator page now says where a note goes.
+- **An audit left open no longer hides the verdict of the next one** ([#103](https://github.com/pe-menezes/vibeflow/pull/103)): the first audit is the first one that ended.
+
+A row that can only be read with a guess is still a warning and stays out: a verdict whose note names another verdict, an `executor` after round 0, a round that is not a number.
+
+The kit is one for every host: Claude Code, Codex and Hermes get it with the plugin, and Cursor, Copilot and OpenCode with `npx setup-vibeflow@latest --<edition> --force`.
+
+Measured on the 59 ledgers of a real project: 1.31.2 counted 29 parts, 22 of them audited and 4 with a PASS at the first audit (18%), and this version counts 41, 34 and 8 (24%). The 34 verdicts are the ones in the reports of those audits. No verdict and no clock that 1.31.2 gave for a part changed. On 15,000 random ledgers, other lines between the rows and notes after the words change nothing.
+
+**Known limits**
+
+- It counts what the session wrote in the table: an audit with no row there stays out, and so does a ledger with no `## Rounds` heading, with a warning.
+- A fix round written as `executor` is a warning and is not counted, so the mean of fix rounds can come out lower than it was.
+
 ### v1.31.2 (2026-12-26)
 
 Before an audit, the kit puts the whole change in one file, the review package, and leaves out of it each file with a line that looks like a secret. It knew a secret by a short list of brands and names, and common ones got in. Now it knows one by its shape too, whatever the brand, the name or the language.
