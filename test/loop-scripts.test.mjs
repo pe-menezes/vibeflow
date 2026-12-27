@@ -804,8 +804,9 @@ test('a tracked file whose path looks like a secret is withheld whole, and its p
 
 // Git writes a path holding a tab, a line break, a quote or a backslash between quotes, with that
 // character escaped: the closing quote follows the value, so the detector alone no longer matches
-// the status line or the diff lines that name the file.
-const SECRET_LOOKING_NAME = `${'API'}${'_TOKEN'}=${'f4ke'}${'Va1ue9x7Q'}`;
+// the status line or the diff lines that name the file. The value has no digit: with one, the
+// detector matches it in the middle of a line too.
+const SECRET_LOOKING_NAME = `${'API'}${'_TOKEN'}=${'fake'}${'ValueOfNobody'}`;
 const QUOTED_BY_GIT = { 'a tab': ['\t', '\\t'], 'a line break': ['\n', '\\n'], 'a quote': ['"', '\\"'], 'a backslash': ['\\', '\\\\'] };
 
 test('a path git writes between quotes and that looks like a secret stays out of the package, tracked or new', () => {
@@ -939,10 +940,10 @@ test('review package exits 2 and writes nothing when a line of the finished pack
 // check-briefing.mjs and review-package.mjs each carry the detector, because a kit script
 // imports only node: modules; this test keeps the two copies one detector.
 test('check-briefing and review-package carry the same secret detector, and each catches every kind it names', () => {
-  const block = (name) => readFileSync(join(SCRIPTS_DIR, name), 'utf8').match(/^const SECRET = new RegExp\(\[[\s\S]*?\]\.join\('\|'\)\);$/m)?.[0];
+  const block = (name) => readFileSync(join(SCRIPTS_DIR, name), 'utf8').match(/^\/\/ secret detector: begin$[\s\S]*?^\/\/ secret detector: end$/m)?.[0];
   const inBriefing = block('check-briefing.mjs');
-  assert.ok(inBriefing, 'check-briefing.mjs defines SECRET');
-  assert.equal(block('review-package.mjs'), inBriefing, 'review-package.mjs carries the same SECRET block');
+  assert.match(inBriefing ?? '', /^function holdsSecret\(/m, 'check-briefing.mjs marks its detector');
+  assert.equal(block('review-package.mjs'), inBriefing, 'review-package.mjs carries the same detector');
 
   withSandbox((box) => {
     for (const [kind, sample] of Object.entries(SECRET_SAMPLES)) {
