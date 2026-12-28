@@ -99,18 +99,6 @@ test('I5: a spec without Rules: keeps step 6 on risk code and nothing more, in e
   });
 });
 
-// Contract: D3, a survivor in code a rule covers that no sequence reaches or no check sees is a risk-gap that opens a fix round, so the rule's own proof (the oracle) gets the missing sequence or observation; the only exception D3 grants is the allowed alternative.
-// Breaks when: today already: step 6 keeps "A survivor is a proof gap: a `risk-gap` finding, unless your probe closes it", and Findings reports a gap the auditor's probe closes as `closed-by-probe`, which does not hold the verdict; so an auditor can kill a rule's survivor with an example probe, close it, and pass the part with the oracle still blind there (finding A1).
-// Not covered by: the executor's tests check the four outcomes and the verdict line, not the general closed-by-probe exit that sits right after them.
-test('D3: a survivor in code a rule covers is not closed by the auditor\'s own probe, in every edition', () => {
-  forEachEdition((content, edition) => {
-    const text = flat(step(content, 6)) + ' ' + flat(content.slice(content.indexOf('## Findings'), content.indexOf('## Output format')));
-    assert.match(text,
-      /(code a rule covers|rule's code|a rule's survivor)[^.]*\bprobe\b[^.]*\b(does not|never|cannot|not)\b[^.]*\bclose|\bprobe\b[^.]*\b(does not|never|cannot|not)\b[^.]*\bclose[^.]*(code a rule covers|rule's code|a rule)/i,
-      `${edition}: the text says the auditor's probe does not close a survivor in code a rule covers`);
-  });
-});
-
 // Contract: I2, a rule proven without a property-testing library is proven by example tests that cite its id; item D of step 5 must not report such a rule for lacking an oracle model or a sabotage case.
 // Breaks when: today already: item D lists "a test that cites the id; in an oracle test, its sabotage case; and a model that neither imports ... nor copies ...", and only the sabotage case is scoped to an oracle test, so a literal reader reports "no model" as a `defect` for a rule proven by example tests (finding A2).
 // Not covered by: the executor's item D test matches each requirement's wording, not which kind of test each one applies to.
@@ -127,18 +115,12 @@ test('I2/I3: item D says what a rule proven by example tests (no library) owes, 
 // and A2 open; these pin where they end, as the executor's fix tests do for
 // A3 to A7 (the lesson of finding A8).
 
-// Contract: D3 as fixed for A1: in code a rule covers the auditor's probe never closes a survivor; only extending the rule's proof in a fix round does, it is never `closed-by-probe` and it holds the verdict below PASS, with no exit; Findings says the same.
-// Breaks when: an exit is appended to the step 6 clause ("and holds the verdict below PASS, unless your example probe kills the mutant"); measured in reaudit 1, that edit in all three editions (sabotage R1) kept test/rules-audit-contracts.test.mjs, test/audit-contracts.test.mjs and this file green.
-// Not covered by: the A1 probe above matches "code a rule covers ... probe ... does not ... close" anywhere in step 6 and Findings, and the Findings sentence alone satisfies it; no executor test reads the step 6 clause.
-test('D3 (A1): the rule-code clause of step 6 and its Findings line end without an exit, in every edition', () => {
+// Contract: D3, a survivor in code a rule covers closes only by extending the rule's own proof, with no other way out.
+// Breaks when: an exit is appended to the clause of step 6 (", unless your example probe kills the mutant").
+test('D3 (A1): in code a rule covers, only extending the rule\'s proof closes a survivor, in every edition', () => {
   forEachEdition((content, edition) => {
-    const rest = clause(flat(step(content, 6)), 'In code a rule covers, your probe does not close it', [';']);
-    assert.equal(rest,
-      ': only extending the rule\'s proof in a fix round does (an action sequence that reaches the change, an observation that sees it, or a new rule), so it is never `closed-by-probe` and holds the verdict below PASS',
-      `${edition}: the step 6 clause, to its end: "${rest}"`);
-    const findings = flat(content.slice(content.indexOf('## Findings'), content.indexOf('## Output format')));
-    const line = clause(findings, 'A survivor in code a rule covers is never `closed-by-probe`', ['.']);
-    assert.equal(line, ': the auditor\'s probe does not close it (step 6)', `${edition}: the Findings sentence, to its end: "${line}"`);
+    const rest = clause(flat(step(content, 6)), 'In code a rule covers, only extending the rule\'s proof closes it', ['.']);
+    assert.equal(rest, ' (an action sequence that reaches the change, an observation that sees it, or a new rule)', `${edition}: the step 6 clause, to its end: "${rest}"`);
   });
 });
 

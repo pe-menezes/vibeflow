@@ -248,7 +248,7 @@ test('the round commit as orchestrator.md writes it commits the part\'s new file
 // Breaks when: a round that passes is left uncommitted, so the next part's base still sees the previous part's files.
 // Not covered by: implement-loop-contracts never exercises a feature with two parts.
 test('after the first part passes, the second part\'s perimeter and review package hold only its own work', () => {
-  assert.match(flat(kit('orchestrator.md')), /Every round is committed on the feature branch once it passes/, 'orchestrator.md commits a round that passes');
+  assert.match(flat(kit('orchestrator.md')), /Every executor or fix round is committed on the feature branch once it passes the outside check/, 'orchestrator.md commits a round that passes');
   withSandbox((sandbox) => {
     const one = loopRound(sandbox, { part: '1' });
     commitRound(sandbox, ['src/login.ts', 'tests/login.test.ts'], 'login part 1, executor round 0');

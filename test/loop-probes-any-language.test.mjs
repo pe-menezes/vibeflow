@@ -28,8 +28,8 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // The measured paragraph of step 7 (the sentences that ask for the folder, the name the runner
 // picks up and the framework of the project's own tests, and for the marker), held by inclusion:
 // a word added inside either sentence breaks it.
-const MEASURED_LOCATION = 'Behavior probes go in one new test file for `<feature>-<part>` (a standalone audit uses its feature slug), written the way the project\'s own tests are: in the folder where they live, with the file name its test runner picks up and the same test framework, so the project\'s usual test command runs it; in a project with no test yet, the layout its language\'s default test runner expects.';
-const MEASURED_MARKER = `A comment on the file's first lines carries the marker \`${MARK} <feature>-<part>\`, by which the kit finds its probes.`;
+const MEASURED_LOCATION = 'The probes go in one new test file for `<feature>-<part>` (a standalone audit uses its feature slug), written the way the project\'s own tests are: in the folder where they live, with the file name its test runner picks up and the same test framework; in a project with no test yet, the layout its language\'s default test runner expects.';
+const MEASURED_MARKER = `A comment on the file's first lines carries the marker \`${MARK} <feature>-<part>\`, by which the kit finds it.`;
 const OTHER_FRAMEWORK = /\b(any|another|other|different|whichever)\b[^.;]{0,40}\bframeworks?\b|\bframeworks?\b[^.;]{0,30}\b(any|another|other|different|whichever)\b/i;
 // A folder: a name in code that ends in a slash or is a path with no space in it.
 const isFolder = (span) => /\/$/.test(span) || (/\//.test(span) && !/\s/.test(span));
@@ -38,9 +38,7 @@ const isSuffix = (span) => /^[_.-]\w/.test(span) || /<feature>-<part>[._]/.test(
 
 // What step 7 has to be, as a list of the properties it breaks: the measured paragraph is in it
 // word for word (the folder, name and framework of the project's own tests; the marker in a
-// comment), nothing else in the step fixes a folder, a suffix or another framework, the call to
-// check-probes has no --dir and says it finds the probe by the marker, and the report's example
-// fixes no folder either.
+// comment), and nothing else in the step fixes a folder, a suffix or another framework.
 function step7Problems(text) {
   const body = flat(text);
   // Step 7 as the model reads it: the SKILL.md's part, then the step in full
@@ -56,12 +54,6 @@ function step7Problems(text) {
   if (/\/audit\//.test(step) || /<test dir>/.test(step) || spans.some(isFolder) || /(^|\s)[\w.-]+\/(?=[\s,.;:)]|$)/.test(prose)) problems.push('fixed folder');
   if (/<feature>-<part>\.[a-z<]/.test(step) || /\.test\.</.test(step) || spans.some(isSuffix) || /(^|\s)[_.][a-z]\w*(?=[\s,.;:)]|$)/i.test(prose)) problems.push('fixed suffix');
   if (OTHER_FRAMEWORK.test(prose)) problems.push('other framework');
-  if (!/`node \S+scripts\/check-probes\.mjs <project root> --base <base>`/.test(step) || /--dir\b/.test(step)) problems.push('check-probes call without --dir');
-  if (!/finds the probe file by its marker/.test(step)) problems.push('found by the marker');
-  const template = /## Output format ```.*?```/.exec(body)?.[0] ?? '';
-  const paths = [...template.matchAll(/probe: (\S+?)::/g)].map((match) => match[1]);
-  if (paths.length === 0) problems.push('no probe path in the example');
-  if (paths.some((path) => /(^|\/)audit\//.test(path) || /\.test\.</.test(path))) problems.push('fixed folder in the example');
   return problems;
 }
 
@@ -74,21 +66,19 @@ test('step 7 in every audit edition asks for the folder, name and framework of t
 // The proof that the property bites: each mutation puts back one thing the old step had, and the
 // property names it.
 const MUTATIONS = [
-  ['an audit/ folder back', (text) => text.replace('Behavior probes go in one new test file', 'Behavior probes go in `<test dir>/audit/`, one new test file'), 'fixed folder'],
+  ['an audit/ folder back', (text) => text.replace('The probes go in one new test file', 'The probes go in `<test dir>/audit/`, one new test file'), 'fixed folder'],
   ['a .test.<ext> suffix back', (text) => text.replace('`<feature>-<part>` (a standalone audit uses its feature slug)', '`<feature>-<part>.test.<ext>` (a standalone audit uses its feature slug)'), 'fixed suffix'],
   ['the marker removed', (text) => text.replace(`\`${MARK} <feature>-<part>\``, '`<feature>-<part>`'), 'marker in a comment'],
-  ['the --dir back', (text) => text.replace('--base <base>`', '--base <base> --dir <probe dir>`'), 'check-probes call without --dir'],
-  ['an audit/ folder back in the example', (text) => text.replace('probe: tests/', 'probe: tests/audit/'), 'fixed folder in the example'],
   // The audit's three, each inside the measured sentence, then the same three as a sentence of
   // their own after the paragraph, where the inclusion alone does not see them.
   ['a fixed probes/ folder in the sentence', (text) => text.replace('in the folder where they live,', 'in the folder where they live, under a `probes/` subfolder,'), ['measured paragraph', 'fixed folder']],
   ['a fixed _probe suffix in the sentence', (text) => text.replace('with the file name its test runner picks up', 'with the file name its test runner picks up, ending in `_probe`'), ['measured paragraph', 'fixed suffix']],
   ['another framework allowed in the sentence', (text) => text.replace('and the same test framework', 'and the same test framework or any other one'), ['measured paragraph', 'other framework']],
-  ['a fixed probes/ folder after the paragraph', (text) => text.replace('by which the kit finds its probes.', 'by which the kit finds its probes. Put it under `probes/`.'), 'fixed folder'],
-  ['a fixed probes/ folder in plain words after the paragraph', (text) => text.replace('by which the kit finds its probes.', 'by which the kit finds its probes. Put it under probes/ in that folder.'), 'fixed folder'],
-  ['a fixed _probe suffix after the paragraph', (text) => text.replace('by which the kit finds its probes.', 'by which the kit finds its probes. Its name ends in `_probe`.'), 'fixed suffix'],
-  ['a fixed .probe suffix in plain words after the paragraph', (text) => text.replace('by which the kit finds its probes.', 'by which the kit finds its probes. Its name ends in .probe before the extension.'), 'fixed suffix'],
-  ['another framework allowed after the paragraph', (text) => text.replace('by which the kit finds its probes.', 'by which the kit finds its probes. Any other test framework works too.'), 'other framework'],
+  ['a fixed probes/ folder after the paragraph', (text) => text.replace('by which the kit finds it.', 'by which the kit finds it. Put it under `probes/`.'), 'fixed folder'],
+  ['a fixed probes/ folder in plain words after the paragraph', (text) => text.replace('by which the kit finds it.', 'by which the kit finds it. Put it under probes/ in that folder.'), 'fixed folder'],
+  ['a fixed _probe suffix after the paragraph', (text) => text.replace('by which the kit finds it.', 'by which the kit finds it. Its name ends in `_probe`.'), 'fixed suffix'],
+  ['a fixed .probe suffix in plain words after the paragraph', (text) => text.replace('by which the kit finds it.', 'by which the kit finds it. Its name ends in .probe before the extension.'), 'fixed suffix'],
+  ['another framework allowed after the paragraph', (text) => text.replace('by which the kit finds it.', 'by which the kit finds it. Any other test framework works too.'), 'other framework'],
 ];
 
 for (const [name, mutate, expected] of MUTATIONS) {

@@ -3,18 +3,19 @@
 `implement --loop` splits the work between sessions that cannot grade
 themselves: the session you call becomes the orchestrator, an executor
 implements each part in a fresh session, an independent audit checks it in
-another one, and up to two fix rounds follow, a third only with your OK, each
-re-audited on its own diff. With your OK, asked once per feature, every round
-is committed on the feature branch, and the loop ends in company mode: a pull
-request whose body carries the evidence (verdicts, DoD, findings, probes,
-commands run), opened after the suite runs in the CI's environment when your
-machine differs from it (when that run is not possible, the PR opens anyway
-and says why). The agent never merges, deploys, migrates a shared environment
-or reads production.
+another one, and one fix round closes what it left open, a second only with your
+OK. The fix is audited again, once, only when it touched money, credentials or
+permissions, sending something to someone, deleting or overwriting data, or
+another person's data. With your OK, asked once per feature, every round is
+committed on the feature branch, and the loop ends in company mode: a pull
+request whose body carries the evidence (verdicts, DoD, findings, commands run),
+opened after the suite runs in the CI's environment when your machine differs
+from it (when that run is not possible, the PR opens anyway and says why). The
+agent never merges, deploys, migrates a shared environment or reads production.
 
-An audit writes its scenarios as tests (probes) that run with the suite during
-the part. Before the pull request opens, only the ones that caught a defect no
-other test catches stay in the suite, and the report keeps the rest.
+The audit leaves no test in the project: its probes are deleted when it ends,
+and the report keeps, as code, the one that shows each open finding. What holds
+a defect from then on is the one test its fix brings.
 
 ## The spec lock
 

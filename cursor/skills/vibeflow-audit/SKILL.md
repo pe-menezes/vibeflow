@@ -25,8 +25,8 @@ language, because `watch-round.mjs`, `stats` and the smoke harness match them:
 the header labels and their fixed values (`Independence`, `Round`, `Stage`,
 `final`, `Review package`, `Base`, `Knowledge base`, `Verdict` with `pending`, PASS, PARTIAL and
 FAIL), the read receipt's labels (`Read in full`, `Not read whole`, `none`),
-the `###` headings of the report, and the severity, cause and
-`closed-by-probe` tokens of a finding line.
+the `###` headings of the report, and the severity and cause tokens of a
+finding line.
 
 ## Verdict table
 
@@ -43,12 +43,12 @@ the `###` headings of the report, and the severity, cause and
 | an open `defect` or `risk-gap` | PARTIAL |
 | none of the rows above | PASS |
 
-These never lower the verdict: `low`, `closed-by-probe`, INFO, a valid
-override, a test with the same failure on the base (a DoD check asking for a green suite
-is met when only those fail, with that caveat written), a missing knowledge
-base. A recorded
-approval is a `Decision:` line in the ledger, the spec's text, the PR body, or
-the person's word in the conversation. The verdict is the most severe row that
+These never lower the verdict: `limit`, `low`, INFO, a valid override, a test
+with the same failure on the base (a DoD check asking for a green suite is met
+when only those fail, with that caveat written), a missing knowledge base. A
+DoD check that only `limit` findings fail is met, each one written beside it. A
+recorded approval is a `Decision:` line in the ledger, the spec's text, the PR
+body, or the person's word in the conversation. The verdict is the most severe row that
 applies, and nothing outside this table changes it.
 
 ## Independence and the loop kit
@@ -288,9 +288,10 @@ which changes to undo.
    imported document (`patterns/external-<repo-name>/<entry-name>.md`) is a
    finding that names the document and the `source_file` from its frontmatter.
 
-   **C. Scenarios** — read the code and test scenarios: the edge cases, error
-   paths and inputs the DoD implies. Each tested scenario becomes a probe case
-   (step 7), whether it held or found a defect.
+   **C. Scenarios** — read the code and test the scenarios whose failure would
+   be a `defect` (Findings below): the error paths, inputs and edge cases the
+   DoD implies. Do not hunt for what could only be a `limit`, even when a
+   briefing lists it.
 
    **D. Rules** — a standalone audit checks every rule in the spec's `Rules:`
    fields. In the loop, check only the rule ids the auditor briefing names for
@@ -314,17 +315,18 @@ which changes to undo.
 
    **E. Scope** — count the files the package changes outside `.vibeflow/`
    against the spec's budget: its Budget field, else the `Suggested budget`
-   line in `.vibeflow/index.md`, else 6. Go through the anti-scope item by
-   item: did the change do it? `### Scope` carries both, with any recorded
-   approval.
+   line in `.vibeflow/index.md`, else 6; a hotfix doc counts only code files,
+   against 2. Go through the anti-scope item by item: did the change do it?
+   `### Scope` carries both, with any recorded approval.
 
    **F. Risk proof** — for each guard the change adds or alters in risk code
    (step 6), name by reading the test that would fail without it, in every
-   audit, standalone too, with or without `--probes`. A guard with no such test is a
-   `risk-gap` finding.
+   audit, standalone too, with or without `--probes`. A guard with no such test
+   is a `risk-gap`, or `low` when it would let no `defect` through.
 
-   Report every finding, even an uncertain or low-severity one, as a finding
-   line (Findings below): the verdict table decides what blocks.
+   Report every finding as a finding line (Findings below). The review ends when
+   each item above has its answer. One run gives it, the cheapest that can: no
+   repeat, no second way to confirm it, and none for what reading settles.
 
 6. **Sabotage, only in risk code**, and the mutation check on the code a
    rule covers (`6/7 sabotage`). Risk code is money and
@@ -341,11 +343,10 @@ which changes to undo.
    follow it for this step and the next. Without that file, record
    `Sabotage: not run (kit not installed)` with the install hint.
 
-7. **Probes** (`7/7 probes`). A standalone audit without `--probes`, or an
-   audit without that file, writes no probe file: it lists under `### Probes`
-   the probe cases it would write, as code, each with the contract it
-   protects, the plausible regression that breaks it and why the implementer's
-   tests miss it.
+7. **Probes** (`7/7 probes`). An audit leaves no test in the project: the
+   probe file, which a standalone audit without `--probes` never writes, is
+   deleted before the last write. `### Probes` keeps, as code, one test per open
+   `defect` or `risk-gap`, for its fix to start from.
 
 8. When `.vibeflow/hotfixes/` holds hotfix docs, close the report with one
    line — `N hotfix docs not yet consolidated` — and point at the
@@ -357,21 +358,24 @@ which changes to undo.
 
 Every finding is one line:
 
-`- [<id>] <severity> · <cause> · confidence <high|medium|low> — <what> — evidence: <file:line or failing test> — probe: <path::case | report only>`
+`- [<id>] <severity> · <cause> · confidence <high|medium|low> — <what> — evidence: <file:line or failing test>`
 
-- Severity: `defect` (wrong behavior), which includes a rule of the spec
-  without the proof that item D of step 5 asks for and a finding under the
-  verdict table's budget, anti-scope or deviation row; `risk-gap` (code
-  right, proof missing, in risk code), which also holds in code a rule covers
-  (step 6); `low` (anything else), to which no row applies.
+- Severity, by what whoever uses this gets if it ships as it is:
+  - `defect`: wrong behavior someone meets in ordinary use, or that, however
+    rare, loses or exposes data, moves money, gives access, sends something or
+    stops someone's work. A broken rule is one, and so are a rule without the
+    proof that item D of step 5 asks for and a finding under the verdict
+    table's budget, anti-scope or deviation row.
+  - `limit`: wrong behavior that is rare or needs an odd setup, and does none
+    of that harm. It gets one line saying how it is reached, and no fix, test or
+    new round. In doubt about the harm, it is a `defect`.
+  - `risk-gap`: code right, in risk code or code a rule covers (step 6), with
+    no test to stop what would be a `defect`.
+  - `low`: anything else.
 - Cause: `spec` (the spec did not foresee it or foresaw it wrong),
   `implementation` (the spec asked, the code did not do it), `proof` (code
   right, test missing or weak), `fix` (introduced by an earlier fix round of
   the same part).
-- Covered gap: a survivor in risk code that an audit probe kills, with that
-  failure quoted in the report as the probe's catch, is reported as
-  `closed-by-probe`. A survivor in code a rule covers is never `closed-by-probe`: the auditor's probe does not
-  close it (step 6).
 
 ## Output format
 
@@ -424,7 +428,7 @@ Scanned: <n> of <m> changed file(s); not scanned: <path> (<why>), <path> (<why>)
 (with no finding, "Clean — no destructive operations detected." takes the place of the finding lines, after the two lines above; when step 1 ran over the code, "No diff scanned — <why>." takes the place of the `Scanned:` line and no finding or "Clean" line follows: nothing was scanned)
 
 ### Findings
-- [F1] defect · implementation · confidence high — total ignores the discount — evidence: src/cart.ts:42 — probe: tests/cart-p1.test.ts::discount enters the total
+- [F1] defect · implementation · confidence high — total ignores the discount — evidence: src/cart.ts:42
 (or "No findings.")
 
 ### Risk proof
@@ -439,7 +443,7 @@ Scanned: <n> of <m> changed file(s); not scanned: <path> (<why>), <path> (<why>)
 Sabotage: skipped (standalone audit; --probes runs it)
 
 ### Probes
-- would write (standalone, no `--probes`): <path::case>, then the test as a code block and its three answers
+- <finding id> — <the test, as a code block>
 
 ### Follow-ups
 - <low finding id> — <the follow-up item>
@@ -448,7 +452,7 @@ Sabotage: skipped (standalone audit; --probes runs it)
 - <failing check> — missing: <what> — needed: <what> — effort: S/M/L
 
 ### Incremental Prompt Pack (if PARTIAL or FAIL)
-A prompt pack covering only the gaps, the failures first, with the patterns to follow embedded.
+A prompt pack covering only the gaps, the failures first, with the patterns to follow embedded and one test per gap, the smallest that fails without the fix.
 ```
 
 The `Knowledge base:` line reads
@@ -476,8 +480,13 @@ Update `.vibeflow/decisions.md` when the audit surfaced architectural
 decisions or new pitfalls.
 
 Report the verdict and the next step: PASS, "Ready to ship."; PARTIAL or FAIL,
-"See the incremental prompt pack in the audit report. Fix the gaps and use
-the vibeflow-audit skill again."
+"Fix the gaps once, from the incremental prompt pack, each with one test that
+fails without the fix. With the suite green, it is ready to ship."
+
+Only a fix that touches money, credentials or permissions, sending something to
+someone, deleting or overwriting data, or another person's data is audited
+again, once, with `--reaudit <round-commit>`. What stays open goes to the person,
+never to a new round.
 
 ## Rules Catalog
 

@@ -39,10 +39,7 @@ const INSTALL_HINT = {
 };
 
 const FINDING_LINE =
-  '- [<id>] <severity> · <cause> · confidence <high|medium|low> — <what> — evidence: <file:line or failing test> — probe: <path::case | report only>';
-// What it does to the verdict is said once, in the verdict table.
-const COVERED_GAP =
-  'a survivor in risk code that an audit probe kills, with that failure quoted in the report as the probe\'s catch, is reported as `closed-by-probe`.';
+  '- [<id>] <severity> · <cause> · confidence <high|medium|low> — <what> — evidence: <file:line or failing test>';
 
 function read(path) {
   return readFileSync(join(ROOT, path), 'utf8');
@@ -304,19 +301,21 @@ test('the report carries the loop header, a pending verdict until the last stage
 test('every finding uses the finding line, and the verdict maps severity and cause', () => {
   forEachEdition((content, edition, raw) => {
     assert.equal(count(content, FINDING_LINE), 1, `${edition}: the finding line, word for word, once`);
-    assert.match(content, /`defect` \(wrong behavior\)/, `${edition}: defect defined`);
-    assert.match(content, /`risk-gap` \(code right, proof missing, in risk code\)/, `${edition}: risk-gap defined`);
-    assert.match(content, /`low` \(anything else\)/, `${edition}: low defined`);
+    // The weight is the harm to who uses it: a rare case that does none is one
+    // line, and only a `defect` or the missing proof of one opens a fix.
+    assert.match(content, /`defect`: wrong behavior someone meets in ordinary use, or that, however rare, loses or exposes data, moves money, gives access, sends something or stops someone's work\./, `${edition}: defect defined`);
+    assert.match(content, /`limit`: wrong behavior that is rare or needs an odd setup, and does none of that harm\. It gets one line saying how it is reached, and no fix, test or new round\. In doubt about the harm, it is a `defect`\./, `${edition}: limit defined`);
+    assert.match(content, /`risk-gap`: code right, in risk code or code a rule covers \(step 6\), with no test to stop what would be a `defect`\./, `${edition}: risk-gap defined`);
+    assert.match(content, /`low`: anything else\./, `${edition}: low defined`);
     for (const cause of ['spec', 'implementation', 'proof', 'fix']) {
       assert.match(content, new RegExp(`\`${cause}\` \\(`), `${edition}: cause ${cause} defined`);
     }
     const table = /## Verdict table\n([\s\S]*?)\n## /.exec(raw)?.[1] ?? '';
     assert.match(table, /^\| an open `defect` or `risk-gap` \| PARTIAL \|$/m, `${edition}: open defect or risk-gap blocks PASS`);
-    assert.match(flat(table), /These never lower the verdict: `low`, `closed-by-probe`,/, `${edition}: low and closed-by-probe do not block`);
+    assert.match(flat(table), /These never lower the verdict: `limit`, `low`,/, `${edition}: limit and low do not block`);
     assert.match(content, /`low` finding goes to `### Follow-ups`/, `${edition}: low goes to the follow-ups`);
     assert.match(content, /`spec`-cause finding goes to the human or to a recorded spec amendment, never straight to a fix/,
       `${edition}: spec cause routed away from the fix`);
-    assert.equal(count(content, COVERED_GAP), 1, `${edition}: the covered-gap rule, word for word, once`);
   });
 });
 
@@ -324,8 +323,9 @@ test('every finding uses the finding line, and the verdict maps severity and cau
 
 test('proof scales with risk: scenarios, sabotage only in risk code, undone from a hashed copy', () => {
   forEachEdition((content, edition) => {
-    assert.match(content, /read the code and test scenarios/i, `${edition}: reads code and tests scenarios`);
-    assert.match(content, /each tested scenario becomes a probe case/i, `${edition}: scenario becomes a probe case`);
+    assert.match(content, /read the code and test the scenarios whose failure would be a `defect`/, `${edition}: tests what would do harm`);
+    assert.match(content, /Do not hunt for what could only be a `limit`, even when a briefing lists it/, `${edition}: does not hunt for the rest`);
+    assert.match(content, /The review ends when each item above has its answer\. One run gives it, the cheapest that can: no repeat, no second way to confirm it, and none for what reading settles\./, `${edition}: when the review ends`);
     assert.match(content, /`Risk code:`/, `${edition}: the spec's Risk code line`);
     assert.match(content, /money and totals, credentials and permissions, deleting or overwriting data, date and time boundaries/,
       `${edition}: the four risk categories`);
@@ -439,14 +439,14 @@ test('a standalone audit writes the probe file and sabotages only with --probes;
     assert.match(step6, /With `--probes`, a standalone audit sabotages only files without uncommitted changes/,
       `${edition}: the uncommitted-files rule holds inside --probes`);
     const step7 = every(content, PROBES_STEP);
-    assert.match(step7, /standalone audit without `--probes`, or an audit without that file, writes no probe file[^.]*lists? under `### Probes` the probe cases it would write, as code/i,
-      `${edition}: without --probes, the probe cases are listed as code instead of written`);
+    assert.match(step7, /An audit leaves no test in the project: the probe file, which a standalone audit without `--probes` never writes, is deleted before the last write\. `### Probes` keeps, as code, one test per open `defect` or `risk-gap`, for its fix to start from\./,
+      `${edition}: no audit leaves a test behind, and the report keeps the test of what is open`);
     const template = fenceAfter(raw, '## Output format');
     const sabotage = /### Sabotage\n([\s\S]*?)\n### Probes/.exec(template)?.[1] ?? '';
     assert.ok(sabotage.split('\n').some((line) => line.includes('Sabotage: skipped (standalone audit; --probes runs it)')),
       `${edition}: the template carries the skipped line`);
     const probes = /### Probes\n([\s\S]*?)\n### Follow-ups/.exec(template)?.[1] ?? '';
-    assert.match(probes, /would write \(standalone, no `--probes`\)/, `${edition}: the template carries the listed probe case`);
+    assert.match(probes, /<finding id> — <the test, as a code block>/, `${edition}: the template carries the test of an open finding`);
     const reaudit = /# Re-audit mode[\s\S]*?# Consolidation mode/.exec(content)?.[0] ?? '';
     assert.match(reaudit, /standalone re-audit follows the `--probes` rule/i, `${edition}: the re-audit follows the same rule`);
   });
@@ -454,211 +454,33 @@ test('a standalone audit writes the probe file and sabotages only with --probes;
 
 // -------------------------------------------------------- probes and reaudit
 
-test('a probe stays in the suite only for its catch, by the rule principles.md says whole; state probes stay in the report', () => {
+test('an audit leaves no test in the project, and one fix round with one test per finding closes the work', () => {
   forEachEdition((content, edition) => {
-    // The probe goes where the project's own tests go, found by its marker; no folder or suffix is fixed.
-    assert.match(content, /in the folder where they live, with the file name its test runner picks up and the same test framework/,
-      `${edition}: probe file placed and named as the project's tests`);
-    assert.match(content, new RegExp(`comment on the file's first lines carries the marker \`${['vibeflow', 'probe:'].join('-')} <feature>-<part>\``),
+    const step7 = every(content, PROBES_STEP);
+    assert.match(step7, new RegExp(`comment on the file's first lines carries the marker \`${['vibeflow', 'probe:'].join('-')} <feature>-<part>\``),
       `${edition}: probe marker`);
     assert.doesNotMatch(content, /<test dir>\/audit\/|\.test\.<ext>/, `${edition}: no fixed probe folder or suffix`);
-    assert.match(content, /pinned by content/i, `${edition}: probes pin by content`);
-    assert.match(content, /the contract it protects, the plausible regression that breaks it and why the implementer's tests miss it/,
-      `${edition}: the three answers`);
-    assert.match(content, /quotes its catch or says `none` \(pruning rule of the kit's `principles\.md`\)/, `${edition}: each probe quotes its catch, and points at the rule`);
-    assert.match(content, /because: <\.\.\.> — catch: <finding or sabotage, what broke, output> \| none/, `${edition}: the catch has its place on the report line`);
-    assert.match(content, /A sabotage or mutant that only a probe of this feature kills, an earlier part's included, survived, and is that probe's catch: write it on the probe's own line under this report's `### Probes`\./, `${edition}: a kill that leaves with the probe is not a kill of the suite, and its catch has a line in this report`);
-    assert.match(content, /Carry the previous report's `### Rules` and `### Probes` lines into the new one, updated for what you re-checked\. When a test other than the probe catches its defect, the probe's line becomes `catch: none`\./, `${edition}: the re-audit carries the catches, and drops one another test took over`);
-    assert.match(content, /The tool runs without this feature's probe files, so a mutant only they kill survives; then run them on each survivor\. Sabotage by hand each guard \(item F\) whose only test is one of them\./, `${edition}: a mutant or a guard only a probe covers reaches the auditor`);
-    assert.match(content, /state probe[^.]*stays? in the report/i, `${edition}: state probes stay in the report`);
-    assert.match(content, /diff against the base, today's version, a doc sentence, a line number, the real clock/,
-      `${edition}: what a state probe pins`);
-    assert.match(content, /check-probes\.mjs[^.]*before the final stage/i, `${edition}: check-probes before the final stage`);
-    assert.match(content, /old audit probes[^.]*duplicate implementer tests or pin state[^.]*removal[^.]*reason/i,
-      `${edition}: old probes listed for removal with the reason`);
+    assert.match(step7, /Then delete the file, before the last write, and check with `git status --short` that no test of yours is left\./, `${edition}: the probe file leaves with the audit`);
+    assert.match(step7, /is a line of the report, never a test\./, `${edition}: a state check is a line of the report`);
+    assert.match(content, /Fix the gaps once, [^.]*, each with one test that fails without the fix\. With the suite green, it is ready to ship\./, `${edition}: one round, one test per finding, and it ends`);
+    assert.match(content, /Only a fix that touches money, credentials or permissions, sending something to someone, deleting or overwriting data, or another person's data is audited again, once,/, `${edition}: when a fix is audited again`);
   });
   const principles = flat(read(`${KIT}/principles.md`));
-  assert.match(principles, /mutation tool[^.]*before the audit and without this feature's probe files, and the survivors go to the auditor/, 'principles: the tool before the audit leaves the probes out');
-  assert.match(flat(read(`${KIT}/briefings.md`)), /its report of survivors[^>]*, run without this feature's probe files>/, 'auditor briefing: the same tool run');
-  const rule = principles.slice(principles.indexOf('## Pruning rule for audit probes'));
   for (const sentence of [
-    'Before the PR opens, a probe stays only for its catch:',
-    "the probe went red on a real defect of the delivered code, or on a planted one (a sabotage or a mutant) in risk code or code a rule covers, and no other test, the fix's own included, catches that defect.",
-    "The auditor quotes the case, what broke and the output on the probe's report line. A probe that only confirmed the code has none.",
-    'Every other probe leaves the suite, and its report line is its record. Of two that catch the same defect, one stays.',
-    'One that stays moves to the test file of its module, where it fits, as an ordinary test without the probe marker.',
-    'A probe of an open finding stays under its expected-failure marker, because it reproduces a real defect.',
-  ]) assert.ok(rule.includes(sentence), `the pruning rule says: "${sentence}"`);
-  assert.doesNotMatch(principles, /probes? (join|enter)s? the suite/i, 'no principle sends every probe to the suite');
+    '**The audit leaves no test behind.**',
+    'The first round brings one per behavior the DoD names and one per guard in risk code, and a fix brings one per finding, the smallest that fails without it.',
+    'Each extends a test that already covers the place when there is one.',
+    'One fix round per part, for everything the audit left open.',
+    'A second fix round leaves only with their OK.',
+  ]) assert.ok(principles.includes(sentence), `principles.md says: "${sentence}"`);
 });
 
-test('a probe of an open finding carries the expected-failure marker, and check-probes finds the probe file by its marker', () => {
-  forEachEdition((content, edition) => {
-    assert.match(content, /probe that reproduces an open finding carries the test framework's expected-failure marker naming the finding/i,
-      `${edition}: expected-failure marker on a probe of an open finding`);
-    // The clause gives the marker of more than one framework, labeled as an
-    // example; which frameworks, and in what order, is the editions' to choose.
-    // Two markers of one framework are one example, not two.
-    const list = /expected-failure marker naming the finding \((?:for example|such as|e\.g\.) ([^()]*)\)/i.exec(content)?.[1];
-    assert.ok(list, `${edition}: the marker per framework, given as examples`);
-    const items = list.split(/,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+/).map((item) => item.trim()).filter(Boolean);
-    const pairs = items.map((item) => /^`[^`]+` in (.+)$/.exec(item));
-    assert.ok(pairs.every(Boolean), `${edition}: each example is a marker in its framework: ${list}`);
-    const frameworks = new Set(pairs.map((pair) => pair[1].trim().toLowerCase()));
-    assert.ok(frameworks.size >= 2, `${edition}: the examples name more than one framework: ${list}`);
-    assert.match(content, /never turns the project's suite red/i, `${edition}: the audit never turns the suite red`);
-    assert.match(content, /fix that closes the finding removes the marker/i, `${edition}: the fix removes the marker`);
-    assert.match(content, /check-probes\.mjs <project root> --base <base>` before the final stage; it finds the probe file by its marker\./,
-      `${edition}: check-probes without --dir, by the marker`);
-    assert.doesNotMatch(content, /check-probes\.mjs[^`]*--dir/, `${edition}: no --dir in the check-probes call`);
-    assert.match(content, /how many probe files it read/i, `${edition}: the report states how many probe files were read`);
-  });
-});
-
-// The action a probe rule gives the auditor is binding: the clause that carries
-// it holds no negation ("do not run it", "never quote") and no permission
-// ("you may", "you can", "optionally"), which would let the action drop out
-// while every word the cases below look for stays.
-const NOT_BINDING = /\b(not|never|no|nor|don't|doesn't|may|might|can|could|optional|optionally|if (you|it) (like|likes|want|wants|wish|wishes|choose|chooses))\b/i;
-// The action of a rule sentence: what follows its colon, cut into clauses.
-const actionOf = (sentence) => sentence.slice(sentence.indexOf(':') + 1);
-const actionClauses = (sentence) => actionOf(sentence).split(/,\s*(?:and\s+)?/).map((c) => c.trim());
-// The whole action stays affirmative, not only the clauses the cases below pick:
-// a negation or a withdrawal anywhere in it ("the finding no longer closes only
-// when it passes", "rather than quote that failure", "unless it is slow") turns
-// the rule around while the words the cases look for stay.
-// Known limits of the B3a and B3b cases below (each sentence passes them; the
-// part 5a probes in test/audit/ catch it by the clause count or the exact
-// closing condition):
-// - a verb that drops the quote: "and skip quoting that failure in the report."
-// - a verb that leaves it out: "and omit that failure from the report."
-// - a frequency word: "and rarely quote that failure in the report."
-// - a second way out after a semicolon: "closes only when it passes; skipping it also closes it."
-// More known limits of the same cases (each sentence passes checkSkipRun or checkReauditClose
-// in the three editions; the line says whether a probe catches it):
-// - a condition that narrows the run, with no word of the lists: "run it once without the marker
-//   when time allows before you mark it", "run it without the marker if it is slow, and the
-//   finding closes only when it passes." (nothing catches these by rule, not even the probes)
-// - a condition that narrows the quote: "and quote that failure in the report if the reviewer
-//   asks.", "and quote that failure in the report where possible." (nothing catches these by rule)
-// - a second place for the quote: "and quote that failure in the report or in the chat."
-//   (nothing catches this by rule)
-// - a softening word: "and ideally quote that failure in the report." (the clause probe catches it)
-// - another subject for the pass: "the finding closes only when the suite passes." (the closing
-//   condition probe catches it)
-// - every sentence above, and the four limits already written, also fail the generated case
-//   below only because the action text it plants into is no longer there, which a rewording
-//   that keeps the rule fails too ("run it once without its marker before you mark it", "the
-//   finding closes only when the probe passes"): the generated case pins the literal action
-// - the generated sentences use only the words of TURNS: the other words of NOT_BINDING (might,
-//   could, nor) and of WITHDRAWN (instead of, neither, cannot, except, a word ending in n't)
-//   have no generated case, so taking any of them out of its list leaves every test of the part
-//   green
-const WITHDRAWN = /\b(no longer|rather than|instead of|need not|needn't|neither|cannot|unless|except)\b|\w+n't\b/i;
-const assertAffirmative = (sentence, edition) => {
-  const action = actionOf(sentence);
-  assert.doesNotMatch(action, NOT_BINDING, `${edition}: the action is turned down or left optional: ${action}`);
-  assert.doesNotMatch(action, WITHDRAWN, `${edition}: the action is withdrawn: ${action}`);
-};
-
-// A probe under a skip marker never runs, so the suite would never show that it
-// fails. Step 7 has the auditor run it once without the marker, before marking
-// it, and carry that failure into the report.
-function checkSkipRun(content, edition) {
-  const step7 = every(content, PROBES_STEP);
-  const sentence = step7.split(/(?<=\.)\s+/).find((s) => /\bskip marker\b/i.test(s) && /\bwithout (the|its) marker\b/i.test(s));
-  assert.ok(sentence, `${edition}: step 7 has no sentence that runs a probe under a skip marker without it`);
-  assert.match(sentence, /\brun\b[^.]*\bwithout (the|its) marker\b/i, `${edition}: the probe runs without the marker`);
-  assert.match(sentence, /\bbefore\b[^.]*\bmark/i, `${edition}: that run comes before the probe is marked`);
-  assert.match(sentence, /\bfailure\b[^.]*\breport\b|\breport\b[^.]*\bfailure\b/i, `${edition}: the report quotes that failure`);
-  const clauses = actionClauses(sentence);
-  const run = clauses.find((c) => /\bwithout (the|its) marker\b/i.test(c));
-  const quote = clauses.find((c) => /\bfailure\b/i.test(c) && /\breport\b/i.test(c));
-  assert.ok(run && quote && run !== quote, `${edition}: the run and the quote are two clauses of the action: ${sentence}`);
-  assert.match(run, /^run\b/i, `${edition}: the run is an instruction: ${run}`);
-  assert.doesNotMatch(run, NOT_BINDING, `${edition}: the run is turned down or left optional: ${run}`);
-  assert.doesNotMatch(quote, NOT_BINDING, `${edition}: the quote is turned down or left optional: ${quote}`);
-  assertAffirmative(sentence, edition);
-}
-test('a probe under a skip marker runs once without it before it is marked, and the report quotes the failure', () => {
-  forEachEdition(checkSkipRun);
-});
-
-// In the re-audit, a probe still under its marker does not show that its
-// assertion holds without the marker: a skipped probe never runs, and an
-// expected-failure probe reports through its marker. So the finding closes only
-// when the probe passes without the marker.
-function checkReauditClose(content, edition) {
-  const reaudit = /# Re-audit mode[\s\S]*?# Consolidation mode/.exec(content)?.[0] ?? '';
-  const sentence = reaudit.split(/(?<=\.)\s+/).find((s) => /\bmarker\b/i.test(s) && /\bproof\b/i.test(s));
-  assert.ok(sentence, `${edition}: the re-audit says nothing of a probe still under its marker`);
-  assert.match(sentence, /\bskip\b/i, `${edition}: the skip marker is named`);
-  assert.match(sentence, /\bexpected-failure\b/i, `${edition}: the expected-failure marker is named`);
-  assert.match(sentence, /\bno proof\b|\bnot (a )?proof\b|\bproves nothing\b/i, `${edition}: the marked probe is no proof`);
-  assert.match(sentence, /\bwithout (the|its) marker\b/i, `${edition}: the probe runs without the marker`);
-  assert.match(sentence, /\bcloses only (when|if)\b[^.]*\bpass/i, `${edition}: the finding closes only when the probe passes`);
-  const clauses = actionClauses(sentence);
-  const run = clauses.find((c) => /\bwithout (the|its) marker\b/i.test(c));
-  assert.ok(run, `${edition}: the action runs the probe without the marker: ${sentence}`);
-  assert.match(run, /^run\b/i, `${edition}: the run is an instruction: ${run}`);
-  assert.doesNotMatch(run, NOT_BINDING, `${edition}: the run is turned down or left optional: ${run}`);
-  // The closing condition is the pass alone: nothing a marked or skipped probe also does.
-  const condition = /\bcloses only (?:when|if)\b([^.]*)/i.exec(sentence)[1];
-  assert.doesNotMatch(condition, /\b(or|marker|marked|under|skip|skipped|todo|xfail|expected)\b/i,
-    `${edition}: a marked or skipped run closes the finding: ${condition}`);
-  assert.doesNotMatch(condition, NOT_BINDING, `${edition}: the closing condition is turned down: ${condition}`);
-  // The negation can sit before the verb, out of the extracted condition.
-  assertAffirmative(sentence, edition);
-}
-test('in the re-audit, a probe still under its marker is no proof that its finding closed', () => {
-  forEachEdition(checkReauditClose);
-});
-
-// The two cases above, against sentences generated by form: each family of
-// negation, withdrawal or permission, at each place of the action, in the three
-// editions. Every generated sentence must fail the case it is planted for.
-const TURNS = ['no longer', 'not', 'does not', 'never', 'need not', 'no', 'rather than', 'unless', 'optionally', 'may'];
-const B3_ACTIONS = [
-  { rule: 'B3a', check: checkSkipRun, text: 'run it once without the marker before you mark it, and quote that failure in the report.',
-    places: {
-      'before the verb': (turn) => `${turn} run it once without the marker before you mark it, and quote that failure in the report.`,
-      'before the condition': (turn) => `run it once without the marker ${turn} before you mark it, and quote that failure in the report.`,
-      'in the quote clause': (turn) => `run it once without the marker before you mark it, and ${turn} quote that failure in the report.`,
-    } },
-  { rule: 'B3b', check: checkReauditClose, text: 'run it without the marker, and the finding closes only when it passes.',
-    places: {
-      'before the run': (turn) => `${turn} run it without the marker, and the finding closes only when it passes.`,
-      'before the verb': (turn) => `run it without the marker, and the finding ${turn} closes only when it passes.`,
-      'before the condition': (turn) => `run it without the marker, and the finding closes only ${turn} when it passes.`,
-    } },
-];
-const B3_CASES = B3_ACTIONS.flatMap(({ rule, check, text, places }) => Object.entries(places)
-  .flatMap(([place, plant]) => TURNS.map((turn) => ({ rule, check, text, place, turn, planted: plant(turn) }))));
-
-test('the B3a and B3b cases turn down every generated negation, withdrawal or permission, in the three editions', () => {
-  assert.equal(B3_CASES.length, 60);
-  const escaped = [];
-  forEachEdition((content, edition) => {
-    for (const { rule, check, text, place, turn, planted } of B3_CASES) {
-      assert.equal(content.split(text).length - 1, 1, `${edition}: the ${rule} action is not in the edition once`);
-      const mutated = content.replace(text, planted);
-      try {
-        check(mutated, edition);
-        escaped.push(`${edition} ${rule} "${turn}" ${place}: ${planted}`);
-      } catch (error) {
-        if (!(error instanceof assert.AssertionError)) throw error;
-      }
-    }
-  });
-  assert.deepEqual(escaped, [], 'these generated sentences pass the case they are planted for');
-});
-
-test('the re-audit number is the fix round, and new probes go to the audit\'s probe file', () => {
+test('the re-audit number is the fix round, and it is the last audit of the work', () => {
   forEachEdition((content, edition) => {
     const reaudit = /# Re-audit mode[\s\S]*?# Consolidation mode/.exec(content)?.[0] ?? '';
     assert.match(reaudit, /`<n>` is the fix round \(the briefing's number; standalone, one more than the re-audit reports already there\)/,
       `${edition}: where <n> comes from`);
-    assert.match(reaudit, /appends? its new probes to the audit's probe file/i, `${edition}: new probes go to the audit's probe file`);
+    assert.match(reaudit, /This is the last audit of the work\. A finding it leaves open goes to the person in one line[^.]*\. It opens no new round\./, `${edition}: what is left open goes to the person`);
   });
 });
 
@@ -668,7 +490,7 @@ test('audit --reaudit audits the fix diff only and writes its own report', () =>
     assert.match(reaudit, /`--reaudit <round-commit>`/, `${edition}: --reaudit flag`);
     assert.match(reaudit, /review-package\.mjs <project root> <round-commit>/, `${edition}: the package starts at the round commit`);
     assert.match(reaudit, /the fix diff only/i, `${edition}: fix diff only`);
-    assert.match(reaudit, /runs? the suite and the audit's probes\. A failing test runs again on the first audit's `Base:`, never a round commit \(step 4\)/i, `${edition}: suite and probes run with the usual failure rule, on the audit's base`);
+    assert.match(reaudit, /runs? the suite\. A failing test runs again on the first audit's `Base:`, never a round commit \(step 4\)/i, `${edition}: the suite runs with the usual failure rule, on the audit's base`);
     assert.match(reaudit, /closes or keeps each open finding with its proof/i, `${edition}: each open finding judged with proof`);
     assert.match(reaudit, /new defects in the fix diff only/i, `${edition}: new defects only in the fix diff`);
     assert.match(reaudit, /full audit only when the fix left the findings' scope, saying why/i, `${edition}: full audit only out of scope`);
@@ -694,7 +516,7 @@ test('the auditor role exists once, and the Claude agent body is byte-identical 
     const host = path.replace(/^plugins\/vibeflow\//, '').replace(/^cursor\//, '.cursor/').replace(/^copilot\/github\//, '.github/');
     assert.ok(role.includes(host), `role points at the audit workflow ${host}`);
   }
-  assert.match(flatRole, /write only the report and the probe file/i, 'role: writes only report and probes');
+  assert.match(flatRole, /the report is what you leave[^:]*: the probe file is deleted before the report's last write/i, 'role: leaves only the report');
   assert.match(flatRole, /never fix/i, 'role: never fixes');
   assert.match(flatRole, /no git write commands/i, 'role: no git writes');
   assert.match(flatRole, /rewrite the report at the end of every stage/i, 'role: partial report at every stage');

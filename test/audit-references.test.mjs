@@ -171,8 +171,8 @@ const SKIPPED = 'Sabotage: skipped (standalone audit; --probes runs it)';
 
 // What a standalone audit without `--probes` records, read in the SKILL.md:
 // step 6 defines risk code, records the skip and the rules' mutants line;
-// step 7 lists the probe cases as code with their three answers; the report
-// template carries the skip line.
+// step 7 leaves no test in the project and keeps, as code, the one of each open
+// finding; the report template carries the skip line.
 function standaloneHolds(raw) {
   const six = fold(stepIn(raw, 6));
   const seven = fold(stepIn(raw, 7));
@@ -182,7 +182,7 @@ function standaloneHolds(raw) {
   if (!/Risk code is money and totals, credentials and permissions, deleting or overwriting data, date and time boundaries/.test(six)) problems.push('step 6 lost the four categories of risk code');
   if (!six.includes(`A standalone audit without \`--probes\` records \`${SKIPPED}\` under \`### Sabotage\` and skips the stage.`)) problems.push('step 6 lost the skip line');
   if (!six.includes('Each line of `### Rules` then says `mutants: not run (<why>)`.')) problems.push('step 6 lost the mutants line');
-  if (!/A standalone audit without `--probes`[^.]*writes no probe file: it lists under `### Probes` the probe cases it would write, as code, each with the contract it protects, the plausible regression that breaks it and why the implementer's tests miss it\./.test(seven)) problems.push('step 7 lost what a standalone audit lists');
+  if (!/An audit leaves no test in the project: the probe file, which a standalone audit without `--probes` never writes, is deleted before the last write\. `### Probes` keeps, as code, one test per open `defect` or `risk-gap`, for its fix to start from\./.test(seven)) problems.push('step 7 lost what an audit leaves, and what the report keeps');
   if (!template.includes(SKIPPED)) problems.push('the report template lost the skip line');
   return problems;
 }
@@ -195,10 +195,8 @@ test('a standalone audit without --probes finds what it records in steps 6 and 7
     const brokenSkip = raw.replace(sixOnly, sixOnly.replace('and skips the stage', 'and runs the stage'));
     assert.ok(standaloneHolds(brokenSkip).length, `${edition}: running the stage fails`);
     const sevenOnly = stepIn(raw, 7);
-    const brokenList = raw.replace(sevenOnly, sevenOnly.replace('writes no probe file', 'writes the probe file'));
-    assert.ok(standaloneHolds(brokenList).length, `${edition}: writing the probe file fails`);
-    const noThree = raw.replace(sevenOnly, sevenOnly.replace(/,\s+each with the contract it\s+protects[^.]*\./, '.'));
-    assert.ok(standaloneHolds(noThree).length, `${edition}: a list without the three answers fails`);
+    const written = raw.replace(sevenOnly, sevenOnly.replace(/never\s+writes/, 'always writes'));
+    assert.ok(standaloneHolds(written).length, `${edition}: writing the probe file fails`);
   }
 });
 

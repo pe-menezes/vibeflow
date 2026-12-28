@@ -125,6 +125,16 @@ test('a part with two fix rounds counts three rounds and ends the clock at the f
   });
 });
 
+test('the example of orchestrator.md: a part that ends on its fix round closes the clock there', () => {
+  const example = /```markdown\n(## Rounds\n[\s\S]*?)\n```/.exec(readFileSync(join(REPO_ROOT, 'plugins/vibeflow/skills/implement/loop/orchestrator.md'), 'utf8'))[1];
+  scratch((dir) => {
+    writeLedgers(dir, { 'example.md': `${example}\n` });
+    const report = statsJson(dir);
+    const p = part(report, 'example', '1');
+    assert.deepEqual([p.firstAudit, p.fixRounds, p.clockMinutes, report.warnings.length], ['PARTIAL', 1, 110, 0]);
+  });
+});
+
 test('a part with no PASS says so instead of a clock', () => {
   scratch((dir) => {
     writeLedgers(dir, { 'alpha.md': ALPHA });
@@ -371,6 +381,7 @@ test('a row that could mean something else is still a warning and stays out of t
     'a note with no verdict': `| 1 | audit | 0 | ${at} | (F1, F2) |`,
     'an audit with the state of a round': `| 1 | audit | 0 | ${at} | DONE |`,
     'an executor with a verdict': `| 1 | executor | 0 | ${at} | PASS |`,
+    'an executor marked as the end of the part': `| 1 | executor | 0 | ${at} | FIXED |`,
     'an executor with another word': `| 1 | executor | 0 | ${at} | almost done |`,
     'a round that ended, with no end': '| 1 | executor | 0 | 2026-10-20 08:00 |  | DONE |',
     'an executor out of round 0': `| 1 | executor | 1 | ${at} | - |`,

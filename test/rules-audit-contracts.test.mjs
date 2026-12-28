@@ -205,9 +205,6 @@ test('I3: the verdict table holds the risk-gap of a rule below PASS', () => {
   forEachEdition((content, edition) => {
     const table = content.slice(content.indexOf('## Verdict table'), content.indexOf('## Independence and the loop kit'));
     assert.ok(table.split('\n').includes('| an open `defect` or `risk-gap` | PARTIAL |'), `${edition}: an open risk-gap holds the verdict below PASS`);
-    const findings = flat(content.slice(content.indexOf('## Findings'), content.indexOf('## Output format')));
-    assert.match(findings, /`risk-gap` \(code right, proof missing, in risk code\), which also holds in code a rule covers \(step 6\)/,
-      `${edition}: a rule's survivor is a risk-gap`);
   });
 });
 
@@ -331,9 +328,9 @@ test('A4: the mutation check on rule code is sabotage with its own target, and t
 test('A5: the severity definitions cover a rule without its proof and a risk-gap in code a rule covers', () => {
   forEachEdition((content, edition) => {
     const findings = flat(content.slice(content.indexOf('## Findings'), content.indexOf('## Output format')));
-    const severity = after(findings, '- Severity: ', ['- Cause:']);
+    const severity = after(findings, '- Severity, by what whoever uses this gets if it ships as it is: ', ['- Cause:']);
     assert.equal(severity?.trim(),
-      '`defect` (wrong behavior), which includes a rule of the spec without the proof that item D of step 5 asks for and a finding under the verdict table\'s budget, anti-scope or deviation row; `risk-gap` (code right, proof missing, in risk code), which also holds in code a rule covers (step 6); `low` (anything else), to which no row applies.',
+'- `defect`: wrong behavior someone meets in ordinary use, or that, however rare, loses or exposes data, moves money, gives access, sends something or stops someone\'s work. A broken rule is one, and so are a rule without the proof that item D of step 5 asks for and a finding under the verdict table\'s budget, anti-scope or deviation row. - `limit`: wrong behavior that is rare or needs an odd setup, and does none of that harm. It gets one line saying how it is reached, and no fix, test or new round. In doubt about the harm, it is a `defect`. - `risk-gap`: code right, in risk code or code a rule covers (step 6), with no test to stop what would be a `defect`. - `low`: anything else.',
       `${edition}: the severity line, to its end`);
     assert.match(findings, /`proof` \(code right, test missing or weak\),/, `${edition}: the proof cause is unchanged`);
   });

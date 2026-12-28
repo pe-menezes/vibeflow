@@ -20,12 +20,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hermeticEnv } from '../loop-helpers.mjs';
-import { AUDIT_EDITIONS, KIT_SOURCE, auditAsReadAt, reauditMode } from '../audit-text.mjs';
+import { KIT_SOURCE } from '../audit-text.mjs';
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const KIT_DIRS = ['plugins', 'cursor', 'copilot', 'opencode'];
-const SHARED_AUDIT = 'plugins/vibeflow/skills/audit/SKILL.md';
-const AUDIT = [SHARED_AUDIT, 'cursor/skills/vibeflow-audit/SKILL.md', 'copilot/github/prompts/vibeflow-audit.prompt.md'];
 const GEN_SPEC = 'plugins/vibeflow/skills/gen-spec/SKILL.md';
 // Step 7 in full, the shared audit's and the other editions', lives in this kit file.
 const AUDIT_STEP7 = `${KIT_SOURCE}/audit/sabotage-and-probes.md`;
@@ -63,7 +61,7 @@ const after = (anchor, sentence) => (text) => {
   assert.equal(text.split(anchor).length - 1, 1, `anchor "${anchor}" is not unique`);
   return text.replace(anchor, `${anchor} ${sentence}`);
 };
-const STEP7 = 'and quote that failure in the report.';
+const STEP7 = 'Each probe asserts a behavior through the code\'s interface.';
 const DOD = 'Functional checks alone are not enough.';
 
 // Contract: the copy itself is sound (the control the todo cases below depend on): the principle
@@ -93,20 +91,6 @@ test('a binding tool name does not ride on an example mark later in its sentence
   assert.notEqual(joined.status, 0, 'the sentence after a bold opener lent its mark to "Use Jest"');
 });
 
-// Contract: decision 1, an example spans more than one ecosystem; the unit that is an example is
-// the list the mark opens.
-// Regression: the B3 clause's expected-failure list loses its Python and Swift entries and keeps
-// two JavaScript ones; the skip and the comment clauses of the same sentence keep other stacks.
-// Why the implementer's tests miss it: P2 counts the ecosystems of the whole sentence, and the B3
-// sentence runs through three parenthesized lists (a semicolon followed by a lowercase word does
-// not end it); the line 463 rewrite in audit-contracts counts two pairs, of any ecosystem.
-test('an example list of one ecosystem fails even when its sentence names other stacks (finding A2)', () => {
-  const run = principleTestOn(AUDIT_STEP7, (text) => text.replace(
-    '(for example `todo` in node:test, `xfail` in pytest, `test.failing` in Jest, `withKnownIssue` in Swift Testing)',
-    '(for example `todo` in node:test, `test.failing` in Jest)'));
-  assert.notEqual(run.status, 0, 'an expected-failure list of one ecosystem passed');
-});
-
 // Contract: the runtime exception (exception D of the design) covers the kit's own runtime: the
 // command that runs one of the kit's scripts, and the Node.js the scripts need.
 // Regression: a skill tells the agent to run the project's tests through node ("Run the project's
@@ -120,100 +104,8 @@ test('the runtime exception does not cover a project command or a rule for Node 
   assert.notEqual(scope.status, 0, 'a rule for Node 18 projects passed as the kit runtime');
 });
 
-// ---------------------------------------------------------------- B3a and B3b, the action
-
-// An audit edition as the model reads it: the SKILL.md, then the kit files it
-// points at, where step 7 and the re-audit live in full.
-function flat(path) {
-  return auditAsReadAt(path).replace(/\s+/g, ' ');
-}
-// The re-audit mode of the edition at `path`, from the kit file it points at.
-function reauditOf(path) {
-  const edition = Object.keys(AUDIT_EDITIONS).find((name) => AUDIT_EDITIONS[name].path === path);
-  return reauditMode(edition).replace(/\s+/g, ' ');
-}
-const NEGATION = /\b(not|never|no|don't|nor|without being)\b/i;
-
-// Contract: B3a (spec part 5a, "What changes" item 2): a probe under a skip marker is run once
-// without the marker, and the failure is quoted. Both are actions the agent takes.
-// Regression: a rewrite keeps the words and turns an action down ("do not run it without the
-// marker before you mark it", "and never quote that failure in the report").
-// Why the implementer's tests miss it: the B3a case of audit-contracts looks for "run ... without
-// the marker", "before ... mark" and "failure ... report" in the sentence, and a negation between
-// them passes (measured on a copy: both rewrites pass it).
-test('B3a: the run without the marker and the quoted failure are affirmative, in the three editions', () => {
-  for (const path of AUDIT) {
-    const text = flat(path);
-    const at = text.indexOf('A probe under a skip marker');
-    assert.ok(at >= 0, `${path}: no sentence on a probe under a skip marker`);
-    const sentence = text.slice(at, text.indexOf('.', at) + 1);
-    const action = sentence.slice(sentence.indexOf(':') + 1);
-    const clauses = action.split(/,\s*(?:and\s+)?/);
-    const run = clauses.find((c) => /\bwithout (the|its) marker\b/i.test(c));
-    const quote = clauses.find((c) => /\bfailure\b/i.test(c) && /\breport\b/i.test(c));
-    assert.ok(run && quote, `${path}: the run and the quote are not two clauses of the action`);
-    assert.doesNotMatch(run.replace(/\bwithout (the|its) marker\b/i, ''), NEGATION, `${path}: the run is turned down: ${run}`);
-    assert.doesNotMatch(quote, NEGATION, `${path}: the quote is turned down: ${quote}`);
-  }
-});
-
-// Contract: B3b: in the re-audit, the finding closes only when its probe passes without the marker.
-// The closing condition is the pass, and nothing that a marked probe also does.
-// Regression: the closing clause gains a condition a marked probe meets ("when it passes or is
-// skipped", "when it passes under the marker").
-// Why the implementer's tests miss it: the B3b case asks for "closes only when ... pass" and for
-// "without the marker" anywhere in the sentence, so both rewrites pass it (measured on a copy).
-test('B3b: the finding closes on the probe passing, not on a marked or skipped run, in the three editions', () => {
-  for (const path of AUDIT) {
-    const section = reauditOf(path);
-    const at = section.search(/\bcloses only (when|if)\b/i);
-    assert.ok(at >= 0, `${path}: the re-audit has no closing condition`);
-    const closing = section.slice(at, section.indexOf('.', at) + 1);
-    assert.match(closing, /\bpass/i, `${path}: the closing condition is not a pass: ${closing}`);
-    assert.doesNotMatch(closing, /\b(marker|marked|skip|skipped|todo|xfail)\b/i, `${path}: a marked run closes the finding: ${closing}`);
-  }
-});
-
 // ---------------------------------------------------------------- re-audit 1 of part 5a
 // Cases added by the re-audit of fix 1 (.vibeflow/audits/vibeflow-agnostico-p5a-reaudit-1.md).
-
-// Contract: B3a: the action of the step 7 sentence is two instructions, the run without the marker
-// and the quote of its failure; nothing drops the quote and nothing adds a way out of the run.
-// Regression: a rewrite keeps "failure" and "report" and drops the quote with a verb that is no
-// negation word ("and skip quoting that failure in the report", "and leave that failure out of the
-// report", "and omit that failure from the report"), or adds a clause ("unless it is slow").
-// Why the implementer's tests miss it: the B3a case of audit-contracts asks the run clause to begin
-// with "run", but checks the quote clause only against a list of negation and permission words
-// (NOT_BINDING), and lets a third clause through; the B3a probe above reads a list of negations too
-// (measured on a copy of 592ec14: the six rewrites pass both).
-test('B3a: the action is the run and the quote, both instructions, and nothing else, in the three editions (re-audit 1, N1)', () => {
-  for (const path of AUDIT) {
-    const text = flat(path);
-    const at = text.indexOf('A probe under a skip marker');
-    assert.ok(at >= 0, `${path}: no sentence on a probe under a skip marker`);
-    const sentence = text.slice(at, text.indexOf('.', at) + 1);
-    const clauses = sentence.slice(sentence.indexOf(':') + 1).split(/,\s*(?:and\s+)?/).map((c) => c.trim()).filter(Boolean);
-    assert.equal(clauses.length, 2, `${path}: the action is not the run and the quote alone: ${sentence}`);
-    assert.match(clauses[0], /^run\b[^,]*\bwithout (the|its) marker\b/i, `${path}: the first instruction is not the run: ${clauses[0]}`);
-    assert.match(clauses[1], /^quote\b[^,]*\bfailure\b[^,]*\breport\b/i, `${path}: the second instruction is not the quote: ${clauses[1]}`);
-  }
-});
-
-// Contract: B3b: in the re-audit, the finding closes on the probe passing, and on nothing more.
-// Regression: the closing clause gains a way out that a marked probe meets, in a form the word list
-// does not hold ("closes only when it passes; skipping it also closes it").
-// Why the implementer's tests miss it: the B3b case of audit-contracts and the B3b probe above look
-// for a list of words in the condition ("skip", "skipped", "or", "under", ...), and "skipping" is
-// none of them (measured on a copy of 592ec14: both pass).
-test('B3b: the closing condition is the probe passing and nothing more, in the three editions (re-audit 1, N1)', () => {
-  for (const path of AUDIT) {
-    const section = reauditOf(path);
-    const at = section.search(/\bcloses only (when|if)\b/i);
-    assert.ok(at >= 0, `${path}: the re-audit has no closing condition`);
-    const closing = section.slice(at, section.indexOf('.', at) + 1);
-    assert.match(closing, /^closes only (when|if) (it|the probe) passes\.$/i, `${path}: the closing condition is more than the pass: ${closing}`);
-  }
-});
 
 // Contract: P1 of part 5a: a sentence that names a term of the vocabulary outside an example fails.
 // Fix 1 (C5) reads a term that is also an ordinary English word only where it names a stack; the

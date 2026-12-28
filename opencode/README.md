@@ -82,7 +82,7 @@ Type `/` in OpenCode's interactive terminal and pick the command (`opencode run`
 - `/vibeflow-prompt-pack` — generates a self-contained prompt pack with embedded patterns
 
 **Secondary:**
-- `/vibeflow-audit` — audits the implementation against DoD + patterns + tests + Critical Gate (PASS / PARTIAL / FAIL), from a review package of the diff (`--package`, `--base <ref>`), plus a mutation check on code covered by `Rules:`; `--reaudit <commit>` checks a fix round; `--probes` writes the probes, sabotages risk code and runs the mutation check on code covered by `Rules:` when run by hand; `--consolidate-hotfixes` reclassifies hotfix trace docs
+- `/vibeflow-audit` — audits the implementation against DoD + patterns + tests + Critical Gate (PASS / PARTIAL / FAIL), from a review package of the diff (`--package`, `--base <ref>`), plus a mutation check on code covered by `Rules:`; `--reaudit <commit>` checks a fix round; `--probes` runs probes, sabotages risk code and runs the mutation check on code covered by `Rules:` when run by hand; `--consolidate-hotfixes` reclassifies hotfix trace docs
 - `/vibeflow-discover` — interactive dialogue (1–5 rounds) that turns a vague idea into a PRD
 - `/vibeflow-hotfix` — observed defect with reproducible evidence: trace doc + fix + regression test written before the fix, in one call
 
@@ -98,7 +98,7 @@ A command runs in the agent you are in. OpenCode also offers the skills by thems
 
 ### Execution loop (opt-in)
 
-Off by default. With `/vibeflow-implement <spec> --loop` (or `loop: true` in `.vibeflow/loop/config.md`), the session becomes the orchestrator: the executor implements each part in a fresh session, the independent audit runs in another one, and there are up to two fix rounds, a third only with your OK. In OpenCode, each fresh session is a call of the `subagent` tool in the foreground, to the `executor` agent for executor and fix rounds and to the `auditor` agent for audits; the call returns when the round ends. Not checked for this edition: a whole `implement --loop` run on OpenCode, whether a foreground `subagent` call has a time ceiling, and how a subagent's permission question reaches you. Without these agents installed, the orchestrator calls OpenCode's `general` agent instead. The kit's scripts need Node.js 18 or newer (below that they exit with code 64). Details in [MANUAL.md](../MANUAL.md) (in Portuguese).
+Off by default. With `/vibeflow-implement <spec> --loop` (or `loop: true` in `.vibeflow/loop/config.md`), the session becomes the orchestrator: the executor implements each part in a fresh session, the independent audit runs in another one, and one fix round closes what it left open, a second only with your OK. In OpenCode, each fresh session is a call of the `subagent` tool in the foreground, to the `executor` agent for executor and fix rounds and to the `auditor` agent for audits; the call returns when the round ends. Not checked for this edition: a whole `implement --loop` run on OpenCode, whether a foreground `subagent` call has a time ceiling, and how a subagent's permission question reaches you. Without these agents installed, the orchestrator calls OpenCode's `general` agent instead. The kit's scripts need Node.js 18 or newer (below that they exit with code 64). Details in [MANUAL.md](../MANUAL.md) (in Portuguese).
 
 ## What OpenCode does not have
 
