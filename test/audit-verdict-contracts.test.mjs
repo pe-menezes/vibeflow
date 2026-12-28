@@ -197,7 +197,7 @@ test('the table closes with its rule: the most severe row that applies, and noth
 });
 
 // What never lowers the verdict, and what a recorded approval is.
-const NOT_LOWERING = [/`low`/, /`closed-by-probe`/, /\bINFO\b/, /\b(valid )?override\b/, /\bbase too\b|\balready existed\b|\bsame failure on the base\b/, /\bknowledge base\b/];
+const NOT_LOWERING = [/`low`/, /`limit`/, /\bINFO\b/, /\b(valid )?override\b/, /\bbase too\b|\balready existed\b|\bsame failure on the base\b/, /\bknowledge base\b/];
 const APPROVAL_FORMS = [/`Decision:`[^.]*\bledger\b/, /\bspec\b/, /\bPR (body|description)\b/, /\bperson's word\b|\bconversation\b/];
 
 function listsWhatNeverLowers(sectionText) {
@@ -213,7 +213,7 @@ test('the table says what never lowers the verdict and what a recorded approval 
   forEachEdition((raw, edition) => {
     const text = fold(mustSection(raw, '## Verdict table', edition).text);
     assert.ok(listsWhatNeverLowers(text), `${edition}: what never lowers the verdict`);
-    assert.equal(listsWhatNeverLowers(text.replace(/`closed-by-probe`,?/, '')), false, `${edition}: rejected, closed-by-probe left out`);
+    assert.equal(listsWhatNeverLowers(text.replace(/`limit`,?/, '')), false, `${edition}: rejected, limit left out`);
     assert.equal(listsWhatNeverLowers(text.replace(/never lower the verdict/, 'lower the verdict')), false, `${edition}: rejected, they lower it`);
     assert.ok(listsWhatNeverLowers(text.replace(/These never lower the verdict:/, 'None of these lowers the verdict, and so they never lower the verdict:')), `${edition}: accepted, reworded`);
     assert.ok(definesApproval(text), `${edition}: what a recorded approval is`);
@@ -538,7 +538,7 @@ function namesTheProofOfEachGuard(text) {
 
 const RISK_MUTATIONS = {
   'only with --probes': (t) => t.replace(/with or without `--probes`/, 'only with `--probes`'),
-  'a low finding': (t) => t.replace(/a `risk-gap` finding/, 'a `low` finding'),
+  'a low finding': (t) => t.replace(/a `risk-gap`,/, 'a `low`,'),
   'by sabotage only': (t) => t.replace(/by reading/, 'by sabotage'),
 };
 
@@ -772,24 +772,23 @@ test('the re-audit\'s stages name the Critical Gate before the tests', () => {
 // ------------------------------------------------------------ the severities
 
 // The rows of the table on budget, anti-scope and deviation are `defect`
-// findings, and no row applies to a `low` one: every row that lowers the
-// verdict has a severity the loop sends to a fix or to the person.
-const severityLine = (raw, edition) => fold(between(mustSection(raw, '## Findings', edition).text, '- Severity: ', '- Cause: ', edition));
+// findings: every row that lowers the verdict has a severity the loop sends to a
+// fix or to the person. The table itself says that `limit` and `low` lower nothing.
+const severityLine = (raw, edition) => fold(between(mustSection(raw, '## Findings', edition).text, '- Severity, ', '- Cause: ', edition));
 function rowsAreDefects(line) {
-  const defect = line.slice(line.indexOf('`defect`'), line.indexOf('`risk-gap`'));
+  const defect = line.slice(line.indexOf('`defect`'), line.indexOf('- `limit`'));
   const low = line.slice(line.indexOf('`low`'));
   return line.indexOf('`defect`') !== -1 && line.indexOf('`risk-gap`') > line.indexOf('`defect`')
     && /\bbudget\b/.test(defect) && /\banti-scope\b/.test(defect) && /\bdeviation\b/.test(defect)
     && /\b(row|rows)\b[^;]*\bverdict table\b|\bverdict table('s)?\b[^;]*\brows?\b|\b(no|without( a)?) (recorded approval|justification)\b/.test(defect)
-    && /^`low` \(anything else\)/.test(low) && /\bno row\b[^.;]*\bappl(y|ies)\b/.test(low);
+    && /^`low`: anything else\./.test(low);
 }
 
-test('a budget overrun, an anti-scope item done and an unjustified deviation are defect findings, and no row applies to a low one', () => {
+test('a budget overrun, an anti-scope item done and an unjustified deviation are defect findings', () => {
   forEachEdition((raw, edition) => {
     const line = severityLine(raw, edition);
     assert.ok(rowsAreDefects(line), `${edition}: ${line}`);
-    assert.equal(rowsAreDefects(line.replace(/, to which no row applies/, '')), false, `${edition}: rejected, low left open to a row`);
-    const defectPart = line.slice(0, line.indexOf('`risk-gap`'));
+    const defectPart = line.slice(0, line.indexOf('- `limit`'));
     assert.equal(rowsAreDefects(line.replace(defectPart, defectPart.replace(/budget/g, 'scope'))), false, `${edition}: rejected, the budget row left out`);
     assert.equal(rowsAreDefects(line.replace(defectPart, defectPart.replace(/deviation/g, 'drift'))), false, `${edition}: rejected, the deviation row left out`);
   });

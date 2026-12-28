@@ -229,6 +229,9 @@ Work file by file, dependencies first. While implementing:
   naming, import style, error handling. Don't invent parallel patterns.
 - Minimum change that closes the DoD: no "while I'm here" improvements, no
   opportunistic refactoring, no features beyond scope.
+- Tests: one per behavior the DoD names and one per guard in the spec's
+  `Risk code:`, in the module's own test file, extending one that already
+  covers the place. What would do no harm if it broke gets none.
 - A dependency the spec doesn't authorize → stop and ask, with a 1-line
   justification.
 - Delegate to parallel agents only for large, genuinely independent tracks

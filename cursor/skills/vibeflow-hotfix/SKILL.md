@@ -131,17 +131,16 @@ No observable symptom with evidence → HALT `unclear-symptom`.
 
 **The red proof.** With Time 1 written, add the regression test to the
 project's suite and run it: it must fail on the current code, for the reason
-the hypothesis names. A test that cannot be made to fail means the
-investigation was wrong → HALT `cannot-reproduce`, with the fix code still
-untouched. Failing before the fix is what makes the test an oracle — written
+the hypothesis names. One test, the smallest that fails for this symptom,
+extending an existing one when it covers the place: what else could go wrong
+there is a line in `Deviations`, not another test. A test that cannot be made
+to fail means the investigation was wrong → HALT `cannot-reproduce`, with the
+fix code still untouched. Failing before the fix is what makes the test an oracle — written
 after, it can only agree with the fix. The moment it proves red, record its
 path in the doc's `test:` field — a HALT past this point then carries where
-the red test lives. A host with no way to run the test writes it anyway — it
-enters the repo as the oracle for whoever can run it — and declares
+the red test lives. A host with no way to run the test writes it
+anyway, for whoever can run it, and declares
 `verification: not-run` in the doc, locking the status at `partial`.
-`cannot-reproduce` stays reserved for a test that runs and comes back green,
-or cannot be constructed at all — not for a test the host was unable to
-execute.
 
 When a spec rule or an oracle test already covers the bug's code, add the
 regression first as a sequence in that oracle (or, without a property-testing
@@ -162,8 +161,7 @@ With the red test in place, fix. Hard limits:
 - The fix would require an operation the vibeflow-audit skill's Rules
   Catalog flags at a blocking severity (the ones its verdict map turns into
   FAIL), whether foreseen in the plan or caught in the final diff scan →
-  HALT `critical-gate`. The catalog is reused by reference; none of its
-  rules are restated here.
+  HALT `critical-gate`.
 - One call, one bug. A collateral finding is not fixed here — record it in
   `Deviations` as deferred.
 
@@ -195,6 +193,9 @@ Set `status`:
   `verification: not-run`.
 - `halted(<condition>)` — written by the HALT that stopped the call.
 
+A verified hotfix needs no audit. When the project asks for one before a pull
+request, it is a single audit, and what it finds is fixed once.
+
 ## HALT — the closed set
 
 These six conditions are the whole set; a situation outside them is handled
@@ -210,8 +211,7 @@ inside the call, not by inventing a new one.
 | `breaker-tripped` | 3 fix attempts failed |
 
 Every HALT saves the doc with `status: halted(<condition>)` and the next
-step for the human. The trace survives even when the fix doesn't; the halted
-doc is the resumable state. A HALT that fires after the red proof also
+step for the human. The trace survives; the halted doc is the resumable state. A HALT that fires after the red proof also
 leaves the regression test red in the suite — an intentional oracle that
 any other run of the suite reads as a plain failure. The report declares
 that state and hands the human the decision: keep the test in place but

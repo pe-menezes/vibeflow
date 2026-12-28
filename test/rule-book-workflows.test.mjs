@@ -324,7 +324,7 @@ test('in the loop the orchestrator asks at the opening and writes after the last
   assert.match(ok, /With the rule book on, what `rule-book\.md` asks before the code goes in the same message, and, with the OK, `\.vibeflow\/rules\.md` and the specs of the parts are committed before the first dispatch[^.]*git does not ignore it/);
   const [probes] = steps(under(orchestrator, 'Ending: company mode'));
   const write = probes.indexOf('With the rule book on, write it now, from the specs of all parts');
-  assert.ok(write > probes.indexOf('leaves the suite.') && write < probes.indexOf('Run the suite and the type checker again'), probes);
+  assert.ok(write > probes.indexOf('leaves the suite now') && write < probes.indexOf('run the suite and the type checker again'), probes);
   const commits = flat(under(orchestrator, 'Round commits'));
   assert.match(commits, /Without the OK to commit[^.]*\. With the rule book on, it is written before that stop whatever the verdict[^.]*from the spec of the part that ran/);
   const briefings = flat(read(`${KIT}/briefings.md`).split('## Executor')[0]);

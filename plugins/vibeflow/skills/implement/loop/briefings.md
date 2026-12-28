@@ -57,11 +57,10 @@ With the rule book on (`.vibeflow/rules.md` with the line `<!-- vibeflow:rules -
 # <feature> · part <n> · fix <round>
 
 ## Findings to fix
-* <finding id>: fix it this way: <decision>
-* a probe pinned to form rather than behavior: record it in the progress file, and the re-audit decides
+* <finding id>: fix it this way: <decision>; proven by: <the one test, from the probe in the report>
 
 ## Read first
-* audit report: `.vibeflow/audits/<feature>-<part>-audit.md`; from fix 2 on, also the previous re-audit report, `.vibeflow/audits/<feature>-<part>-reaudit-<round - 1>.md`, where the open findings are
+* audit report: `.vibeflow/audits/<feature>-<part>-audit.md`; in a second fix round, also the re-audit report, `.vibeflow/audits/<feature>-<part>-reaudit-1.md`, where the open findings are
 * the part's progress file and the spec: `.vibeflow/specs/<spec file>`
 * project knowledge: `.vibeflow/index.md`, `.vibeflow/conventions.md` and each pattern doc the spec lists. Read each of these documents whole, one file per read: open it with your file-reading tool, without an offset or a limit, and never several files in one shell command. When a read comes back cut (a preview, a notice that the output was saved to a file, a line or size limit), keep reading from where it stopped to the last line. A list of headings or a keyword search is not a read.
 * rules: loop principles 1, 6 and 7
@@ -72,10 +71,10 @@ With the rule book on (`.vibeflow/rules.md` with the line `<!-- vibeflow:rules -
 
 ## Verification contract
 * the part's worktree and branch
-* each fix comes with a test that fails before it and passes after it; an assumption about real data is measured on real data in this round
+* each fix comes with one test that fails before it and passes after it: the smallest, in the module's own test file, extending one that already covers the place when there is one. Nothing else gets a new test; an assumption about real data is measured on real data in this round
 
 ## Ceiling
-* round <round> of 2; context above 400k tokens: stop and return BLOCKED
+* round <round> of 1; context above 400k tokens: stop and return BLOCKED
 
 ## Progress and delivery
 * a "Fix <round>" section appended to `.vibeflow/progress/<feature>-<part>.md`, ending with its own line `State: final · fix <round>`; an earlier round's marker is never edited; the executor's five delivery lines
@@ -108,18 +107,18 @@ With the rule book on (`.vibeflow/rules.md` with the line `<!-- vibeflow:rules -
 * risk code of this part: <paths, from the spec's "Risk code:" line, or inferred from the four categories and said so>
 * sabotage only there, outside the mutation check on the code a rule covers (next item), each undone from a copy checked by hash
 * rules of this part: <list each rule id `R<n>` with the functions its oracle driver calls (or its example tests call) and the project's functions they call, down to each decision the rule depends on>, or `none` when the part has no rules. These ids scope item D and the mutation check in step 6 of the audit.
-* <if the repository has a mutation tool: its report of survivors on the part's lines and on the functions the rules cover, run without this feature's probe files>
+* <if the repository has a mutation tool: its report of survivors on the part's lines and on the functions the rules cover>
 
 ## Probes
-* in one new test file written like the project's tests (their folder, a name their runner picks up, their framework), with the marker `vibeflow-probe: <feature>-<part>` in a comment; behavior only, pinned by content, each with its three answers and its catch in the report (pruning rule of `principles.md`)
-* a state probe stays in the report
+* only for scenarios whose failure would be a `defect`, in one new test file written like the project's tests (their folder, a name their runner picks up, their framework), with the marker `vibeflow-probe: <feature>-<part>` in a comment
+* the file is deleted before the report's last write; the report keeps, as code, the probe that shows each open finding (loop principle 7)
 * <if the part makes an old probe false: permission to rewrite `<file::case>`, by the fact and with equal strength, with before and after in the report>
 
 ## Ceiling
 * the report is rewritten at every stage with `Stage: <k>/<total> <name>`, so a retry knows what the dead attempt left
 
 ## Delivery
-* `.vibeflow/audits/<feature>-<part>-audit.md` with the header fields `Independence`, `Round: audit`, `Stage`, `Review package`, `Base` and `Knowledge base`; one finding line per finding (severity, cause, confidence, evidence, probe); the verdict PASS, PARTIAL or FAIL; the line `Stage: final` when done
+* `.vibeflow/audits/<feature>-<part>-audit.md` with the header fields `Independence`, `Round: audit`, `Stage`, `Review package`, `Base` and `Knowledge base`; one finding line per finding (severity, cause, confidence, evidence); the verdict PASS, PARTIAL or FAIL; the line `Stage: final` when done
 * fix nothing
 ```
 
@@ -130,7 +129,6 @@ With the rule book on (`.vibeflow/rules.md` with the line `<!-- vibeflow:rules -
 
 ## What to re-audit
 * open findings: <finding ids>, and the fix decision for each
-* <each audit probe that went red in the outside check: the case, what broke and the output (measured HH:MM by `<command>`)>
 
 ## Read first
 * the audit report, the fix briefing, the progress file and the spec: `.vibeflow/specs/<spec file>`
@@ -142,9 +140,9 @@ With the rule book on (`.vibeflow/rules.md` with the line `<!-- vibeflow:rules -
 * the fix diff only: `.vibeflow/reviews/<feature>-<part>-round-<n>.md`, written by `review-package.mjs` from the commit of the audited round
 
 ## Ceiling
-* fresh session; run the suite and the audit's probes and read only the fix diff; a full audit only if the fix left the findings' scope
+* fresh session, and the last audit of the part; run the suite and read only the fix diff; a full audit only if the fix left the findings' scope
 
 ## Delivery
 * `.vibeflow/audits/<feature>-<part>-reaudit-<n>.md` with `Round: reaudit <n>`: each finding closed or still open, with its proof; any new defect in the fix diff; the verdict; the line `Stage: final` when done
-* Carry every line of the previous report's `### Rules` and `### Probes` into this report. Update the lines for what was re-checked and keep the other lines as written.
+* Carry every line of the previous report's `### Rules` into this report. Update the lines for what was re-checked and keep the other lines as written.
 ```

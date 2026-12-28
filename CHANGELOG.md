@@ -1,5 +1,33 @@
 # Changelog
 
+### v1.32.0 (2026-12-28)
+
+An audit always finds one more thing. Each round of fixes brought new code, the next audit found something in it, and nothing said when to stop: a one-hour fix could take three, most of it spent on cases nobody would meet, and every round left more tests behind. Now a finding is weighed by the harm it does, one round of fixes closes the work, and the audit takes its own tests with it when it leaves.
+
+**Changed**
+
+- **A new severity, `limit`** ([#104](https://github.com/pe-menezes/vibeflow/pull/104)): wrong behavior that is rare or needs an odd setup and loses no data, moves no money, gives no access, sends nothing and stops nobody's work. It gets one line in the report, with how it is reached, and no fix, test or new round. It does not lower the verdict. In doubt about the harm, the finding is still a `defect`, and the auditor no longer hunts for what could only be a `limit`.
+- **One round of fixes, then it ends** ([#104](https://github.com/pe-menezes/vibeflow/pull/104)): the report's next step is to fix what is open once, each fix with one test that fails without it, and with the suite green the work is ready to ship. The fix is audited again, once, only when it touched money, credentials or permissions, sending something to someone, deleting or overwriting data, or another person's data. What stays open then goes to you.
+- **The review says when it ends** ([#104](https://github.com/pe-menezes/vibeflow/pull/104)): when each check, guard and scenario has its answer. One run gives it, the cheapest that can, with no repeat and no second way to confirm it.
+- **The audit leaves no test in the project** ([#104](https://github.com/pe-menezes/vibeflow/pull/104)): its probes are deleted when it ends, and the report keeps, as code, the one that shows each open finding, for the fix to start from. The `closed-by-probe` mark is gone with them.
+- **`implement --loop` does the same** ([#104](https://github.com/pe-menezes/vibeflow/pull/104)): one fix round per part, a second one only with your OK, and the row of a part that ended on its fix says `FIXED`, which `stats` reads. The auditor's weight replaces the orchestrator's two questions.
+- **`implement` says how many tests to write** ([#104](https://github.com/pe-menezes/vibeflow/pull/104)): one per behavior the DoD names and one per guard in the spec's risk code, in the module's own test file. What would do no harm if it broke gets none.
+- **`hotfix` writes one test for the symptom** ([#104](https://github.com/pe-menezes/vibeflow/pull/104)): the smallest that fails, extending an existing one when it covers the place. A verified hotfix needs no audit. When one is audited anyway, its budget is the two code files a hotfix may touch, and its tests and documents no longer count as an overrun.
+- **`stats` counts `limit`** ([#104](https://github.com/pe-menezes/vibeflow/pull/104)), and still counts the `closed-by-probe` marks of older reports.
+- **Site: six sentences describe this version** ([#104](https://github.com/pe-menezes/vibeflow/pull/104)), in English and Portuguese: the fix step on the home page, the limit of the re-audit on the rules page, and the triage, `--reaudit`, `--probes` and `stats` on the commands page.
+
+A missing test counts against the verdict only when what it would let through is a `defect`. Otherwise it is a `low` finding.
+
+Nothing to do in a project that has probes from earlier audits: they leave little by little, when a part touches their module.
+
+The kit is one for every host: Claude Code, Codex and Hermes get it with the plugin, and Cursor, Copilot and OpenCode with `npx setup-vibeflow@latest --<edition> --force`.
+
+Measured on one real fix, of about 100 lines in a test runner. That day, with 1.31.3, it went through three audits and two fix rounds, 2h23 after a first version that took an hour. Two of the later defects were born in the fixes, and the project ended with 704 more lines of tests. Audited again from that first version, by hand and with the same large model, 1.31.3 holds the verdict on 4 findings, asks for three fixes, each with its own test, and ends with "run `audit` again". This version, run twice, holds it on one and on two, and ends with a single round of fixes: the new test could delete a folder that was not its own, and the suite went red for no reason with some temporary folders. The rare ones are one line each. One round of fixes, run once, left 32 more lines of tests. All seven audits of that change caught the first defect, with a large model and with a small one, and on a second change, which broke a promise its owner had approved, both audits caught that too. One audit took 63 minutes before and 36 and 43 now with the large model, and 28 before and 16 to 35 now with the small one, on a busy machine: too few runs to call it faster. What goes away is the rounds.
+
+**Known limits**
+
+- A fix that introduces a defect outside that list is caught by its own test and by the suite, and by nothing else. Of 178 re-audits in two real projects, 28 had found a defect that a fix introduced. The harmful ones we read were about permissions and sending, which are still audited again.
+
 ### v1.31.3 (2026-12-27)
 
 `stats` says how the loop is doing: how many parts passed the first audit, how many fix rounds they took and how long. It reads that from the rounds table of each ledger, and it left out rounds that were in the table. Now it counts them.

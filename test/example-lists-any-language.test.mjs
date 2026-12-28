@@ -1,10 +1,6 @@
 // The example lists in the skills and the loop kit state a behavior for any
-// stack. Two contracts:
-// - the audit's rule for a probe of an open finding (step 7) works in a test
-//   framework with no expected-failure marker, and in one whose marker takes
-//   no reason, and none of its clauses is bound to one language;
-// - the editions of a workflow say the same thing in each example list, found
-//   by the words around the list, never by the list itself.
+// stack: the editions of a workflow say the same thing in each example list,
+// found by the words around the list, never by the list itself.
 // No assertion names a language: the list's content is the editions' to agree
 // on, and a test that spelled it would pin today's sentence.
 import { test } from 'node:test';
@@ -68,39 +64,6 @@ function listAfter(content, start, end, where) {
   assert.fail(`${where}: unbalanced parenthesis after "${start}"`);
 }
 
-// ------------------------------------------------- the probe of an open finding
-
-// The rule, from the words that open it to the words that close it, with code
-// spans and parenthesized example groups removed: what is left is the
-// instruction, which has to hold in any stack.
-function probeRule(content, where) {
-  const rule = listAfter(content, 'A probe that reproduces an open finding', 'removes the marker.', where);
-  return rule.replace(/`[^`]*`/g, '').replace(/\([^()]*\)/g, '').replace(/\s+([,;.])/g, '$1');
-}
-
-test('a probe of an open finding has a form in every test framework, bound to no language', () => {
-  for (const path of EDITIONS.audit) {
-    const rule = probeRule(read(path), path);
-    const clauses = rule.split(';').map((clause) => clause.trim());
-
-    assert.ok(clauses.some((c) => /expected-failure marker\b[^;]*\bnaming the finding/.test(c) && !/\bno\b/.test(c)),
-      `${path}: the framework's expected-failure marker names the finding`);
-    assert.ok(clauses.some((c) => /\bno\b[^;]*\bmarker\b/.test(c) && /\bskip\b/i.test(c) && /\bfinding\b/.test(c)),
-      `${path}: where the framework has no expected-failure marker, its skip marker names the finding`);
-    assert.ok(clauses.some((c) => /\bno reason\b/.test(c) && /\bcomment\b/.test(c) && /\bfinding\b/.test(c)),
-      `${path}: where the marker takes no reason, a comment beside it names the finding`);
-
-    // A clause bound to a stack names it outside the examples: a capitalized
-    // word inside a sentence, or a condition on the kind of project.
-    for (const sentence of rule.split(/(?<=\.)\s+/)) {
-      const proper = sentence.split(/\s+/).slice(1).filter((word) => /^[A-Z]/.test(word));
-      assert.deepEqual(proper, [], `${path}: a clause of the rule names a stack outside the examples: "${sentence}"`);
-    }
-    assert.doesNotMatch(rule, /\bin [^\s,;.]+ (projects?|codebases?|repositories|repos?)\b/i,
-      `${path}: a clause of the rule is conditioned on a kind of project`);
-  }
-});
-
 // ------------------------------------------------ the editions agree on each list
 
 // Each list: where it lives, the words before it, and, when it is not a
@@ -110,8 +73,6 @@ const LISTS = [
   { id: 'B1 test runner manifest', files: [...EDITIONS.audit, ...EDITIONS.implement],
     start: "detect the project's runner from the stack" },
   { id: 'B2 mutation tool', files: [...EDITIONS.audit, PRINCIPLES], start: 'a mutation tool' },
-  { id: 'B3 expected-failure marker', files: EDITIONS.audit,
-    start: "carries the test framework's expected-failure marker naming the finding", end: 'removes the marker.' },
   { id: 'B4 property-testing library', files: [...EDITIONS.genSpec, PRINCIPLES], start: 'a property-testing library' },
   { id: 'B5a craftsmanship gate', files: EDITIONS.genSpec,
     start: 'must be a craftsmanship gate', end: 'Functional checks alone are not enough.' },
@@ -124,9 +85,6 @@ const LISTS = [
   { id: 'B8 domain classification', files: EDITIONS.analyze, start: 'Classify the project as', end: '**library**' },
   { id: 'B9 incremental filter', files: EDITIONS.analyze,
     start: "Filter out tests, docs, and config that doesn't affect source structure" },
-  { id: 'F7a state probe', files: EDITIONS.audit,
-    start: 'a doc sentence, a line number, the real clock', end: '- Run the probe file' },
-  { id: 'F7b suspects', files: EDITIONS.audit, start: 'Each suspect leaves', end: 'When the script cannot run' },
 ];
 
 test('the editions say the same thing in each example list', () => {

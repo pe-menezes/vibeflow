@@ -16,6 +16,10 @@
 // When a file goes over, there are three ways out: take another sentence out,
 // move to the kit what only one mode or a rare state reads, or raise the ceiling
 // here in the same pull request and say there why.
+//
+// The audit went up by 140 words in 1.32.0, for what lets it stop: the `limit`
+// severity, defined by its harm, when the review ends, and one fix round as the
+// end of the work. Implement went up by 40, for how many tests to write.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -28,11 +32,11 @@ const KIT = 'plugins/vibeflow/skills/implement/loop';
 const SKILL_CEILINGS = {
   shared: {
     analyze: 4480,
-    audit: 6170,
+    audit: 6310,
     discover: 1120,
     'gen-spec': 2910,
     hotfix: 1990,
-    implement: 2690,
+    implement: 2730,
     'prompt-pack': 1610,
     quick: 1410,
     stats: 920,
@@ -40,11 +44,11 @@ const SKILL_CEILINGS = {
   },
   cursor: {
     analyze: 4280,
-    audit: 5990,
+    audit: 6120,
     discover: 1010,
     'gen-spec': 2750,
     hotfix: 1850,
-    implement: 2530,
+    implement: 2570,
     'prompt-pack': 1490,
     quick: 1260,
     stats: 740,
@@ -52,11 +56,11 @@ const SKILL_CEILINGS = {
   },
   copilot: {
     analyze: 4270,
-    audit: 5970,
+    audit: 6110,
     discover: 1000,
     'gen-spec': 2730,
     hotfix: 1810,
-    implement: 2500,
+    implement: 2540,
     'prompt-pack': 1480,
     quick: 1240,
     stats: 730,

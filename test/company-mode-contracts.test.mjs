@@ -67,7 +67,7 @@ const BODY_SECTIONS = [
   'Verdict per part',
   'Definition of Done',
   'Findings',
-  'Probes',
+  'Old probes removed',
   'Sabotage',
   'Critical Gate',
   'Commands',
@@ -208,7 +208,7 @@ test('company mode: watch-pr.mjs exit 64 goes back to the watch once, and 69, 77
   assert.ok(edits[0].startsWith('When the watch ends with exit 0, 1, 2 or 3,'), `the body is replaced only after a watch that read the PR: "${edits[0]}"`);
 });
 
-test('company mode: the ending runs in order, probes, CI-environment suite, body, push, PR, watch, body updated', () => {
+test('company mode: the ending runs in order, the audit\'s tests, CI-environment suite, body, push, PR, watch, body updated', () => {
   const text = section();
   const steps = [
     '`check-probes.mjs`',
@@ -237,7 +237,7 @@ test('company mode: only the sentences that order the ending speak of pushing or
   // A sentence added anywhere that lets the push or the PR happen earlier, in any wording,
   // is a sentence about the push or the PR that is not one of these.
   const allowed = [
-    'Run the suite and the type checker again, `Check:` lines included, and commit like a round before the PR opens.',
+    'When this step changed a file, run the suite and the type checker again, `Check:` lines included, and commit like a round before the PR opens.',
     "When the dev machine differs from it, run the suite in the CI's environment before the push:",
     'When the CI tests the pull request\'s merge commit with the base,',
     'A red run there blocks the push and is a finding for a fix round',
@@ -256,16 +256,16 @@ test('company mode: only the sentences that order the ending speak of pushing or
   assert.deepEqual(offending, [], 'no other sentence speaks of the push or of opening the PR');
 });
 
-test('company mode: a state probe and a probe with no catch leave the suite before the PR opens', () => {
-  assert.equal(step(1), "Probes (loop principle 7): run `check-probes.mjs` over the project root with `--base <default branch>`, then apply the pruning rule of `principles.md` to the `### Probes` lines of each part's last report: a state probe or one with no catch quoted in any of them leaves the suite. With the rule book on, write it now, from the specs of all parts, as \"In implement\" of `rule-book.md` says, with the commit where the feature branch left the default branch as the base of its `check`, then lock it again: a `Decision:` line that cites its new hash, and `scripts/rules-lock.mjs record .vibeflow/rules.md <ledger>`. Run the suite and the type checker again, `Check:` lines included, and commit like a round before the PR opens. If either goes red, the probe behind it goes back as it was before the pruning, the reason goes into the ledger, and both run again before the commit. The lines read `Check: ending prune <n> — <command> — <result>` and the commit `<feature> ending, prune <n>`, where `<n>` counts the ending's restarts from 0.", 'step 1, whole');
-  for (const s of sentences().filter((x) => /state probe/i.test(x))) {
-    assert.match(s, /leaves the suite/, `every sentence about a state probe takes it out of the suite: "${s}"`);
-  }
+test('company mode: no test of an audit is left when the PR opens, and the old ones it named leave', () => {
+  const text = step(1);
+  assert.match(text, /^Tests \(loop principle 7\): run `check-probes\.mjs` over the project root with `--base <default branch>`\. A probe file of this feature that it still reads leaves the suite now, and so do the old probes that the audits recommended for removal, by the pruning rule of `principles\.md`\./, 'what leaves');
+  assert.match(text, /With the rule book on, write it now, from the specs of all parts, as "In implement" of `rule-book\.md` says, with the commit where the feature branch left the default branch as the base of its `check`, then lock it again: a `Decision:` line that cites its new hash, and `scripts\/rules-lock\.mjs record \.vibeflow\/rules\.md <ledger>`\./, 'the rule book is written here');
+  assert.match(text, /If either goes red, the probe behind it goes back as it was before the pruning, the reason goes into the ledger, and both run again before the commit\./, 'a red suite brings the probe back');
 });
 
 test('company mode: a red check or a red CI-environment suite restarts the ending from step 1, never straight to the push', () => {
   const text = section();
-  hasSentence(text, 'A fix round opened at step 2 or step 6 restarts the ending once its part ends again: from step 1, the probes, the CI-environment suite, the body rewritten, then the push and the watch, never straight to the push.', 'the restart rule');
+  hasSentence(text, 'A fix round opened at step 2 or step 6 restarts the ending once its part ends again: from step 1, the tests, the CI-environment suite, the body rewritten, then the push and the watch, never straight to the push.', 'the restart rule');
   assert.match(step(2), /and the ending restarts as below\./, 'step 2 routes its fix round to the restart');
   assert.match(step(6), /a failure the change caused is a finding for a fix round of its part, and the ending restarts as below;/, 'step 6 routes its fix round to the restart');
   // Every sentence that leads from a re-audit or a fix round to the push goes through step 1 first.
@@ -329,8 +329,7 @@ test('pr-body.md: every section the reviewer reads before the diff', () => {
   assert.match(get('Definition of Done'), /evidence: <a test in the PR at its current path, file:line, or command and its result; never a removed probe>/, 'DoD with evidence that is in the PR');
   for (const group of ['Open', 'Closed', 'Follow-ups']) assert.match(get('Findings'), new RegExp(`\\*\\*${group}\\*\\*`), `findings: ${group}`);
   assert.match(get('Findings'), /<severity> · <cause>/, 'findings carry severity and cause');
-  assert.match(get('Probes'), /contract:[^|]*regression:[^|]*missed by[^|]*catch:/, 'the probes that stay, with their three answers and their catch');
-  assert.match(get('Probes'), /only probes in the PR, each at its current path --> .* - removed before the PR: <n> of this feature \(no catch, state, or duplicate\) - removed, already on the default branch: <path::case> — <pins state \| duplicates <test>>\s*$/, 'only probes in the PR, the removed ones of the feature as a number, and an old one with its name and reason');
+  assert.match(get('Old probes removed'), /only when the feature took some out --> - <path::case> — <pins state \| duplicates <test>>\s*$/, 'an old probe removed goes with its name and reason');
   assert.match(get('Sabotage'), /survived/, 'sabotages and survivors');
   assert.match(get('Critical Gate'), /Critical Gate/, 'the Critical Gate result');
   for (const command of ['Suite', 'Types', 'Perimeter', 'CI-environment suite']) {

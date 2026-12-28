@@ -148,8 +148,9 @@ pipeline (phases 0 to 8) as before. With it (or `loop: true` in
 `.vibeflow/loop/config.md`; `--no-loop` turns it off for one run), the session
 becomes the orchestrator: an executor implements each part in a fresh session,
 the orchestrator checks the work from outside, an independent audit reads it
-from a review package, and up to two fix rounds follow, a third only with your
-OK, each re-audited on its own diff. With your OK, asked once per feature,
+from a review package, and one fix round closes what it left open, a second only
+with your OK. The fix is audited again only when it touched money, permissions,
+sending, deletion or another person's data. With your OK, asked once per feature,
 every round is committed on the feature branch, and the loop ends with a pull
 request carrying the evidence. The agent never merges, deploys, migrates a shared environment or
 reads production.
@@ -195,13 +196,13 @@ merge request by hand. On GitHub Enterprise, the watch of the checks takes the
 `origin` host in `--repo`; that host form was checked only against a fake
 `gh`, not against a real GitHub Enterprise.
 
-The audit's probes run with the suite during the part. Before the pull request
-opens, only a probe that caught a defect no other test catches stays, in its
-module's own test file where it fits; the report keeps the others.
+The audit leaves no test in the project: its probes are deleted when it ends,
+and the report keeps, as code, the one that shows each open finding. What holds
+a defect from then on is the one test its fix brings.
 
-A standalone `audit` writes the probe file, sabotages risk code and runs the
+A standalone `audit` runs probes, sabotages risk code and runs the
 mutation check on code covered by `Rules:` only with `--probes`; without it,
-the report lists the probe cases as code and records
+the report records
 `Sabotage: skipped (standalone audit; --probes runs it)`. The copy each
 sabotage is undone from goes to a temporary folder outside the project, never
 to `.vibeflow/`; each copy is deleted once its file is restored and its hash

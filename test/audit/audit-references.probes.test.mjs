@@ -54,7 +54,7 @@ const STANDALONE_RULES = [
   ['read whole', /keep reading from where it stopped to the last line/],
   ['old failure only on the base', /git -c core\.hooksPath=\/dev\/null worktree add --detach <folder> <base>/],
   ['rule proof', /Three patterns of the model and the check are banned/],
-  ['risk guard without a test is risk-gap', /in every audit, standalone too, with or without `--probes`\. A guard with no such test is a `risk-gap` finding\./],
+  ['risk guard without a test is risk-gap', /in every audit, standalone too, with or without `--probes`\. A guard with no such test is a `risk-gap`, or `low` when it would let no `defect` through\./],
 ];
 
 // Contract: a standalone audit, which reads the SKILL.md alone, finds there every rule that decides its verdict.
@@ -78,7 +78,7 @@ test('a standalone audit checks a Risk code: none line against the diff', () => 
   }
 });
 
-// Contract: a loop part and a standalone audit with `--probes` read, in the sabotage file, the hashed copy outside the project, the record before applying, the four git commands forbidden, the four outcomes of a survivor and the expected-failure marker of a probe of an open finding.
+// Contract: a loop part and a standalone audit with `--probes` read, in the sabotage file, the hashed copy outside the project, the record before applying, the four git commands forbidden, the four outcomes of a survivor and the end of the probe file.
 // Breaks when: one of these rules stays behind in the SKILL.md part a loop part also reads, or drops out of the kit file.
 // Not covered by: the contract tests read every rule in all five texts joined and cannot tell which one a mode reads.
 test('a loop part finds the sabotage and probe rules in the kit file its trigger names', () => {
@@ -88,22 +88,11 @@ test('a loop part finds the sabotage and probe rules in the kit file its trigger
     assert.match(own, /Before applying a sabotage, write it into the report under `### Sabotage` as in progress/, `${name}: recorded before applied`);
     assert.match(own, /`git checkout`, `git restore`, `git stash` and `git reset` are forbidden while work is uncommitted/, `${name}: git undo forbidden`);
     assert.match(own, /A survivor is never labeled an equivalent mutant/, `${name}: no equivalent mutant`);
-    assert.match(own, /carries the test framework's expected-failure marker naming the finding/, `${name}: probe of an open finding marked`);
-    assert.match(own, /So an audit never turns the project's suite red/, `${name}: the suite never red`);
+    assert.match(own, /Then delete the file, before the last write/, `${name}: the probe file leaves with the audit`);
   }
 });
 
-// Contract: each probe answers, in the report, the contract it protects, the regression that breaks it and why the implementer's tests miss it, and quotes its catch or says it has none.
-// Breaks when: the answers or the catch drop out of step 7 of the sabotage file, the only place a loop part reads them.
-// Not covered by: no test pinned this sentence after it moved to the kit file (a sentence-deletion map found it loose).
-test('a probe carries its three answers and its catch in the report', () => {
-  for (const name of EDITIONS) {
-    const seven = flat(stepIn(reference('sabotage', name), 7));
-    assert.match(seven, /In the report, each probe answers the contract it protects, the plausible regression that breaks it and why the implementer's tests miss it, and quotes its catch or says `none` \(pruning rule of the kit's `principles\.md`\)\./, name);
-  }
-});
-
-// Contract: a re-audit that sabotages or writes a probe first reads the sabotage file whole, so the copy, hash and record rules and the probe markers hold in a re-audit too.
+// Contract: a re-audit that sabotages or writes a probe first reads the sabotage file whole, so the copy, hash and record rules hold in a re-audit too.
 // Breaks when: the pointer in the re-audit file drops, or names the file without `whole` or by a path outside the kit.
 // Not covered by: no test pinned this pointer (a sentence-deletion map found it loose); the pointer tests cover the five pointers of the SKILL.md only.
 test('a re-audit reads the sabotage file whole before its first sabotage or probe', () => {
@@ -119,12 +108,10 @@ test('a re-audit reads the sabotage file whole before its first sabotage or prob
 // Not covered by: audit-editions reads these in the joined text; this reads the re-audit file as the re-audit mode reads it.
 test('a re-audit gates the fix diff before running anything and reads it without textconv', () => {
   for (const name of EDITIONS) {
-    const text = flat(MODE_TEXT.reaudit(name));
     const reaudit = flat(reference('reaudit', name));
     assert.ok(reaudit.indexOf('The Critical Gate runs on the fix diff first') !== -1, `${name}: gate first`);
     assert.ok(reaudit.indexOf('The Critical Gate runs on the fix diff first') < reaudit.indexOf('then run the suite'), `${name}: suite after the gate`);
     assert.match(reaudit, /`git diff --no-textconv --no-ext-diff <round-commit>` stands in for it/, `${name}: stand-in diff without textconv`);
-    assert.match(text, /A probe still under its skip or expected-failure marker is no proof that its finding closed/, `${name}: marked probe proves nothing`);
   }
 });
 

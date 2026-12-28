@@ -29,7 +29,8 @@ The table is read up to the next heading: other lines of the ledger, such as "Sp
 
 A note in parentheses may follow the Role or the Verdict: audit (Codex), FAIL (F1, F2). An
 executor or fix row may have, in place of the -, the state its round ended with: DONE, DONE WITH
-CAVEATS, NEEDS CONTEXT or BLOCKED. A verdict whose note names another verdict is a warning.
+CAVEATS, NEEDS CONTEXT or BLOCKED. FIXED on a fix row says the part ended there, and the clock
+takes it as a PASS. A verdict whose note names another verdict is a warning.
 
 Times are the orchestrator's local time without a zone, and the clock is their wall-clock
 difference: a round that crosses a daylight-saving change is off by the size of the shift.
@@ -47,6 +48,8 @@ const VERDICTS = new Set(['PASS', 'PARTIAL', 'FAIL']);
 const NAMED_VERDICT = /\b(?:PASS|PARTIAL|FAIL)\b/g;
 // An executor or fix row has no verdict: a dash, or the state its round ended with (roles/executor.md).
 const STATES = new Set(['-', 'DONE', 'DONE WITH CAVEATS', 'NEEDS CONTEXT', 'BLOCKED']);
+// FIXED on a fix row: the outside check passed and no re-audit was due, so the part ended there.
+const FIXED = 'FIXED';
 
 function fail(message) {
   console.error(`loop-stats: ${message}`);
@@ -106,8 +109,8 @@ function parseRow(fields) {
   if (isAudit && !VERDICTS.has(verdict)) return { reason: `Verdict "${verdictText}" on an ${role} row is not PASS, PARTIAL or FAIL` };
   // `PASS (verdict FAIL only in the sandbox)` has two to choose from, and choosing would be a guess.
   if (isAudit && new Set(verdictText.match(NAMED_VERDICT)).size > 1) return { reason: `Verdict "${verdictText}" on an ${role} row names more than one verdict` };
-  if (!isAudit && !STATES.has(verdict)) return { reason: `Verdict "${verdictText}" on a ${role} row must be -, or DONE, DONE WITH CAVEATS, NEEDS CONTEXT or BLOCKED` };
-  return { row: { part, role, round, started, ended, verdict: isAudit ? verdict : null } };
+  if (!isAudit && !STATES.has(verdict) && !(role === 'fix' && verdict === FIXED)) return { reason: `Verdict "${verdictText}" on a ${role} row must be -, or DONE, DONE WITH CAVEATS, NEEDS CONTEXT or BLOCKED` };
+  return { row: { part, role, round, started, ended, verdict: isAudit ? verdict : null, closed: verdict === 'PASS' || verdict === FIXED } };
 }
 
 const HEADING = /^#{1,6}\s/;
@@ -158,7 +161,7 @@ function summarizePart(feature, part, file, rows, warnings) {
   // An audit left open has no verdict: the first audit is the first one that ended.
   const firstAuditRow = earliest(rows.filter((row) => row.role === 'audit' && row.verdict !== null), 'started');
   const executor = earliest(rows.filter((row) => row.role === 'executor'), 'started');
-  const firstPass = earliest(rows.filter((row) => row.verdict === 'PASS'), 'ended');
+  const firstPass = earliest(rows.filter((row) => row.closed), 'ended');
   const inProgress = rows.some((row) => row.ended === null);
 
   let clockMinutes = null;

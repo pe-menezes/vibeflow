@@ -10,12 +10,12 @@ The body of the pull request that ends a loop in company mode (`orchestrator.md`
 
 ## Verdict per part
 
-<!-- from: the ledger's rounds table and the last audit or re-audit report of each part, its verdict as it came: a part that ended with accepted findings is not a PASS; the Knowledge base line from the header of those reports -->
+<!-- from: the ledger's rounds table and the last audit or re-audit report of each part, its verdict as it came: a part that ended with accepted findings is not a PASS, and one that ended on its fix round reads the audit's verdict, then `fixed`; the Knowledge base line from the header of those reports -->
 Knowledge base: .vibeflow/index.md | none (no .vibeflow/index.md); patterns and conventions were not checked
 
 | Part | Verdict | Rounds | Last report | Round commit |
 |---|---|---|---|---|
-| <n> | <PASS, or PARTIAL or FAIL with <k> accepted findings> | <audit, fix 1, reaudit 1> | <path> | <sha> |
+| <n> | <PASS, or PARTIAL or FAIL, fixed, or with <k> accepted findings> | <audit, fix 1, reaudit 1> | <path> | <sha> |
 
 ## Definition of Done
 
@@ -24,15 +24,15 @@ Knowledge base: .vibeflow/index.md | none (no .vibeflow/index.md); patterns and 
 
 ## Findings
 
-<!-- from: the Findings sections of every audit and re-audit report, and the ledger's `Triage:` lines and follow-ups; a finding under Accepted is not repeated under Open -->
+<!-- from: the Findings sections of every audit and re-audit report, and the ledger's `Triage:` lines and follow-ups; every `limit` is under Accepted; a finding under Accepted is not repeated under Open -->
 **Open**
-- [<id>] <severity> · <cause> · confidence <level> — <what> — evidence: <...> — probe: <...> (or "None.")
+- [<id>] <severity> · <cause> · confidence <level> — <what> — evidence: <...> (or "None.")
 
 **Accepted**
-- [<id>] <severity> · <cause> — <what> — <limit | follow-up> — <the reason of its `Triage:` line>
+- [<id>] <severity> · <cause> — <what> — <limit | follow-up> — <how it is reached, or the reason of its `Triage:` line>
 
 **Closed**
-- [<id>] <severity> · <cause> — <what> — closed by <fix round and commit, or closed-by-probe>
+- [<id>] <severity> · <cause> — <what> — closed by <fix round and commit> — <its test>
 
 **Follow-ups**
 - [<id>] low · <cause> — <what> — in the ledger's follow-ups
@@ -57,12 +57,10 @@ Knowledge base: .vibeflow/index.md | none (no .vibeflow/index.md); patterns and 
 - stayed out: <id> — <no approval, no proof yet, or the finding that says the code breaks it>
 - old rules reached and kept: <n>; <id> — <undecided, already broken, or not checked and why>
 
-## Probes
+## Old probes removed
 
-<!-- from: the Probes sections of the reports, and check-probes.mjs before the PR; only probes in the PR, each at its current path -->
-- <path::case> — contract: <...> — regression: <...> — missed by the implementer's tests because: <...> — catch: <...>
-- removed before the PR: <n> of this feature (no catch, state, or duplicate)
-- removed, already on the default branch: <path::case> — <pins state | duplicates <test>>
+<!-- from: the Probes sections of the reports; only when the feature took some out -->
+- <path::case> — <pins state | duplicates <test>>
 
 ## Sabotage
 

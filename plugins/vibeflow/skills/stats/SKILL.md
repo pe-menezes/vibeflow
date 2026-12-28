@@ -10,7 +10,7 @@ allowed-tools: Read, Grep, Glob, Bash(node:*)
 
 ## Description and examples
 
-**What it does:** Scans `.vibeflow/audits/`, aggregates verdicts (PASS/PARTIAL/FAIL), which patterns are most often violated, and which DoD checks fail most. When `.vibeflow/loop/` holds loop ledgers, it adds the loop's own numbers: rounds, fix rounds, first-audit PASS, the clock from dispatch to PASS, and findings by severity and cause. Output is in the chat only (no file). Use after you have at least a few audits.
+**What it does:** Scans `.vibeflow/audits/`, aggregates verdicts (PASS/PARTIAL/FAIL), which patterns are most often violated, and which DoD checks fail most. When `.vibeflow/loop/` holds loop ledgers, it adds the loop's own numbers: rounds, fix rounds, first-audit PASS, the clock, and findings by severity and cause. Output is in the chat only (no file). Use after you have at least a few audits.
 
 **Examples:**
 - `stats` — No arguments; reports summary of all audits in `.vibeflow/audits/`.
@@ -40,7 +40,7 @@ Compile and report statistics from audit reports.
    "Non-standard format detected in <file>."
    A report with `**Verdict: pending**` is an audit in progress or
    interrupted: count it apart, as "N audits in progress or interrupted",
-   and leave it out of every other count in this report: Audits analyzed,
+   and leave it out of every other count: Audits analyzed,
    the PASS, PARTIAL and FAIL counts and their percentages, the DoD, pattern
    and convention counts, the Trend, and the finding, `closed-by-probe` and
    `Independence:` counts of step 3.
@@ -70,9 +70,9 @@ Compile and report statistics from audit reports.
      newer) installs it, and report the rest.
    * From the audit reports, count the finding lines
      (`- [<id>] <severity> · <cause> · confidence ...`) by severity
-     (`defect`, `risk-gap`, `low`) and by cause (`spec`, `implementation`,
+     (`defect`, `risk-gap`, `limit`, `low`) and by cause (`spec`, `implementation`,
      `proof`, `fix`), the findings marked `closed-by-probe`, and the reports
-     by their `Independence:` line (`fresh session` against `same session`).
+     by their `Independence:` line (`fresh session`, `same session`).
      Reports written before these fields existed stay out of these counts.
 
 4. Report in the chat in ~20-30 lines, plus up to 15 for the Loop section,
@@ -118,9 +118,9 @@ stable, or degrading. Base on chronological order of audit dates.>
 - Parts: N from N ledgers
 - First-audit PASS: N of N (X%)
 - Mean fix rounds: X
-- Median clock, dispatch to PASS: XhYYm over N parts
+- Median clock, dispatch to PASS or FIXED: XhYYm over N parts
 - <feature> · <part>: N rounds, N fix rounds, first audit <verdict>, <clock or "no PASS yet">
-- Findings by severity: defect N · risk-gap N · low N
+- Findings by severity: defect N · risk-gap N · limit N · low N
 - Findings by cause: spec N · implementation N · proof N · fix N
 - Closed by probe: N
 - Audits by independence: fresh session N · same session N

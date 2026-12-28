@@ -26,9 +26,6 @@ restore.
    Where the project has a mutation tool (such as Stryker, mutmut, cargo-mutants or PIT, or the equivalent in the project's stack), it
    runs first on the changed lines, and hand sabotage covers what it cannot
    express (SQL inside a string, a constant from another file, a domain rule).
-   The tool runs without this feature's probe files, so a mutant only they
-   kill survives; then run them on each survivor. Sabotage by hand each guard
-   (item F) whose only test is one of them.
    - The mutation check uses the rule scope of item D. For each rule in scope,
      the target also takes the functions the rule's oracle driver calls (or its
      example tests call), changed in the part or not, and the project's own
@@ -76,38 +73,35 @@ restore.
      sabotages only files without uncommitted changes and lists the others as
      not sabotaged, with the reason.
    - Each sabotage runs only the tests of that code; the full suite runs once
-     at the end, after the last restore. A sabotage or mutant that only a probe
-     of this feature kills, an earlier part's included, survived, and is that
-     probe's catch: write it on the probe's own line under this report's `### Probes`.
-   - A survivor is a proof gap: a `risk-gap` finding, unless a probe kills
-     it outside code a rule covers. In code a rule covers, your probe does not
-     close it: only extending the rule's proof in a fix round does (an action
+     at the end, after the last restore.
+   - A survivor is a proof gap: a `risk-gap` finding in code a rule covers, and
+     in risk code when what it lets through is a `defect`; otherwise `low`. In
+     code a rule covers, only extending the rule's proof closes it (an action
      sequence that reaches the change, an observation that sees it, or a new
-     rule), so it is never `closed-by-probe` and holds the verdict below PASS;
-     your example probe may enter as that open finding's probe (step 7). List every sabotage and every survivor under `### Sabotage`; with no
+     rule). List every sabotage and every survivor under `### Sabotage`; with no
      risk code in the diff and no rule in scope, say so and skip the stage.
 
-7. **Probes** (`7/7 probes`). Behavior probes go in one new test file for
-   `<feature>-<part>` (a standalone audit uses its feature slug), written the
-   way the project's own tests are: in the folder where they live, with the
-   file name its test runner picks up and the same test framework, so the
-   project's usual test command runs it; in a project with no test yet, the
+7. **Probes** (`7/7 probes`). A probe is a tool of the audit, not a delivery:
+   it tests a scenario whose failure would be a `defect`, and it leaves with the
+   audit. The probes go in one new test file for `<feature>-<part>` (a
+   standalone audit uses its feature slug), written the way the project's own
+   tests are: in the folder where they live, with the file name its test runner
+   picks up and the same test framework; in a project with no test yet, the
    layout its language's default test runner expects. A comment on the file's
    first lines carries the marker `vibeflow-probe: <feature>-<part>`, by which
-   the kit finds its probes. Probes are pinned by content: each asserts a
-   behavior through the code's interface. A probe that reproduces an open finding carries the test framework's expected-failure marker naming the finding (for example `todo` in node:test, `xfail` in pytest, `test.failing` in Jest, `withKnownIssue` in Swift Testing); in a framework with no such marker, its skip marker naming the finding (`Skip` in xUnit, `@Disabled` in JUnit, `t.Skip` in Go); where the marker takes no reason (`expectedFailure` in unittest), a comment beside it names the finding. A probe under a skip marker never runs in the suite: run it once without the marker before you mark it, and quote that failure in the report. So an audit never turns the project's suite red, and the fix that closes the finding removes the marker. In the report, each probe answers the contract it protects, the
-   plausible regression that breaks it and why the implementer's tests miss
-   it, and quotes its catch or says `none` (pruning rule of the
-   kit's `principles.md`). A state probe — one that pins the repository instead of a behavior: a diff against the
-   base, today's version, a doc sentence, a line number, the real clock —
-   stays in the report as a check you ran, never in the project's test suite.
-   - Run the probe file, then
-     `node <kit>/scripts/check-probes.mjs <project root> --base <base>`
-     before the final stage; it finds the probe file by its marker. The report states how many probe files it read.
-     Exit 1 means suspects only when its summary line lists them; any other exit is an error, quoted as such. Each suspect leaves the probe file or is rewritten to pin behavior. When the script cannot run,
-     check the probe file against the state list above.
-   - Old audit probes of the same module that duplicate implementer tests or
-     pin state go under `### Probes`, recommended for removal with the reason.
+   the kit finds it. Each probe asserts a behavior through the code's interface.
+   - Run the file. Copy into the report, as code, the one probe per open
+     `defect` or `risk-gap` that shows it, with what broke: the fix starts from
+     it and brings the test that stays. Then delete the file, before the last
+     write, and check with `git status --short` that no test of yours is left.
+   - What you check about the repository instead of a behavior (a diff against
+     the base, today's version, a doc sentence, a line number) is a line of the
+     report, never a test.
+   - Until 1.31 an audit left its probes in the suite. When the change touches
+     a module that still has some, the ones that duplicate another test or pin
+     state go under `### Probes`, recommended for removal with the reason;
+     `node <kit>/scripts/check-probes.mjs <project root>` lists the ones that
+     pin state.
 
 ## Report lines
 
@@ -126,7 +120,8 @@ Copies: deleted, with their temporary folder
 (or "No risk code in the diff.", with how it was classified)
 
 ### Probes
-- <path::case> — contract: <...> — regression: <...> — missed by the implementer's tests because: <...> — catch: <finding or sabotage, what broke, output> | none
+- <finding id> — <the probe, as a code block> — <what broke>
 - state check (report only): <what was checked> — <result>
 - old probe recommended for removal: <path::case> — <duplicates <test> | pins state>
+Probe file: deleted, <n> cases run
 ```

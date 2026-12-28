@@ -2,7 +2,7 @@
 
 The portable half of the execution loop, shipped inside the `implement` skill so every host reaches it by a path relative to that skill:
 
-* `principles.md`: the nine loop principles, the admission rule for a new friction and the pruning rule for audit probes.
+* `principles.md`: the nine loop principles, the admission rule for a new friction and the pruning rule for old audit probes.
 * `briefings.md`: the four briefing templates (executor, fix, auditor, re-auditor) with the artifact paths.
 * `orchestrator.md`: the flow `implement --loop` follows once phases 0 to 3 have run: opening, briefings, fresh sessions per host, the outside check, the audit, the fix loop with its ceiling, the ledger, and the company-mode ending with the pull request.
 * `pr-body.md`: the template of the pull request body that ends the loop in company mode, with the file each section is filled from.
@@ -102,7 +102,7 @@ It does not take for a secret a value read from a call, the environment or anoth
 
 `watch-round.mjs` in detail: the end signal is a line `Stage: final` (report) or `State: final` (progress file) that the file gains during the watch; a file the watch sees unchanged past `--stale-min` exits with the silence checklist.
 
-`loop-stats.mjs` in detail: the ledgers are the `.md` files of `.vibeflow/loop/` other than `config.md`, which holds the loop's settings. Per feature and part it reports the rounds, the fix rounds, the verdict of the first round-0 audit that ended and the clock from dispatch to the first PASS, then the totals. It reads the table under `## Rounds` up to the next heading, so other lines of the ledger (`Spec lock:`, `Decision:`, `Check:`, a blank one) may come between two rows. A note in parentheses may follow the role or the verdict, as in `audit (Codex)` and `FAIL (F1, F2)`, and an executor or fix row may have the state its round ended with (`DONE`, `DONE WITH CAVEATS`, `NEEDS CONTEXT` or `BLOCKED`) in place of the `-`. A row it cannot read without a guess is a warning and is skipped: a verdict whose note names another one, an `executor` after round 0, a round that is not a number. So is a ledger with no `## Rounds` heading or with other columns.
+`loop-stats.mjs` in detail: the ledgers are the `.md` files of `.vibeflow/loop/` other than `config.md`, which holds the loop's settings. Per feature and part it reports the rounds, the fix rounds, the verdict of the first round-0 audit that ended and the clock from dispatch to the first PASS, or to the fix row marked `FIXED` when the part ended there, then the totals. It reads the table under `## Rounds` up to the next heading, so other lines of the ledger (`Spec lock:`, `Decision:`, `Check:`, a blank one) may come between two rows. A note in parentheses may follow the role or the verdict, as in `audit (Codex)` and `FAIL (F1, F2)`, and an executor or fix row may have the state its round ended with (`DONE`, `DONE WITH CAVEATS`, `NEEDS CONTEXT` or `BLOCKED`, and `FIXED` on a fix row) in place of the `-`. A row it cannot read without a guess is a warning and is skipped: a verdict whose note names another one, an `executor` after round 0, a round that is not a number. So is a ledger with no `## Rounds` heading or with other columns.
 
 Every script also exits 64 when it cannot run: bad arguments, an unreadable file, a path that is not a git repository, an unknown base. The departures:
 * `review-package.mjs` exits 2 for every error, because its 2 already means error, and for a finished package with a line that still looks like a secret.

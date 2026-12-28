@@ -59,7 +59,7 @@ That is Claude Code's spelling. Cursor, Copilot and OpenCode use `/vibeflow-anal
 
 Read the spec before you run `implement`. It is the cheapest place to catch a wrong assumption. Run `audit` in a new session, one that did not write the code. The report's `Independence` line records it.
 
-On PARTIAL or FAIL, the report ends with a prompt pack that covers only the gaps: have your agent apply it, then run `audit` again.
+On PARTIAL or FAIL, the report ends with a prompt pack that covers only the gaps: have your agent apply it once, each fix with one test that fails without it. With the suite green, you are done. Run `audit` again only when the fix touched money, permissions, sending, deletion or another person's data.
 
 ## What you get
 
@@ -138,7 +138,7 @@ A change you can describe in two sentences needs no spec: ask your agent, or use
 
 **The rule book.** What the product promises lives in one file, `.vibeflow/rules.md`. You approve each rule once, before the code, and from then on a change that breaks one is named before it goes in, whatever command made it. In a project that already exists, `analyze --rules` maps one area at a time and brings you only what you have to decide. It is off until the file is there. [More on the rule book](plugins/vibeflow/README.md#project-knowledge).
 
-**The execution loop.** `implement --loop` splits the work between sessions that cannot grade themselves: one orchestrates, a fresh one writes each part, another audits it, with up to two rounds of fixes, and a third only with your OK. It ends in a pull request carrying the evidence (off GitHub, a pushed branch and a body file) and never merges or deploys. It is off by default. [More on the loop](docs/loop.md).
+**The execution loop.** `implement --loop` splits the work between sessions that cannot grade themselves: one orchestrates, a fresh one writes each part, another audits it, and one round of fixes closes what it left open, a second only with your OK. It ends in a pull request carrying the evidence (off GitHub, a pushed branch and a body file) and never merges or deploys. It is off by default. [More on the loop](docs/loop.md).
 
 **What goes into git.** If the repository is yours, or your team uses Vibeflow, `git add .vibeflow` commits the knowledge base and leaves each feature's specs and audits out; install Cursor, Copilot or OpenCode with `--team`. If your team has not adopted it, `echo '.vibeflow/' >> .git/info/exclude` keeps the whole folder out and changes no shared file. [More on git](docs/install.md#what-goes-into-git).
 

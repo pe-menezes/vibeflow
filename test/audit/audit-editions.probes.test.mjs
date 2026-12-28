@@ -57,7 +57,7 @@ function run(command, script, values, env) {
 
 const STEP1 = ['review-package.mjs', '<project root> <base> <out>'];
 const REAUDIT = ['review-package.mjs', '<project root> <round-commit> <out>'];
-const PROBES = ['check-probes.mjs', '<project root> --base <base>'];
+const PROBES = ['check-probes.mjs', '<project root>'];
 // The marker a probe's comment carries, assembled so this file is not read as a marked probe.
 const MARK = ['vibeflow', 'probe:'].join('-');
 
@@ -130,33 +130,6 @@ test('re-audit: the command, started at the round commit, carries the fix (commi
 });
 
 // -------------------------------------------------------------------- probes
-
-// Contract: check-probes, called as the editions call it, reads the probe file the audit just wrote (untracked, beside the project's tests, with the marker) and flags a state line in it.
-// Breaks when: an edition drops `--base` from the call or puts a `--dir` back, or the script stops finding an untracked file by its marker under `--base`.
-// Not covered by: no implementer test runs the script in the form the editions write.
-test('probes: check-probes, called as the editions call it, reads the probe file the audit just wrote (untracked) and flags a state line', () => {
-  for (const [name, path] of Object.entries(EDITIONS)) {
-    const command = commandOf(edition(path), ...PROBES);
-    withSandbox((box) => {
-      box.git('checkout', '-q', '-b', 'feat');
-      const marker = `// ${MARK} feat-api\n`;
-      box.write('tests/feat-api.test.ts', `${marker}it('total', () => expect(total([1, 2])).toBe(3))\n`);
-      // A test of the project without the marker is not a probe, even with a state line.
-      box.write('tests/other.test.ts', 'expect(stamp).toBeLessThan(Date.now())\n');
-      const clean = run(command, PROBES[0], { root: box.repo, '<base>': 'main' }, box.env());
-      assert.equal(clean.status, 0, `${name}: ${clean.out}`);
-      assert.match(clean.out, /^1 probe file\(s\) read/m, `${name}: the untracked probe file is read, and only it`);
-      // The fixture's state line and the expected report are assembled, so check-probes run on
-      // this file does not read the fixture as a state probe of this repository.
-      const stateLine = `const out = execSync('${['git', 'diff', 'main'].join(' ')}')\n`;
-      box.write('tests/feat-api.test.ts', `${marker}${stateLine}`);
-      const suspect = run(command, PROBES[0], { root: box.repo, '<base>': 'main' }, box.env());
-      assert.equal(suspect.status, 1, `${name}: ${suspect.out}`);
-      assert.ok(suspect.out.includes(['tests/feat-api.test.ts', '2 [reads git]'].join(':')), `${name}: the state line is named`);
-      assert.ok(!suspect.out.includes('tests/other.test.ts:'), `${name}: the unmarked test is not read`);
-    });
-  }
-});
 
 // ------------------------------------------------- partial and final report
 
@@ -520,7 +493,7 @@ test('probes: check-probes, called as the editions call it, finds a probe beside
       box.write('billing/billing_feat_probe_test.go', `// ${MARK} feat-api\npackage billing\nfunc TestStamp(t *testing.T) { _ = ${clock} }\n`);
       box.write('billing/billing.go', `package billing\nfunc Stamp() time.Time { return ${clock} }\n`);
       box.write('tests/audit/feat-api.test.ts', "it('total', () => expect(total([1, 2])).toBe(3))\n");
-      const result = run(command, PROBES[0], { root: box.repo, '<base>': 'main' }, box.env());
+      const result = run(command, PROBES[0], { root: box.repo }, box.env());
       assert.equal(result.status, 1, `${name}: ${result.out}`);
       assert.match(result.out, /^2 probe file\(s\) read; 1 suspect line\(s\)$/m, `${name}: ${result.out}`);
       assert.ok(result.out.includes(['billing/billing_feat_probe_test.go', '3 [real clock]'].join(':')), `${name}: the Go probe is read`);
