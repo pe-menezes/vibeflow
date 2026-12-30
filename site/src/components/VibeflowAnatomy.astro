@@ -10,313 +10,67 @@ interface Props {
 const { lang } = Astro.props;
 const t = useTranslations(lang);
 
-const artifacts = [
-  {
-    id: 'index-md',
-    name: t.anatomyIndexName,
-    tagline: t.anatomyIndexTagline,
-    what: t.anatomyIndexWhat,
-    why: t.anatomyIndexWhy,
-    agent: t.anatomyIndexAgent,
-    edit: t.anatomyIndexEdit,
-  },
-  {
-    id: 'patterns',
-    name: t.anatomyPatternsName,
-    tagline: t.anatomyPatternsTagline,
-    what: t.anatomyPatternsWhat,
-    why: t.anatomyPatternsWhy,
-    agent: t.anatomyPatternsAgent,
-    edit: t.anatomyPatternsEdit,
-  },
-  {
-    id: 'conventions-md',
-    name: t.anatomyConventionsName,
-    tagline: t.anatomyConventionsTagline,
-    what: t.anatomyConventionsWhat,
-    why: t.anatomyConventionsWhy,
-    agent: t.anatomyConventionsAgent,
-    edit: t.anatomyConventionsEdit,
-  },
-  {
-    id: 'decisions-md',
-    name: t.anatomyDecisionsName,
-    tagline: t.anatomyDecisionsTagline,
-    what: t.anatomyDecisionsWhat,
-    why: t.anatomyDecisionsWhy,
-    agent: t.anatomyDecisionsAgent,
-    edit: t.anatomyDecisionsEdit,
-  },
-  {
-    id: 'rules-md',
-    name: t.anatomyRulesName,
-    tagline: t.anatomyRulesTagline,
-    what: t.anatomyRulesWhat,
-    why: t.anatomyRulesWhy,
-    agent: t.anatomyRulesAgent,
-    edit: t.anatomyRulesEdit,
-  },
+// What the folder has: each thing, what it is for and who writes it.
+const folder = [
+  { name: 'index.md', what: t.anatomyIndexTagline, who: 'analyze' },
+  { name: 'rules.md', what: t.anatomyRulesTagline, who: t.anatomyYou },
+  { name: 'prds/', what: t.anatomyPrdsTagline, who: 'discover' },
+  { name: 'specs/', what: t.anatomySpecsTagline, who: 'gen-spec' },
+  { name: 'audits/', what: t.anatomyAuditsTagline, who: 'audit' },
+  { name: 'prompt-packs/', what: t.anatomyPacksTagline, who: 'prompt-pack' },
 ];
-
-const loopFolders = [
-  { name: 'loop/', desc: t.anatomyLoopLedger },
-  { name: 'briefings/', desc: t.anatomyLoopBriefings },
-  { name: 'progress/', desc: t.anatomyLoopProgress },
-  { name: 'reviews/', desc: t.anatomyLoopReviews },
+// The two that every change reads, with words of real ones.
+const kept = [
+  { id: 'index-md', name: 'index.md', what: t.anatomyIndexWhat, excerpt: t.anatomyIndexExcerpt },
+  { id: 'rules-md', name: 'rules.md', what: t.anatomyRulesWhat, excerpt: t.anatomyRulesExcerpt },
 ];
-
-const conventionsBullets = [
-  t.anatomyVsConventionsBullet1,
-  t.anatomyVsConventionsBullet2,
-  t.anatomyVsConventionsBullet3,
-  t.anatomyVsConventionsBullet4,
-];
-
-const patternsBullets = [
-  t.anatomyVsPatternsBullet1,
-  t.anatomyVsPatternsBullet2,
-  t.anatomyVsPatternsBullet3,
-  t.anatomyVsPatternsBullet4,
-];
-
-// The sections after the artifacts; together with the artifacts they make the index.
-const loopSection = { id: 'loop-folders', title: t.anatomyLoopTitle };
-const vsSection = { id: 'patterns-vs-conventions', title: t.anatomyVsTitle };
-const manualSection = { id: 'manual', title: t.anatomyCtaTitle };
-const toc = [...artifacts.map((a) => ({ id: a.id, title: a.name })), loopSection, vsSection, manualSection];
 ---
 
 <section class="anatomy">
-  <div class="container doc">
+  <div class="container">
     <header class="doc-head">
-      <p class="gx-rotulo doc-label">{t.anatomyEyebrow}</p>
-      <h1 class="doc-title"><Fragment set:html={t.anatomyTitle} /></h1>
+      <p class="gx-rotulo">{t.anatomyEyebrow}</p>
+      <h1 class="doc-title" set:html={t.anatomyTitle} />
       <p class="doc-lede">{t.anatomySubtitle}</p>
     </header>
 
-    <div class="doc-body">
-      <nav class="doc-toc" data-doc-toc aria-label={t.anatomyTocLabel}>
-        <p class="gx-rotulo">{t.anatomyTocLabel}</p>
-        <ol>
-          {toc.map((item) => (
-            <li><a href={`#${item.id}`}>{item.title}</a></li>
-          ))}
-        </ol>
-      </nav>
+    <ul class="folder" role="list">
+      {folder.map(({ name, what, who }) => (
+        <li class:list={['folder-band', { 'folder-band--rules': name === 'rules.md' }]}>
+          <code class="folder-name">{name}</code>
+          <span class="folder-what">{what}</span>
+          <small class="folder-who">{who}</small>
+        </li>
+      ))}
+    </ul>
 
-      <div class="doc-main">
-        <p class="entry-text doc-intro">{t.anatomyIntro}</p>
-
-        {artifacts.map((a) => (
-          <article id={a.id} class="doc-entry">
-            <header class="entry-head">
-              <h2 class="entry-name">{a.name}</h2>
-              <p class="gx-rotulo">{a.tagline}</p>
-            </header>
-
-            <dl class="entry-defs">
-              <div class="entry-def">
-                <dt class="gx-rotulo">{t.anatomyWhatLabel}</dt>
-                <dd>{a.what}</dd>
-              </div>
-              <div class="entry-def">
-                <dt class="gx-rotulo">{t.anatomyWhyLabel}</dt>
-                <dd>{a.why}</dd>
-              </div>
-              <div class="entry-def">
-                <dt class="gx-rotulo">{t.anatomyAgentLabel}</dt>
-                <dd>{a.agent}</dd>
-              </div>
-              <div class="entry-def">
-                <dt class="gx-rotulo">{t.anatomyEditLabel}</dt>
-                <dd>{a.edit}</dd>
-              </div>
-            </dl>
-          </article>
-        ))}
-
-        <section id={loopSection.id} class="doc-entry">
-          <header class="entry-head">
-            <h2 class="entry-name">{loopSection.title}</h2>
-          </header>
-          <p class="entry-text"><InlineCode text={t.anatomyLoopIntro} /></p>
-          <ul class="gx-escuro entry-tree">
-            <li class="entry-tree-root"><code>.vibeflow/</code></li>
-            {loopFolders.map((f) => (
-              <li class="entry-tree-branch"><code class="entry-tree-name">{f.name}</code> <span><InlineCode text={f.desc} /></span></li>
-            ))}
-          </ul>
-          <p class="entry-text"><InlineCode text={t.anatomyLoopGit} /></p>
-        </section>
-
-        <section id={vsSection.id} class="doc-entry">
-          <header class="entry-head">
-            <h2 class="entry-name">{vsSection.title}</h2>
-          </header>
-          <p class="entry-text">{t.anatomyVsIntro}</p>
-
-          <div class="vs">
-            <div class="vs-side">
-              <h3><code class="gx-chip">{t.anatomyVsConventionsTitle}</code></h3>
-              <ul>
-                {conventionsBullets.map((b) => <li>{b}</li>)}
-              </ul>
-            </div>
-            <div class="vs-side">
-              <h3><code class="gx-chip">{t.anatomyVsPatternsTitle}</code></h3>
-              <ul>
-                {patternsBullets.map((b) => <li>{b}</li>)}
-              </ul>
-            </div>
+    <div class="kept">
+      {kept.map(({ id, name, what, excerpt }) => (
+        <section id={id} class="kept-entry">
+          <h2 class="entry-name">{name}</h2>
+          <p class="entry-text">{what}</p>
+          <div class="entry-excerpt">
+            <p class="gx-rotulo">{`.vibeflow/${name}`}</p>
+            <ul role="list">{excerpt.map((line) => <li>{line}</li>)}</ul>
           </div>
-
-          <p class="gx-cit vs-closing">{t.anatomyVsClosing}</p>
         </section>
-
-        <section id={manualSection.id} class="doc-entry">
-          <header class="entry-head">
-            <h2 class="entry-name">{manualSection.title}</h2>
-          </header>
-          <p class="entry-text">{t.anatomyCtaText}</p>
-          <p class="entry-more">
-            <a href={t.anatomyCtaHref} target="_blank" rel="noopener" class="gx-btn gx-btn--primario">{t.anatomyCtaBtn}</a>
-          </p>
-        </section>
-      </div>
+      ))}
     </div>
+
+    <section id="git" class="git">
+      <h2 class="entry-name">{t.anatomyGitTitle}</h2>
+      <p class="entry-text"><InlineCode text={t.anatomyGitText} /></p>
+    </section>
   </div>
 </section>
 
-<script>
-  // Marks the index link of the entry being read. Without this script the index is a plain list of
-  // links and every entry is already on the page; the mark is an accent, never a gate.
-  //
-  // The entry being read is the last one whose top has passed the reading line, which sits just
-  // below the scroll margin a jump from the index lands an entry at. Near the page end the line
-  // slides down, at most half as fast as the page scrolls, so the entries too short or too late to
-  // ever reach the top still come up one by one, in order, and the last one is current at the very
-  // bottom. A jump from the index marks the entry jumped to, wherever the page end stops the scroll,
-  // and the mark stays until the reader scrolls on.
-  // A hash that does not decode (such as `#%`) names no entry: it reads as a hash without a target.
-  const targetOf = (hash: string) => {
-    try {
-      return decodeURIComponent(hash.slice(1));
-    } catch {
-      return '';
-    }
-  };
-  document.querySelectorAll<HTMLElement>('[data-doc-toc]').forEach((toc) => {
-    const links = new Map<string, HTMLAnchorElement>();
-    toc.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) => links.set(targetOf(a.hash), a));
-    const targets = [...links.keys()]
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => el !== null);
-    if (!targets.length) return;
-
-    const setCurrent = (id: string) => {
-      links.forEach((a, key) => {
-        if (key === id) a.setAttribute('aria-current', 'location');
-        else a.removeAttribute('aria-current');
-      });
-    };
-
-    // A few pixels below the scroll margin, so rounding never leaves a landed entry above the line.
-    const SLACK = 8;
-    const reading = () => {
-      const y = window.scrollY;
-      const end = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      const tops = targets.map((el) => el.getBoundingClientRect().top);
-      const line0 = (parseFloat(window.getComputedStyle(targets[0]).scrollMarginTop) || 0) + SLACK;
-      // Where the line has to be at the page end for the last entry to be current, and how far it
-      // has to travel to get there; it travels over twice that distance of scrolling.
-      const extra = tops[tops.length - 1] + y - end + 1 - line0;
-      let line = line0;
-      if (extra > 0 && end > 0) {
-        const span = Math.min(end, 2 * extra);
-        line += extra * Math.min(1, Math.max(0, 1 - (end - y) / span));
-      }
-      let current = targets[0].id;
-      tops.forEach((top, i) => {
-        if (top <= line) current = targets[i].id;
-      });
-      return current;
-    };
-
-    // After a jump from the index the entry jumped to stays current: through the jump's own smooth
-    // scroll (until scrolling pauses), and then until the page scrolls again. A scroll gesture of
-    // the reader's own (wheel, touch, scroll key) lets go of it at once, paused or not.
-    const SETTLE_MS = 150;
-    const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Spacebar']);
-    let jumpedTo = '';
-    let restedAt = -1;
-    let settleTimer = 0;
-    const settle = () => {
-      window.clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(() => {
-        restedAt = window.scrollY;
-      }, SETTLE_MS);
-    };
-    const jump = (id: string) => {
-      if (!links.has(id)) return;
-      jumpedTo = id;
-      restedAt = -1;
-      setCurrent(id);
-      settle();
-    };
-    const letGo = () => {
-      window.clearTimeout(settleTimer);
-      jumpedTo = '';
-    };
-
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      if (jumpedTo) {
-        if (restedAt < 0 || Math.abs(window.scrollY - restedAt) < 2) return;
-        jumpedTo = '';
-      }
-      setCurrent(reading());
-    };
-    const onScroll = () => {
-      if (jumpedTo && restedAt < 0) settle();
-      else if (!frame) frame = window.requestAnimationFrame(update);
-    };
-
-    document.addEventListener('click', (e) => {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const a = (e.target as Element | null)?.closest?.('a[href^="#"]');
-      links.forEach((link, id) => {
-        if (link === a) jump(id);
-      });
-    });
-    window.addEventListener('hashchange', () => jump(targetOf(window.location.hash)));
-    window.addEventListener('wheel', letGo, { passive: true });
-    window.addEventListener('touchstart', letGo, { passive: true });
-    window.addEventListener('keydown', (e) => {
-      if (SCROLL_KEYS.has(e.key)) letGo();
-    });
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-
-    const landed = targetOf(window.location.hash);
-    if (links.has(landed)) jump(landed);
-    else update();
-  });
-</script>
-
 <style>
-  /* An editorial document: the head, then an index beside a reading column on wide screens. */
-  .doc {
-    /* The measure of running text, in em so it follows each block's font size: about 66 characters
-       of this face per line (counted in the browser; a `ch` is the width of "0" and holds more). */
+  .anatomy {
+    /* The measure of running text, in em so it follows each block's font size. */
     --doc-measure: 31.5em;
     padding-block: clamp(32px, 5vw, 72px) var(--s-8);
   }
 
-  .doc-head {
-    padding-bottom: var(--s-7);
-    border-bottom: 1px solid var(--rule-soft);
-  }
   .doc-title {
     max-width: 18ch;
     margin-top: var(--s-3);
@@ -335,84 +89,77 @@ const toc = [...artifacts.map((a) => ({ id: a.id, title: a.name })), loopSection
     line-height: 1.45;
   }
 
-  .doc-body {
+  /* The six things as the six bands of the hero, already in line: from the left edge of the screen
+     to the end of the page column. The one of the rules takes the accent, as on the home page. */
+  .folder {
     display: grid;
-    gap: var(--s-6);
-    margin-top: var(--s-6);
-  }
-  .doc-main {
-    min-width: 0;
-    max-width: 50rem;
-  }
-
-  /* The index: a wrapped list on top on narrow screens, a sticky column with a rule on wide ones. */
-  .doc-toc ol {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-1) var(--s-4);
-    margin-top: var(--s-3);
+    gap: clamp(6px, 0.8vw, 11px);
+    margin-top: clamp(40px, 6vw, 72px);
+    padding: 0;
     list-style: none;
+    forced-color-adjust: none;
   }
-  .doc-toc a {
-    color: var(--ink-3);
-    font-size: var(--fs-ui);
-    transition: color var(--d-2) var(--ease-out), border-color var(--d-2) var(--ease-out);
-  }
-  .doc-toc a:hover,
-  .doc-toc a[aria-current] {
-    color: var(--ink);
-  }
-
-  @media (min-width: 980px) {
-    .doc-body {
-      grid-template-columns: 13rem minmax(0, 1fr);
-      gap: var(--s-8);
-      align-items: start;
-      margin-top: var(--s-7);
-    }
-    .doc-toc {
-      position: sticky;
-      top: var(--s-6);
-    }
-    .doc-toc ol {
-      display: grid;
-      gap: 0;
-      border-left: 1px solid var(--rule-soft);
-    }
-    .doc-toc a {
-      display: block;
-      margin-left: -1px;
-      padding: var(--s-1) 0 var(--s-1) var(--s-3);
-      border-left: 2px solid transparent;
-      line-height: 1.35;
-    }
-    .doc-toc a[aria-current] {
-      border-left-color: var(--accent);
-    }
-  }
-
-  /* One entry per artifact or section: one idea per block, a rule between them. */
-  .doc-intro {
-    margin-top: 0;
-    padding-bottom: var(--s-7);
-    font-size: var(--fs-lede);
-    line-height: 1.5;
-  }
-  .doc-entry {
-    padding-block: var(--s-7);
-    border-top: 1px solid var(--rule-soft);
-    scroll-margin-top: var(--s-5);
-  }
-  .doc-entry:last-child {
-    padding-bottom: 0;
-  }
-
-  .entry-head {
-    display: flex;
-    flex-wrap: wrap;
+  .folder-band {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s-1) var(--s-4);
     align-items: baseline;
-    gap: var(--s-2) var(--s-4);
-    margin-bottom: var(--s-5);
+    padding: var(--s-3) var(--s-4) var(--s-3) 0;
+    color: var(--bg);
+    line-height: 1.35;
+  }
+  .folder-band::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 -100vw;
+    border-radius: 0 var(--r-2) var(--r-2) 0;
+    background: var(--ink);
+  }
+  .folder-band--rules {
+    color: var(--accent-ink);
+  }
+  .folder-band--rules::before {
+    background: var(--accent);
+  }
+  .folder-name {
+    font-size: var(--fs-ui);
+    font-weight: 500;
+  }
+  .folder-what {
+    grid-column: 1 / -1;
+    font-size: var(--fs-ui);
+  }
+  .folder-who {
+    grid-area: 1 / 2;
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    opacity: 0.8;
+  }
+  @media (min-width: 760px) {
+    .folder-band {
+      grid-template-columns: 10rem minmax(0, 1fr) auto;
+    }
+    .folder-what {
+      grid-column: 2;
+      font-size: var(--fs-body);
+    }
+    .folder-who {
+      grid-area: 1 / 3;
+    }
+  }
+
+  .kept {
+    display: grid;
+    gap: var(--s-7) var(--s-6);
+    margin-top: clamp(48px, 7vw, 88px);
+  }
+  .kept-entry {
+    display: grid;
+    align-content: start;
+    scroll-margin-top: var(--s-5);
   }
   .entry-name {
     font-family: var(--font-display);
@@ -422,121 +169,49 @@ const toc = [...artifacts.map((a) => ({ id: a.id, title: a.name })), loopSection
     letter-spacing: -0.02em;
     line-height: 1.1;
   }
-
   .entry-text {
     max-width: var(--doc-measure);
     margin-top: var(--s-4);
     color: var(--ink-2);
     line-height: 1.6;
   }
-  .entry-head + .entry-text {
-    margin-top: 0;
-  }
-
-  /* The four questions of an artifact as definition rows, a rule between them. */
-  .entry-def {
+  .entry-excerpt {
     display: grid;
-    gap: var(--s-2) var(--s-5);
-    padding-block: var(--s-3);
-    border-top: 1px solid var(--rule-soft);
-  }
-  .entry-def:last-child {
-    border-bottom: 1px solid var(--rule-soft);
-  }
-  @media (min-width: 720px) {
-    .entry-def {
-      grid-template-columns: 12rem minmax(0, 1fr);
-      align-items: baseline;
-    }
-  }
-  /* No ligatures: the text names markers such as <!-- vibeflow:rules -->, to be copied as they are. */
-  .entry-def dd {
-    max-width: var(--doc-measure);
-    font-variant-ligatures: none;
-    color: var(--ink-3);
-    line-height: 1.6;
-  }
-
-  /* The folders the loop creates, as a tree on the dark stage. */
-  .entry-tree {
+    gap: var(--s-3);
+    align-content: start;
     margin-top: var(--s-5);
-    padding: var(--s-5);
+    padding: var(--s-4);
     border-radius: var(--r-2);
-    font-size: var(--fs-ui);
-    line-height: 1.6;
-    list-style: none;
+    background: var(--bg-alt);
   }
-  .entry-tree code {
-    color: var(--ink-on-deep);
-  }
-  /* Two classes, so the folder names outrank `.entry-tree code` above, as the root does by order. */
-  .entry-tree-root code,
-  .entry-tree .entry-tree-name {
-    color: var(--accent-on-deep);
-    font-weight: 500;
-  }
-  .entry-tree-branch {
-    position: relative;
-    margin-left: 0.4em;
-    padding: var(--s-2) 0 var(--s-2) var(--s-5);
-    border-left: 1px solid var(--rule-on-deep);
-    color: var(--ink-5);
-  }
-  .entry-tree-branch::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -1px;
-    width: var(--s-4);
-    height: calc(var(--s-2) + 0.8em);
-    border-bottom: 1px solid var(--rule-on-deep);
-    border-left: 1px solid var(--rule-on-deep);
-  }
-  .entry-tree-branch:last-child {
-    padding-bottom: 0;
-    border-left-color: transparent;
-  }
-
-  /* Conventions beside patterns: two lists split by a rule, no boxes. */
-  .vs {
+  .entry-excerpt ul {
     display: grid;
-    gap: var(--s-6);
-    margin-top: var(--s-6);
-  }
-  @media (min-width: 720px) {
-    .vs {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0;
-    }
-    .vs-side + .vs-side {
-      padding-left: var(--s-5);
-      border-left: 1px solid var(--rule-soft);
-    }
-    .vs-side:first-child {
-      padding-right: var(--s-5);
-    }
-  }
-  .vs-side h3 {
-    margin-bottom: var(--s-3);
-    font-weight: 400;
-  }
-  .vs-side ul {
+    gap: var(--s-3);
+    padding: 0;
     list-style: none;
   }
-  .vs-side li {
-    padding-block: var(--s-2);
-    border-top: 1px solid var(--rule-soft);
-    color: var(--ink-3);
-    line-height: 1.5;
+  .entry-excerpt li {
+    font-family: var(--font-mono);
+    font-size: var(--fs-data);
+    font-variant-ligatures: none;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
   }
-  .vs-side li:last-child {
-    border-bottom: 1px solid var(--rule-soft);
-  }
-  .vs-closing {
-    margin-top: var(--s-6);
+  /* Side by side, the words of both start at the same height. */
+  @media (min-width: 900px) {
+    .kept {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto auto 1fr;
+      row-gap: 0;
+    }
+    .kept-entry {
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+    }
   }
 
-  .entry-more {
-    margin-top: var(--s-5);
+  .git {
+    margin-top: clamp(48px, 7vw, 88px);
+    scroll-margin-top: var(--s-5);
   }
 </style>

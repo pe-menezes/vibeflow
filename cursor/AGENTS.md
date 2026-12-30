@@ -1,24 +1,28 @@
-# AGENTS.md — Vibeflow Agent Policy
+# Vibeflow block for AGENTS.md
 
-> If your repo already has an `AGENTS.md`, append the content below to it.
-> If not, copy this file to the root of your repo (removing this note).
+> The installer puts the block below in your project's `AGENTS.md`. To do it by hand, copy it to the end of that file, with its two markers.
 
 ---
 
 <!-- vibeflow:start -->
-## Vibeflow Methodology
+## Vibeflow
 
-This repository uses Vibeflow (spec-driven development). All non-trivial work
-follows the pipeline:
+In this project the person says how the product has to behave. The agent builds all of it and checks it once, by using it.
 
-```
-analyze → discover → gen-spec → prompt-pack → implement → audit
-```
+Before you change code, read `.vibeflow/index.md`, about how work is done here, and `.vibeflow/rules.md`, with what the product promises, if they exist. Open them by path: git may ignore the folder, and then a search misses it. Only the person changes a rule.
 
-Guardrails, roles, the `.vibeflow/` knowledge base and the full skill list live
-in `.cursor/rules/vibeflow.mdc`, which is always active. That file is the
-source; this one points at it.
+There are ten commands. The person types one, followed by what they want in plain words, or asks for it without the slash. When to use each one:
 
-Before any task, read `.vibeflow/index.md` and `.vibeflow/conventions.md`
-directly by path.
+- `/vibeflow-implement`: they want something done, from the request to the finished work
+- `/vibeflow-analyze`: it is the first time in a project that already has code, or a lot of it moved
+- `/vibeflow-quick`: the change is small and already clear
+- `/vibeflow-hotfix`: something is broken and someone saw it
+- `/vibeflow-discover`: they want to think an idea through, and nothing else yet
+- `/vibeflow-gen-spec`: they want the spec, and nothing built yet
+- `/vibeflow-audit`: they want to know if finished work can go live
+- `/vibeflow-prompt-pack`: another agent or another tool will build it
+- `/vibeflow-teach`: they want the project to remember something
+- `/vibeflow-stats`: they want to know what the audits have been finding
+
+When one command sends you to another, follow the skill of that name, in `.cursor/skills/vibeflow-<command>/SKILL.md`.
 <!-- vibeflow:end -->

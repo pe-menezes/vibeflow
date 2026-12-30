@@ -15,5 +15,6 @@
       "path": "site/src/scripts/genius/genius.js",
       "sha256": "5ecd4937221306ba98af8bf0aaf0d1dd65e3bf74e5c9ad9764125f39ca922bdf"
     }
-  ]
+  ],
+  "license": "MIT, as the rest of this repository"
 }

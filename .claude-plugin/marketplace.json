@@ -4,19 +4,19 @@
     "name": "Pedro Menezes",
     "url": "https://github.com/pe-menezes"
   },
-  "description": "Spec-driven development plugins for Claude Code.",
-  "version": "1.32.0",
+  "description": "Spec-driven development for Claude Code.",
+  "version": "2.0.0",
   "metadata": {
-    "description": "Spec-driven development plugins",
-    "version": "1.32.0"
+    "description": "Spec-driven development",
+    "version": "2.0.0"
   },
   "plugins": [
     {
       "name": "vibeflow",
       "source": "./plugins/vibeflow",
       "displayName": "Vibeflow",
-      "description": "Spec-driven development: from discovery to shipping. Analyze codebases, generate grounded specs, create self-contained prompt packs, and audit implementations.",
-      "version": "1.32.0",
+      "description": "Spec-driven development for AI agents. You say how the product has to behave. The agent builds all of it and checks it once, by using it.",
+      "version": "2.0.0",
       "author": {
         "name": "Pedro Menezes",
         "url": "https://github.com/pe-menezes"

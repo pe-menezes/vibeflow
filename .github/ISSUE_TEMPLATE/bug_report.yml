@@ -1,56 +1,51 @@
 name: Bug Report
-description: Report a bug in Vibeflow
+description: Something broke, or a command did the wrong thing
 labels: ["bug"]
 body:
   - type: dropdown
     id: edition
     attributes:
-      label: Edition
-      description: Which edition are you using?
+      label: Where
       options:
-        - Codex
         - Claude Code
-        - Hermes Agent
-        - OpenCode
+        - Codex
         - Cursor
         - GitHub Copilot
-        - CLI (setup-vibeflow)
-        - Site / Docs
+        - OpenCode
+        - Hermes Agent
+        - The installer (setup-vibeflow)
+        - The site or the documents
     validations:
       required: true
 
-  - type: textarea
-    id: description
+  - type: input
+    id: version
     attributes:
-      label: What happened?
-      description: Describe the bug clearly.
-      placeholder: "When I run /vibeflow:analyze, it..."
+      label: Version of Vibeflow
+      description: In Cursor, Copilot and OpenCode it is in `.vibeflow/install.json`. In the others, in the list of plugins.
+      placeholder: "2.0.0"
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you asked or ran
+      placeholder: "/vibeflow:implement due dates on tasks"
     validations:
       required: true
 
   - type: textarea
     id: expected
     attributes:
-      label: Expected behavior
-      description: What did you expect to happen?
+      label: What you expected
     validations:
       required: true
 
   - type: textarea
-    id: steps
+    id: description
     attributes:
-      label: Steps to reproduce
-      description: How can we reproduce this?
-      placeholder: |
-        1. Run /vibeflow:analyze
-        2. ...
+      label: What came out
+      description: If a command did the wrong thing, its last reply helps the most. Take out what is private.
     validations:
       required: true
-
-  - type: textarea
-    id: context
-    attributes:
-      label: Additional context
-      description: Logs, screenshots, or anything else that helps.
-    validations:
-      required: false

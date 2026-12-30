@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "vibeflow",
-  "version": "1.32.0",
-  "description": "Spec-driven development for AI agents. Analyze real project patterns, define binary completion criteria, implement within explicit guardrails, and audit the result.",
+  "version": "2.0.0",
+  "description": "Spec-driven development for AI agents. You say how the product has to behave. The agent builds all of it and checks it once, by using it.",
   "author": {
     "name": "Pedro Menezes",
     "url": "https://github.com/pe-menezes"

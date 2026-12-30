@@ -10,199 +10,17 @@ interface Props {
 const { lang } = Astro.props;
 const t = useTranslations(lang);
 
-// The anchor of the operation lists of the loop, in the implement entry. The home loop does not
-// link here: its one link, loopMore, goes to the README or the MANUAL.
-const LOOP_SETUP_ID = 'loop-setup';
-
 const commands = [
-  {
-    id: 'analyze',
-    name: 'analyze',
-    tagline: t.feat1For,
-    desc: t.cmdAnalyzeDesc,
-    usage: t.cmdAnalyzeUsage,
-    flags: [
-      { label: lang === 'en' ? '(no flags)' : '(sem flags)', desc: t.cmdAnalyzeFlagDefault },
-      { label: '--fresh', desc: t.cmdAnalyzeFlagFresh },
-      { label: '--scope <path>', desc: t.cmdAnalyzeFlagScope },
-      { label: '--interactive', desc: t.cmdAnalyzeFlagInteractive },
-      { label: '--satellite <url>', desc: t.cmdAnalyzeFlagSatellite },
-      { label: '--measure', desc: t.cmdAnalyzeFlagMeasure },
-      { label: lang === 'en' ? '--rules [<area>]' : '--rules [<área>]', desc: t.cmdAnalyzeFlagRules },
-      { label: lang === 'en' ? 'Tests and pitfalls' : 'Testes e pitfalls', desc: t.cmdAnalyzeTests },
-      { label: lang === 'en' ? 'Import protection' : 'Proteção de importados', desc: t.cmdAnalyzeImportProtection },
-    ],
-    output: t.cmdAnalyzeOutput,
-  },
-  {
-    id: 'discover',
-    name: 'discover',
-    tagline: t.feat5For,
-    desc: t.cmdDiscoverDesc,
-    usage: t.cmdDiscoverUsage,
-    flags: [
-      { label: lang === 'en' ? 'Quick round' : 'Round rápido', desc: t.cmdDiscoverModeQuick },
-      { label: lang === 'en' ? 'Complete flow' : 'Fluxo completo', desc: t.cmdDiscoverModeComplete },
-      { label: '## Behaviors', desc: t.cmdDiscoverBehaviors },
-      { label: '## Clarifications', desc: t.cmdDiscoverClarifications },
-    ],
-    output: t.cmdDiscoverOutput,
-  },
-  {
-    id: 'gen-spec',
-    name: 'gen-spec',
-    tagline: t.feat2For,
-    desc: t.cmdGenSpecDesc,
-    usage: t.cmdGenSpecUsage,
-    flags: [
-      { label: lang === 'en' ? 'From PRD' : 'A partir de PRD', desc: t.cmdGenSpecInputPrd },
-      { label: lang === 'en' ? 'From description' : 'A partir de descrição', desc: t.cmdGenSpecInputDirect },
-      { label: lang === 'en' ? 'PRD validation' : 'Validação de PRD', desc: t.cmdGenSpecValidation },
-      { label: 'Auto-split', desc: t.cmdGenSpecAutoSplit },
-      { label: '## Behaviors', desc: t.cmdGenSpecBehaviors },
-      { label: 'rules.md', desc: t.cmdGenSpecRuleBook },
-      { label: '[NEEDS CLARIFICATION: …]', desc: t.cmdGenSpecMarkers },
-      { label: '## Clarifications', desc: t.cmdGenSpecClarifications },
-      { label: 'Scenarios:', desc: t.cmdGenSpecScenarios },
-      { label: 'Risk code:', desc: t.cmdGenSpecRiskCode },
-      { label: lang === 'en' ? 'No one to answer' : 'Sem ninguém para responder', desc: t.cmdGenSpecHeadless },
-      { label: lang === 'en' ? 'Literals' : 'Literais', desc: t.cmdGenSpecLiterals },
-    ],
-    output: t.cmdGenSpecOutput,
-  },
-  {
-    id: 'implement',
-    name: 'implement',
-    tagline: t.feat3For,
-    desc: t.cmdImplementDesc,
-    usage: t.cmdImplementUsage,
-    flags: [
-      { label: lang === 'en' ? 'Phase 0' : 'Fase 0', desc: t.cmdImplementPhase0 },
-      { label: lang === 'en' ? 'Phase 1' : 'Fase 1', desc: t.cmdImplementPhase1 },
-      { label: lang === 'en' ? 'Phase 2' : 'Fase 2', desc: t.cmdImplementPhase2 },
-      { label: lang === 'en' ? 'Phase 3' : 'Fase 3', desc: t.cmdImplementPhase3 },
-      { label: lang === 'en' ? 'Phase 4' : 'Fase 4', desc: t.cmdImplementPhase4 },
-      { label: lang === 'en' ? 'Phase 5' : 'Fase 5', desc: t.cmdImplementPhase5 },
-      { label: lang === 'en' ? 'Phase 6' : 'Fase 6', desc: t.cmdImplementPhase6 },
-      { label: lang === 'en' ? 'Phase 7' : 'Fase 7', desc: t.cmdImplementPhase7 },
-      { label: lang === 'en' ? 'Phase 8' : 'Fase 8', desc: t.cmdImplementPhase8 },
-      { label: 'rules.md', desc: t.cmdImplementRuleBook },
-    ],
-    loop: {
-      label: t.cmdLoopMode,
-      flags: [
-        { label: '--loop', desc: t.cmdImplementLoop },
-        { label: 'loop: true', desc: t.cmdImplementLoopConfig },
-        { label: '--no-loop', desc: t.cmdImplementNoLoop },
-        { label: t.cmdImplementLoopStopLabel, desc: t.cmdImplementLoopStop },
-        { label: t.cmdImplementTriageLabel, desc: t.cmdImplementTriage },
-      ],
-      link: t.cmdImplementLoopLink,
-      setup: [
-        { title: t.loopOnTitle, items: t.loopOnItems },
-        { title: t.loopHostsTitle, items: t.loopHostsItems },
-        { title: t.loopCompanyTitle, items: t.loopCompanyItems },
-        { title: t.loopReqTitle, items: t.loopReqItems },
-      ],
-    },
-    output: t.cmdImplementOutput,
-    note: t.cmdImplementNote,
-  },
-  {
-    id: 'prompt-pack',
-    name: 'prompt-pack',
-    tagline: t.feat6For,
-    desc: t.cmdPromptPackDesc,
-    usage: t.cmdPromptPackUsage,
-    flags: [
-      { label: 'Agent-agnostic', desc: t.cmdPromptPackAgnostic },
-      { label: lang === 'en' ? 'Embedded patterns' : 'Padrões embutidos', desc: t.cmdPromptPackEmbedded },
-      { label: lang === 'en' ? 'Validation' : 'Validação', desc: t.cmdPromptPackValidation },
-      { label: 'rules.md', desc: t.cmdPackRuleBook },
-    ],
-    output: t.cmdPromptPackOutput,
-  },
-  {
-    id: 'audit',
-    name: 'audit',
-    tagline: t.feat4For,
-    desc: t.cmdAuditDesc,
-    usage: t.cmdAuditUsage,
-    flags: [
-      { label: lang === 'en' ? 'Review package' : 'Pacote de revisão', desc: t.cmdAuditPackage },
-      { label: '--reaudit <round-commit>', desc: t.cmdAuditReaudit },
-      { label: '--probes', desc: t.cmdAuditProbes },
-      { label: lang === 'en' ? 'Severity and cause' : 'Severidade e causa', desc: t.cmdAuditSeverity },
-      { label: 'PASS', desc: t.cmdAuditVerdictPass },
-      { label: 'PARTIAL', desc: t.cmdAuditVerdictPartial },
-      { label: 'FAIL', desc: t.cmdAuditVerdictFail },
-      { label: lang === 'en' ? 'Incremental fix' : 'Fix incremental', desc: t.cmdAuditIncremental },
-      { label: 'rules.md', desc: t.cmdAuditRuleBook },
-      { label: '--consolidate-hotfixes', desc: t.cmdAuditConsolidate },
-    ],
-    output: t.cmdAuditOutput,
-  },
-  {
-    id: 'quick',
-    name: 'quick',
-    tagline: t.feat7For,
-    desc: t.cmdQuickDesc,
-    usage: t.cmdQuickUsage,
-    flags: [
-      { label: lang === 'en' ? 'Budget ≤4 files' : 'Budget ≤4 arquivos', desc: t.cmdQuickBudget },
-      { label: lang === 'en' ? 'Ephemeral spec' : 'Spec efêmera', desc: t.cmdQuickEphemeral },
-      { label: 'rules.md', desc: t.cmdPackRuleBook },
-      { label: lang === 'en' ? 'When to use' : 'Quando usar', desc: t.cmdQuickWhen },
-    ],
-    output: t.cmdQuickOutput,
-  },
-  {
-    id: 'hotfix',
-    name: 'hotfix',
-    tagline: t.feat10For,
-    desc: t.cmdHotfixDesc,
-    usage: t.cmdHotfixUsage,
-    flags: [
-      { label: lang === 'en' ? 'Trace doc' : 'Doc de rastro', desc: t.cmdHotfixTrace },
-      { label: lang === 'en' ? 'Red proof' : 'Prova vermelha', desc: t.cmdHotfixRedProof },
-      { label: lang === 'en' ? 'done or HALT' : 'done ou HALT', desc: t.cmdHotfixHalts },
-      { label: 'rules.md', desc: t.cmdHotfixRuleBook },
-      { label: lang === 'en' ? 'verified status' : 'Status verified', desc: t.cmdHotfixVerified },
-      { label: lang === 'en' ? 'Consolidation' : 'Consolidação', desc: t.cmdHotfixConsolidate },
-      { label: lang === 'en' ? 'When to use' : 'Quando usar', desc: t.cmdHotfixWhen },
-    ],
-    output: t.cmdHotfixOutput,
-  },
-  {
-    id: 'teach',
-    name: 'teach',
-    tagline: lang === 'en' ? 'Teach your project' : 'Ensine seu projeto',
-    desc: t.cmdTeachDesc,
-    usage: t.cmdTeachUsage,
-    flags: [
-      { label: lang === 'en' ? 'Pattern correction' : 'Correção de padrão', desc: t.cmdTeachCat1 },
-      { label: lang === 'en' ? 'New convention' : 'Nova convenção', desc: t.cmdTeachCat2 },
-      { label: lang === 'en' ? 'Architecture decision' : 'Decisão arquitetural', desc: t.cmdTeachCat3 },
-      { label: lang === 'en' ? 'New pattern' : 'Padrão novo', desc: t.cmdTeachCat4 },
-      { label: '--from', desc: t.cmdTeachCat5 },
-      { label: lang === 'en' ? 'Conflict detection' : 'Detecção de conflito', desc: t.cmdTeachConflict },
-    ],
-    output: t.cmdTeachOutput,
-  },
-  {
-    id: 'stats',
-    name: 'stats',
-    tagline: lang === 'en' ? 'Track quality' : 'Acompanhe qualidade',
-    desc: t.cmdStatsDesc,
-    usage: t.cmdStatsUsage,
-    flags: [
-      { label: lang === 'en' ? 'Metrics' : 'Métricas', desc: t.cmdStatsMetrics },
-      { label: lang === 'en' ? 'Trend' : 'Tendência', desc: t.cmdStatsTrend },
-      { label: '### Loop', desc: t.cmdStatsLoop },
-      { label: lang === 'en' ? 'In progress' : 'Em andamento', desc: t.cmdStatsInProgress },
-    ],
-    output: t.cmdStatsOutput,
-  },
+  { id: 'implement', when: t.feat3For, desc: t.cmdImplementDesc, usage: t.cmdImplementUsage, output: t.cmdImplementOutput },
+  { id: 'analyze', when: t.feat1For, desc: t.cmdAnalyzeDesc, usage: t.cmdAnalyzeUsage, output: t.cmdAnalyzeOutput },
+  { id: 'quick', when: t.feat7For, desc: t.cmdQuickDesc, usage: t.cmdQuickUsage, output: t.cmdQuickOutput },
+  { id: 'hotfix', when: t.feat10For, desc: t.cmdHotfixDesc, usage: t.cmdHotfixUsage, output: t.cmdHotfixOutput },
+  { id: 'discover', when: t.feat5For, desc: t.cmdDiscoverDesc, usage: t.cmdDiscoverUsage, output: t.cmdDiscoverOutput },
+  { id: 'gen-spec', when: t.feat2For, desc: t.cmdGenSpecDesc, usage: t.cmdGenSpecUsage, output: t.cmdGenSpecOutput },
+  { id: 'audit', when: t.feat4For, desc: t.cmdAuditDesc, usage: t.cmdAuditUsage, output: t.cmdAuditOutput },
+  { id: 'prompt-pack', when: t.feat6For, desc: t.cmdPromptPackDesc, usage: t.cmdPromptPackUsage, output: t.cmdPromptPackOutput },
+  { id: 'teach', when: t.feat8For, desc: t.cmdTeachDesc, usage: t.cmdTeachUsage, output: t.cmdTeachOutput },
+  { id: 'stats', when: t.feat9For, desc: t.cmdStatsDesc, usage: t.cmdStatsUsage, output: t.cmdStatsOutput },
 ];
 ---
 
@@ -212,84 +30,39 @@ const commands = [
       <a href={`/${lang}/`} class="gx-link doc-back">{t.cmdBackToHome}</a>
       <p class="gx-rotulo doc-label">{t.cmdPageEyebrow}</p>
       <h1 class="doc-title">{t.cmdPageTitle}</h1>
-      <p class="doc-lede">{t.cmdPageSubtitle}</p>
+      <p class="doc-lede"><InlineCode text={t.cmdPageSubtitle} /></p>
     </header>
 
     <div class="doc-body">
-      <nav class="doc-toc doc-toc--mono" data-doc-toc aria-label={t.cmdTocLabel}>
+      <nav class="doc-toc" data-doc-toc aria-label={t.cmdTocLabel}>
         <p class="gx-rotulo">{t.cmdTocLabel}</p>
         <ol>
-          {commands.map((cmd) => (
-            <li><a href={`#${cmd.id}`}>{cmd.name}</a></li>
-          ))}
+          {commands.map(({ id }) => <li><a href={`#${id}`}>{id}</a></li>)}
         </ol>
       </nav>
 
       <div class="doc-main">
-        {commands.map((cmd) => (
-          <article id={cmd.id} class="doc-entry">
+        {commands.map(({ id, when, desc, usage, output }) => (
+          <article id={id} class="doc-entry">
             <header class="entry-head">
-              <h2 class="entry-name">{cmd.name}</h2>
-              <p class="gx-rotulo">{cmd.tagline}</p>
+              <h2 class="entry-name">{id}</h2>
+              <p class="gx-rotulo">{when}</p>
             </header>
-
-            <p class="entry-text">{cmd.desc}</p>
-
-            <div class="entry-block">
-              <p class="gx-rotulo entry-label">{t.cmdUsage}</p>
-              <pre class="gx-escuro entry-code"><code>{cmd.usage}</code></pre>
-            </div>
-
-            <div class="entry-block">
-              <p class="gx-rotulo entry-label">{cmd.id === 'implement' ? t.cmdPipeline : t.cmdFlags}</p>
-              <dl class="entry-defs">
-                {cmd.flags.map((flag) => (
-                  <div class="entry-def">
-                    <dt><code class="gx-chip">{flag.label}</code></dt>
-                    <dd>{flag.desc}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            {cmd.loop && (
-              <div class="entry-block">
-                <p class="gx-rotulo entry-label">{cmd.loop.label}</p>
-                <dl class="entry-defs">
-                  {cmd.loop.flags.map((flag) => (
-                    <div class="entry-def">
-                      <dt><code class="gx-chip">{flag.label}</code></dt>
-                      <dd>{flag.desc}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <p class="entry-more"><a href={`/${lang}/#loop`} class="gx-link">{cmd.loop.link}</a></p>
+            <p class="entry-text"><InlineCode text={desc} /></p>
+            <dl class="entry-facts">
+              <div class="entry-fact">
+                <dt class="gx-rotulo">{t.cmdUsage}</dt>
+                <dd><pre class="gx-escuro entry-code"><code>{usage}</code></pre></dd>
               </div>
-            )}
-
-            {cmd.loop && (
-              <div class="entry-block entry-setup" id={LOOP_SETUP_ID}>
-                {cmd.loop.setup.map((list) => (
-                  <div class="entry-group">
-                    <h3 class="gx-rotulo entry-label">{list.title}</h3>
-                    <ul class="entry-list">
-                      {list.items.map((item: string) => (
-                        <li><InlineCode text={item} /></li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <dl class="entry-defs entry-output">
-              <div class="entry-def">
+              <div class="entry-fact">
                 <dt class="gx-rotulo">{t.cmdOutput}</dt>
-                <dd><code>{cmd.output}</code></dd>
+                <dd>
+                  {output.startsWith('`.vibeflow/')
+                    ? <a class="gx-link" href={`/${lang}/anatomy`}><InlineCode text={output} /></a>
+                    : output}
+                </dd>
               </div>
             </dl>
-
-            {cmd.note && <p class="entry-note">{cmd.note}</p>}
           </article>
         ))}
       </div>
@@ -471,12 +244,9 @@ const commands = [
   }
   .doc-toc a {
     color: var(--ink-3);
-    font-size: var(--fs-ui);
-    transition: color var(--d-2) var(--ease-out), border-color var(--d-2) var(--ease-out);
-  }
-  .doc-toc--mono a {
     font-family: var(--font-mono);
     font-size: var(--fs-meta);
+    transition: color var(--d-2) var(--ease-out), border-color var(--d-2) var(--ease-out);
   }
   .doc-toc a:hover,
   .doc-toc a[aria-current] {
@@ -510,9 +280,9 @@ const commands = [
     }
   }
 
-  /* One entry per command: one idea per block, a rule between entries, generous room. */
+  /* One entry per command, a rule between entries. */
   .doc-entry {
-    padding-block: var(--s-7);
+    padding-block: var(--s-6);
     border-top: 1px solid var(--rule-soft);
     scroll-margin-top: var(--s-5);
   }
@@ -543,18 +313,31 @@ const commands = [
     line-height: 1.6;
   }
 
-  .entry-block {
-    margin-top: var(--s-6);
+  /* What to type and what it leaves, one under the other: the label on the left, on a wide screen. */
+  .entry-facts {
+    display: grid;
+    gap: var(--s-4);
+    margin-top: var(--s-5);
   }
-  .entry-label {
-    margin-bottom: var(--s-3);
+  .entry-fact {
+    display: grid;
+    gap: var(--s-2) var(--s-5);
   }
-
+  @media (min-width: 720px) {
+    .entry-fact {
+      grid-template-columns: 8.5rem minmax(0, 1fr);
+      align-items: baseline;
+    }
+  }
+  .entry-fact dd {
+    min-width: 0;
+    color: var(--ink-2);
+    font-size: var(--fs-ui);
+  }
   /* Code on the dark stage; it wraps instead of scrolling, so no part of a command is out of view. */
   .entry-code {
-    padding: var(--s-4) var(--s-5);
+    padding: var(--s-3) var(--s-4);
     border-radius: var(--r-2);
-    font-family: var(--font-mono);
     font-size: var(--fs-meta);
     line-height: 1.6;
     white-space: pre-wrap;
@@ -562,80 +345,5 @@ const commands = [
   }
   .entry-code code {
     font-size: inherit;
-  }
-
-  /* Details as definition rows, a rule between them: the chip on the left, the text on the right. */
-  .entry-def {
-    display: grid;
-    gap: var(--s-2) var(--s-5);
-    padding-block: var(--s-3);
-    border-top: 1px solid var(--rule-soft);
-  }
-  .entry-def:last-child {
-    border-bottom: 1px solid var(--rule-soft);
-  }
-  @media (min-width: 720px) {
-    .entry-def {
-      grid-template-columns: 12rem minmax(0, 1fr);
-      align-items: baseline;
-    }
-  }
-  .entry-def dt .gx-chip {
-    font-size: var(--fs-data);
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .entry-def dd {
-    max-width: var(--doc-measure);
-    color: var(--ink-3);
-    line-height: 1.6;
-  }
-
-  .entry-more {
-    margin-top: var(--s-4);
-    font-size: var(--fs-ui);
-  }
-
-  /* The loop's operation lists: one label and one plain list each, in the reading column. A jump
-     to #loop-setup lands it where an index jump lands an entry. */
-  .entry-setup {
-    display: grid;
-    gap: var(--s-6);
-    scroll-margin-top: var(--s-5);
-  }
-  .entry-group h3 {
-    font-weight: 400;
-  }
-  .entry-list {
-    display: grid;
-    gap: var(--s-2);
-    max-width: var(--doc-measure);
-    padding-left: 1.1rem;
-    color: var(--ink-3);
-    line-height: 1.6;
-  }
-  .entry-list li::marker {
-    color: var(--accent-text);
-  }
-
-  .entry-output {
-    margin-top: var(--s-6);
-  }
-  .entry-output dd code {
-    color: var(--ink-2);
-    font-size: var(--fs-meta);
-    overflow-wrap: anywhere;
-  }
-
-  .entry-note {
-    max-width: var(--doc-measure);
-    margin-top: var(--s-5);
-    padding-left: var(--s-4);
-    border-left: 2px solid var(--accent-edge);
-    color: var(--ink);
-    font-family: var(--font-display);
-    font-size: var(--fs-d3);
-    font-style: italic;
-    line-height: 1.35;
   }
 </style>

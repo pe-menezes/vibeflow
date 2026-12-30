@@ -3,27 +3,27 @@
     "title": "Spec-driven development\nfor AI agents",
     "rows": [
       {
-        "text": "5 DoD checks",
+        "text": "what you want",
+        "step": "you"
+      },
+      {
+        "text": "how it will behave",
         "step": "gen-spec"
       },
       {
-        "text": "budget ≤4 files",
-        "step": "gen-spec"
+        "text": "your ok",
+        "step": "you"
       },
       {
-        "text": "anti-scope locked",
-        "step": "gen-spec"
-      },
-      {
-        "text": "3 files changed",
+        "text": "all of it built",
         "step": "implement"
       },
       {
-        "text": "tests pass",
-        "step": "implement"
+        "text": "used and checked",
+        "step": "audit"
       },
       {
-        "text": "PASS",
+        "text": "Ready",
         "step": "audit"
       }
     ],
@@ -38,17 +38,17 @@
     }
   },
   "html": {
-    "og-image.png": "9288aabdc8ae85930469c0649c7d3cce5df5d935c5326dc72145e9c13fa8a7db",
+    "og-image.png": "f10c2a84a149b7a6a3b13862d82fc1a9328afc4fd5ff5b8887b1eedc0af11c15",
     "favicon-32.png": "737eb6354db50fa8cd8e466d35666bfc2dc4cfdf1470930936d09727f8ccd2f5",
     "favicon-64.png": "a0d4062d4e9d4d524b6daa9d5e0adae87163a981d4da1d634cd57013c6848b92",
     "apple-touch-icon.png": "ac2ecafba1d08d89282eef335267d2073a092ca423cd35f8395e2b0ba9eabe60"
   },
   "outputs": {
-    "og-image.png": "306f69c9657c7356ff40380dc84e5499606ad3a399c3bb18d2c4f5a99f4f8a1b",
-    "favicon-32.png": "6f4582440ad86ea4cfd8c9610c4d694680e0c5cdc77a04731360187164da1217",
-    "favicon-64.png": "91a561d7d82cf5f408e289690596364793150176ac149f43ac2ac5e4bf59ce14",
-    "apple-touch-icon.png": "4f15fb7f177aff20f82131434a27665b39aa2cdcb7c8e33b3689594ab3999133",
-    "favicon.ico": "8c41071a0687492749684811267c321f7edaee51b99c314f414fb35f9d6c9b34"
+    "og-image.png": "4b7aa616ef68f9536e7b7869820022294fddd55a09b103b680c597d37b7fd380",
+    "favicon-32.png": "709d762e021f13fcc577a9a316d5f1c456c549b654fa1b9f45bb7bab26aff480",
+    "favicon-64.png": "99f3b8b7e3078c8b10fbabc9e7261e32ed2440d2486057663e99ce75a4adc54a",
+    "apple-touch-icon.png": "8c9779542f943c79d03b988bf9b187d01d1bd5d92fb49cf577eaf18c830471fe",
+    "favicon.ico": "29b2f54bf5a9b2403591b668c5c9cdbd25eb39587ed5fc5a8e8f0d77ec3e76cd"
   },
   "chrome": "Google Chrome 159.0.8154.113"
 }

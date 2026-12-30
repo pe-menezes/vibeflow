@@ -4,7 +4,7 @@
 // the screen, reduced motion, no script) the section runs as a normal one, with everything done and
 // the four steps lit.
 //
-// sceneState() is pure and tested in test/site-pipeline.test.mjs; bindPipelineScene() is the only
+// sceneState() is pure and tested in test/site-scroll.test.mjs; bindPipelineScene() is the only
 // part that touches the DOM, and nothing runs when the module loads.
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 

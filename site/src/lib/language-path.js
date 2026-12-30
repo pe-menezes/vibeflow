@@ -1,5 +1,5 @@
 // The target of the header's language link: the same page in the other language. Pure, and tested
-// in test/site-header.test.mjs.
+// in test/site-page.test.mjs.
 const OTHER = { en: 'pt-br', 'pt-br': 'en' };
 
 // `pathname` is the path of the page (with or without a trailing slash) and `lang` its language.

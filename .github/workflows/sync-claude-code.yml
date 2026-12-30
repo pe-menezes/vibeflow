@@ -50,7 +50,6 @@ jobs:
           mkdir -p vibeflow-claude/.claude-plugin
           cp vibeflow/plugins/vibeflow/.claude-plugin/plugin.json vibeflow-claude/.claude-plugin/plugin.json
           cp -r vibeflow/plugins/vibeflow/skills vibeflow-claude/skills
-          cp -r vibeflow/plugins/vibeflow/agents vibeflow-claude/agents
           cp vibeflow/plugins/vibeflow/README.md vibeflow-claude/README.md
           cp vibeflow/CHANGELOG.md vibeflow-claude/CHANGELOG.md
           cp vibeflow/LICENSE vibeflow-claude/LICENSE

@@ -1,5 +1,6 @@
 {
   "redirects": [
-    { "source": "/", "destination": "/en/", "permanent": false }
+    { "source": "/", "destination": "/en/", "permanent": false },
+    { "source": "/:lang(en|pt-br)/oracle-rules{/}?", "destination": "/:lang/#rules", "permanent": true }
   ]
 }

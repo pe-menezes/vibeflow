@@ -1,5 +1,62 @@
 # Changelog
 
+### v2.0.0 (2026-12-30)
+
+2.0 rewrites nine of the ten commands. Vibeflow 1.x gave the agent a detailed process: a budget of files, a list of checks, an audit for each part. It began in March, with the models of that time, and it kept growing until 1.32.0, two days before this release. Current models can hold a whole feature at once, so 2.0 keeps the ten commands and the idea, a spec that you approve before any code exists, and lets go of most of the process. The instructions went from 24,000 words to 2,900.
+
+**Changed**
+
+- **`implement` goes from the request to the finished work.** Without a spec that you approved, it asks what is missing, writes the spec, shows you the plan in short sentences and waits for your ok. Then it builds everything in one go, uses what it built and runs `audit` once. For a small change, the plan is three lines.
+- **A spec is a list of behaviors**, each with a real example and its result, so that anyone can try it in the product and answer yes or no. It is one spec for the whole delivery, whatever its size.
+- **`audit` runs once, at the end.** It tries each rule in the product and gives the change to an agent that has not seen the conversation. What would hurt someone who uses it, or leave the project with two ways of doing the same thing, is fixed at the cause. The answer is ready or not ready. In 1.x the audit only wrote a report. If that is all you want, ask for an opinion only.
+- **`analyze` writes one page**, `.vibeflow/index.md`: the places a common change goes through, the file to copy from and the way not to copy anymore, how to prove a change, the traps, and what the code does not say. If nothing in the project loads that page before a change, it adds one line for that to `CLAUDE.md` or `AGENTS.md`.
+- **`.vibeflow/rules.md` is plain text**: one sentence for each promise, in the words of whoever decided it, with the date and the reason. There is no format to follow and nothing to turn on. A request that goes against a rule still stops and asks, and only you can change one.
+- **`quick` does the change itself**, after an agreement in three lines. It used to write a prompt pack.
+- **`hotfix` leaves the fix and one test.** The trace document is gone.
+- **`discover` keeps the text of 1.x**, with small edits. It is the longest of the ten.
+- **The commands have no options.** What was a flag is now part of the request: "analyze only the billing folder".
+- **In Copilot, the commands are skills**, in `.github/skills/vibeflow-<command>/`. They were prompt files, which VS Code [stops reading by February 2027](https://code.visualstudio.com/docs/agent-customization/prompt-files). You still type `/vibeflow-implement`, and now Copilot can also pick a command when you ask in plain words.
+- **Cursor and Copilot carry the same ten texts** as the plugin. `scripts/editions.mjs` writes both copies, and a test fails when one side changes alone.
+- **`setup-vibeflow` 0.20.0** installs 2.0 and newer. With `--force`, it takes out of the project the files that 1.x installed and 2.0 does not have, one by one, and names each. A file of yours in the same folder stays. An older installer stops with an error on 2.0. Up to 0.18.1, with `--cursor`, it leaves the new `.cursor/rules/vibeflow.mdc` behind. Run `npx setup-vibeflow@latest` with `--force`, and it finishes the job.
+- **Hermes Agent installs it without asking.** Its scan used to stop at lines of the kit, and the kit is gone.
+- **Documentation**: the README, the manual in Portuguese, the install guide and the site describe this version, and `docs/example/` has a new run, from the request to the audit.
+
+**Removed**
+
+- **The execution loop**: `implement --loop`, the pull request at the end, the kit of scripts in `skills/implement/loop/`, and the `architect`, `executor` and `auditor` agents.
+- **The programs that enforced rules**: the fixed format and the ids of the rule book, the lock on the spec, the oracle tests, the sabotage and the mutation check.
+- **The Critical Gate**, the search for destructive operations and secrets inside `audit`.
+- **The limits**: the file budget, the Definition of Done with 3 to 7 checks, PASS, PARTIAL and FAIL, the re-audit and the review package.
+- **In `.vibeflow/`**: `conventions.md`, `decisions.md`, `patterns/`, `hotfixes/`, `loop/`, `briefings/`, `progress/` and `reviews/`.
+- **Most of the tests**: about 3,000 became 95. Most of the ones that left were for scripts that left, or checked that a sentence was still written in a command. The ones that stay cover the installer, the copies for each program, the documents and the site.
+
+**How to update**
+
+Update the plugin, or run `npx setup-vibeflow@latest --<edition> --force`, and then run `analyze` once, which writes the page again. Your old specs and your `rules.md` keep working. The old folders do no harm, and you can delete them later. The [install guide](https://github.com/pe-menezes/vibeflow/blob/main/docs/install.md#coming-from-1x) has the commands for each agent and what takes the place of each thing that left.
+
+**Evaluation**
+
+Three features in two existing codebases, a private web application and [Healthchecks](https://github.com/healthchecks/healthchecks) (Django, 4,056 commits). Each was built once with 2.0 and once with the agent alone, in Claude Code, with Claude Opus 5.6 at high effort. The request was the same, and a second model played the person who asked. Reviewers that did not know which was which, also models, used each result and read its code.
+
+| Three features, one run of each | Vibeflow 2.0 | Agent alone |
+|---|---|---|
+| Acceptance checks, of 48 | 46 | 42.5 |
+| Code review, of 50 | 38.2 | 33.7 |
+| Time | 2h15 | 1h56 |
+| List price | $31.78 | $25.72 |
+
+One run of each is a small sample, and we wrote the requests and the checks, which are not published yet, so read it as a direction. The page that `analyze` writes is not in the table: it is done once per project, and took 4 to 8 minutes and $2.61 to $3.80. In five earlier runs, on other features, 1.32.0 had reached the same level on the acceptance checks at about three times the cost per feature.
+
+After these runs, four of the ten texts got small edits. The ones that change behavior were tried on short tasks: `implement` agrees on a small change before it builds, and `audit` asks before it undoes something that was built on purpose.
+
+**Known limits**
+
+- Read the last message to the end. It says what was left open, which can include a defect that it knows about.
+- Look at new screens yourself, on a phone too.
+- Nothing searches for secrets or destructive operations by a list anymore. If you relied on that, put a scanner in your CI.
+- What keeps a rule is the agent that reads it. No program checks.
+- All of this was measured in Claude Code, with one model. The other five programs carry the same ten texts and have not been measured.
+
 ### v1.32.0 (2026-12-28)
 
 An audit always finds one more thing. Each round of fixes brought new code, the next audit found something in it, and nothing said when to stop: a one-hour fix could take three, most of it spent on cases nobody would meet, and every round left more tests behind. Now a finding is weighed by the harm it does, one round of fixes closes the work, and the audit takes its own tests with it when it leaves.

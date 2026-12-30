@@ -1,22 +1,11 @@
-# Vibeflow — Append Snippet
+# Vibeflow block for .github/copilot-instructions.md
 
-> A minimal snippet for an existing `.github/copilot-instructions.md`. Without
-> one, skip this file: Copilot auto-applies
-> `.github/instructions/vibeflow/vibeflow.instructions.md` through that file's
-> `applyTo: '**'` frontmatter.
+> The installer puts the block below in your project's `.github/copilot-instructions.md`. To do it by hand, copy it to the end of that file, with its two markers.
 
 ---
 
-**Append the block below** to your existing `.github/copilot-instructions.md`:
-
-```markdown
 <!-- vibeflow:start -->
-## Vibeflow (Spec-Driven Development)
+## Vibeflow
 
-This repo uses Vibeflow. See `.github/instructions/vibeflow/vibeflow.instructions.md` for the full methodology, guardrails, and available prompts.
-
-Before any non-trivial task, follow: `analyze → discover → gen-spec → prompt-pack → implement → audit`.
-
-Before any task, read `.vibeflow/index.md` and `.vibeflow/conventions.md` (if they exist).
+Before you change code, read `.vibeflow/index.md` and `.vibeflow/rules.md`, if they exist. When to use each Vibeflow command is in `.github/instructions/vibeflow/vibeflow.instructions.md`.
 <!-- vibeflow:end -->
-```

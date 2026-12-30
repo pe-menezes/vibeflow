@@ -1,6 +1,7 @@
 ---
 import type { Locale } from '../i18n/utils';
 import { useTranslations } from '../i18n/utils';
+import InlineCode from './InlineCode.astro';
 
 interface Props {
   lang: Locale;
@@ -84,21 +85,13 @@ const cmdHtml = (cmd: string) =>
           <!-- Nothing focusable inside, so the panel itself takes the focus (ARIA tabs pattern). -->
           <div class="ed-panel" id="ed-panel-desktop" role="tabpanel" aria-labelledby="ed-tab-desktop" tabindex="0" data-gx-painel>
             <ol class="ed-steps">
-              <li>{t.claudeStep1}</li>
-              <li>{t.claudeStep2}</li>
-              <li><code class="ed-steps-highlight">pe-menezes/vibeflow</code></li>
-              <li>{t.claudeStep4}</li>
-              <li>{t.claudeStep5}</li>
+              {[t.claudeStep1, t.claudeStep2, t.claudeStep3].map((step) => <li><span><InlineCode text={step} /></span></li>)}
             </ol>
           </div>
           <div class="ed-panel" id="ed-panel-cli" role="tabpanel" aria-labelledby="ed-tab-cli" data-gx-painel>
             <div class="ed-cmd">
               <code class="ed-cmd-text" set:html={cmdHtml(t.claudeInstall)} />
               <button class="gx-btn gx-btn--p ed-copy" type="button" data-copy={t.claudeInstall} data-copied={t.copied}>{t.copyLabel}</button>
-            </div>
-            <div class="ed-cmd">
-              <code class="ed-cmd-text" set:html={cmdHtml(t.claudeInstall2)} />
-              <button class="gx-btn gx-btn--p ed-copy" type="button" data-copy={t.claudeInstall2} data-copied={t.copied}>{t.copyLabel}</button>
             </div>
           </div>
         </div>
@@ -140,6 +133,7 @@ const cmdHtml = (cmd: string) =>
         </div>
       </li>
     </ul>
+    <p class="ed-note">{t.editionsNote}</p>
   </div>
 </section>
 
@@ -186,6 +180,7 @@ const cmdHtml = (cmd: string) =>
 
   .ed-cmds {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s-2);
     min-width: 0;
   }
@@ -216,6 +211,16 @@ const cmdHtml = (cmd: string) =>
 
   .ed-tabs {
     margin-bottom: var(--s-1);
+  }
+  /* On a narrow phone the two tabs share the width of the row. */
+  @media (max-width: 374px) {
+    .ed-tabs {
+      width: 100%;
+    }
+    .ed-tabs .gx-aba {
+      flex: 1 1 0;
+      padding-inline: 0;
+    }
   }
   /* The design system's keyboard ring, as on its tabs (.gx-aba:focus-visible). */
   .ed-panel:focus-visible {
@@ -253,10 +258,16 @@ const cmdHtml = (cmd: string) =>
     font-family: var(--font-mono);
     font-size: var(--fs-meta);
   }
-  .ed-steps-highlight {
+  .ed-steps :global(code) {
     padding: 1px var(--s-1);
     border-radius: var(--r-1);
     background: var(--bg-alt);
+    white-space: nowrap;
     user-select: all;
+  }
+  .ed-note {
+    margin-top: var(--s-4);
+    color: var(--ink-3);
+    font-size: var(--fs-ui);
   }
 </style>

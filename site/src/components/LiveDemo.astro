@@ -9,16 +9,35 @@ interface Props {
 const { lang } = Astro.props;
 const t = useTranslations(lang);
 
-// The i18n values carry their own markers ("Scope: …", "☐ …", "✓ …"); the sheet shows them as
-// fields and checkboxes, so the markers come off here.
-const unlabel = (s: string) => s.replace(/:\s*$/, '');
-const afterLabel = (s: string) => s.replace(/^[^:]+:\s*/, '');
-const unmark = (s: string) => s.replace(/^[☐✓]\s*/, '');
-
-const vibeflowSays = (label: string) => `${t.demoVibeflow} · ${unlabel(label)}`;
-const plannedChecks = [t.demoR5dod1, t.demoR5dod2, t.demoR5dod3, t.demoR5dod4].map(unmark);
-const verifiedChecks = [t.demoR7dod1, t.demoR7dod2, t.demoR7dod3, t.demoR7dod4];
-const files = [t.demoR6file1, t.demoR6file2, t.demoR6file3];
+// The conversation up to the ok, and what the agent does after it: the spec sits between the two.
+const before = [
+  { label: t.demoYou, said: t.demoR1user },
+  { label: t.demoR2label, text: t.demoR2q1 },
+  { label: t.demoYou, said: t.demoR2user },
+  { label: t.demoR3label, text: t.demoR3text },
+  { label: t.demoYou, said: t.demoR3user },
+];
+const after = [
+  { label: t.demoR4label, text: t.demoR4text },
+  { label: t.demoR5label, text: t.demoR5text },
+  { label: t.demoR7verdict, text: t.demoR7verdictDesc, result: true },
+];
+const talk = [
+  { turns: before, first: 1 },
+  { turns: after, first: before.length + 1 },
+];
+// The turns at which something happens to the spec: it is shown, Nina changes it, the agent tries
+// its examples in the product, and it is ready.
+const PLAN = 4;
+const CHANGE = 5;
+const READY = 8;
+const behaviors = [
+  { text: t.demoRule1, example: t.demoRule1Example, since: PLAN },
+  { text: t.demoRule2, example: t.demoRule2Example, since: PLAN },
+  { text: t.demoRule3, example: t.demoRule3Example, since: PLAN },
+  { text: t.demoRule4, example: t.demoRule4Example, since: CHANGE },
+];
+const wholeRun = 'https://github.com/pe-menezes/vibeflow/tree/main/docs/example';
 ---
 
 <section class="section demo" id="demo">
@@ -30,116 +49,70 @@ const files = [t.demoR6file1, t.demoR6file2, t.demoR6file3];
     </div>
 
     <div class="demo-grid" data-demo>
-      <ol class="demo-talk">
-        <li class="demo-turn demo-turn--you" data-stage="1">
-          <p class="gx-rotulo">{t.demoYou}</p>
-          <p class="demo-said">{t.demoR1user}</p>
-        </li>
-        <li class="demo-turn" data-stage="2">
-          <p class="gx-rotulo">{vibeflowSays(t.demoChallengeLabel)}</p>
-          <ul class="demo-questions">
-            <li>{t.demoR2q1}</li>
-            <li>{t.demoR2q2}</li>
-            <li>{t.demoR2q3}</li>
-          </ul>
-        </li>
-        <li class="demo-turn demo-turn--you" data-stage="2">
-          <p class="gx-rotulo">{t.demoYou}</p>
-          <p class="demo-said">{t.demoR2user}</p>
-        </li>
-        <li class="demo-turn" data-stage="3">
-          <p class="gx-rotulo">{vibeflowSays(t.demoPushbackLabel)}</p>
-          <ul class="demo-questions">
-            <li>{t.demoR3q1}</li>
-            <li>{t.demoR3q2}</li>
-          </ul>
-        </li>
-        <li class="demo-turn demo-turn--you" data-stage="3">
-          <p class="gx-rotulo">{t.demoYou}</p>
-          <p class="demo-said">{t.demoR3user}</p>
-        </li>
-        <li class="demo-turn demo-turn--mark" data-stage="4">
-          <p class="gx-rotulo">{t.demoR4label}</p>
-          <p>{t.demoR4criteria}</p>
-        </li>
-        <li class="demo-turn demo-turn--mark" data-stage="5">
-          <p class="gx-rotulo">{t.demoR5label}</p>
-          <p>{t.demoR5pattern}</p>
-        </li>
-        <li class="demo-turn demo-turn--mark" data-stage="6">
-          <p class="gx-rotulo">{t.demoR6label}</p>
-          <p>{t.demoR6status}</p>
-        </li>
-        <li class="demo-turn demo-turn--mark" data-stage="7">
-          <p class="gx-rotulo">{t.demoR7label} &rarr; {t.demoR7verdict}</p>
-          <ul class="demo-verified">
-            {verifiedChecks.map((check) => <li>{check}</li>)}
-          </ul>
-          <p>{t.demoR7verdictDesc}</p>
-        </li>
-      </ol>
-
-      <aside class="demo-sheet-area" aria-label={t.demoSheetLabel}>
-        <div class="gx-cartao demo-sheet" data-demo-sheet>
-          <p class="gx-rotulo">{t.demoSheetName}</p>
-          <div class="demo-sheet__fields">
-            <div class="gx-ficha" data-since="4">
-              <span class="k">{unlabel(t.demoOutputScope)}</span><span class="v">{afterLabel(t.demoR4scope)}</span>
-            </div>
-            <div class="gx-ficha" data-since="4">
-              <span class="k">{unlabel(t.demoOutputAntiScope)}</span><span class="v">{afterLabel(t.demoR4antiscope)}</span>
-            </div>
-            <div class="gx-ficha" data-since="5">
-              <span class="k">{unlabel(t.demoOutputBudget)}</span><span class="v">{afterLabel(t.demoR5budget)}</span>
-            </div>
-          </div>
-          <ul class="demo-sheet__dod">
-            {plannedChecks.map((check, i) => (
-              <li data-since="5" style={`--i: ${i}`}><i class="demo-box" aria-hidden="true"></i>{check}</li>
+      {talk.map(({ turns, first }, part) => (
+        <Fragment>
+          <ol class="demo-talk" start={first}>
+            {turns.map(({ label, said, text, result }, i) => (
+              <li class="demo-turn" data-stage={first + i}>
+                <p class="gx-rotulo">{label}</p>
+                {said && <p class="demo-said">{said}</p>}
+                {text && <p class="demo-text">{text}</p>}
+                {result && <img class="demo-result" src="/example-flat-expenses.webp" alt={t.demoResultAlt} width="1200" height="912" loading="lazy" decoding="async" />}
+              </li>
             ))}
-          </ul>
-          <ul class="demo-sheet__files" data-since="6">
-            {files.map((file) => <li><code>{file}</code></li>)}
-          </ul>
-          <p class="demo-sheet__verdict" data-since="7">
-            <span class="gx-chip gx-chip--marcado">{t.demoR7verdict}</span><span>{unmark(t.demoR7patterns)}</span>
-          </p>
-        </div>
-      </aside>
+          </ol>
+          {part === 0 && (
+            <aside class="demo-sheet-area" aria-label={t.demoSheetLabel}>
+              <div class="gx-cartao demo-sheet" data-demo-sheet>
+                <p class="gx-rotulo">{t.demoSheetName}</p>
+                <ul class="demo-sheet__rules">
+                  {behaviors.map(({ text, example, since }, i) => (
+                    <li data-since={since} style={`--i: ${i}`}>
+                      <i class="demo-box" aria-hidden="true"></i>
+                      <span>{text} <small>{example}</small></span>
+                    </li>
+                  ))}
+                </ul>
+                <div class="gx-ficha" data-since={PLAN}>
+                  <span class="k">{t.demoOutputAntiScope}</span><span class="v">{t.demoR4antiscope}</span>
+                </div>
+                <p class="demo-sheet__verdict" data-since={READY}>
+                  <span class="gx-chip gx-chip--marcado">{t.demoR7verdict}</span><span>{t.demoSheetCount}</span>
+                </p>
+              </div>
+            </aside>
+          )}
+        </Fragment>
+      ))}
     </div>
+
+    <p class="demo-more"><a class="gx-link" href={wholeRun} target="_blank" rel="noopener">{t.demoMore}</a></p>
   </div>
 </section>
 
 <script>
-  import { demoStage, lastStage } from '../lib/demo.js';
+  import { demoStage } from '../lib/demo.js';
 
   // The sheet fills in as the conversation passes. It is an accent: without this script, on narrow
   // screens or with reduced motion, the sheet is complete from the start. While live, what has not
   // arrived yet is dimmed and still readable.
   const live = matchMedia('(min-width: 980px) and (prefers-reduced-motion: no-preference)');
+  // The boxes are ticked at the turn in which the agent uses the product.
+  const TRIED = 6;
 
   document.querySelectorAll<HTMLElement>('[data-demo]').forEach((demo) => {
     const sheet = demo.querySelector<HTMLElement>('[data-demo-sheet]');
     if (!sheet) return;
     const turns = [...demo.querySelectorAll<HTMLElement>('.demo-turn[data-stage]')];
     const items = [...sheet.querySelectorAll<HTMLElement>('[data-since]')];
-    const checks = [...sheet.querySelectorAll<HTMLElement>('.demo-sheet__dod li')];
-    const stages = turns.map((turn) => Number(turn.dataset.stage));
-    const last = lastStage(stages.map((stage) => ({ top: 0, stage })));
 
     const update = () => {
-      if (!live.matches) {
-        delete sheet.dataset.live;
-        for (const item of items) delete item.dataset.arrived;
-        for (const check of checks) delete check.dataset.checked;
-        return;
-      }
-      const marks = turns.map((turn, i) => ({ top: turn.getBoundingClientRect().top, stage: stages[i] }));
+      sheet.toggleAttribute('data-live', live.matches);
+      if (!live.matches) return;
+      const marks = turns.map((turn) => ({ top: turn.getBoundingClientRect().top, stage: Number(turn.dataset.stage) }));
       const stage = demoStage(marks, { bottom: demo.getBoundingClientRect().bottom, viewport: innerHeight });
-      sheet.dataset.live = '';
-      sheet.dataset.stage = String(stage);
       for (const item of items) item.dataset.arrived = String(Number(item.dataset.since) <= stage);
-      for (const check of checks) check.dataset.checked = String(stage >= last);
+      sheet.toggleAttribute('data-tried', stage >= TRIED);
     };
 
     addEventListener('scroll', update, { passive: true });
@@ -159,7 +132,7 @@ const files = [t.demoR6file1, t.demoR6file2, t.demoR6file3];
 
   .demo-grid {
     display: grid;
-    gap: var(--s-7);
+    gap: var(--s-6);
     margin-top: var(--s-2);
   }
   .demo-talk {
@@ -179,39 +152,35 @@ const files = [t.demoR6file1, t.demoR6file2, t.demoR6file3];
     font-style: italic;
     letter-spacing: -0.015em;
     line-height: 1.18;
-    text-wrap: balance;
+    text-wrap: pretty;
   }
-  .demo-questions,
-  .demo-verified {
-    display: grid;
-    gap: var(--s-2);
-    padding: 0;
-    list-style: none;
-    color: var(--ink-2);
-    font-size: var(--fs-body);
-  }
-  .demo-questions li {
+  .demo-text {
     padding-left: var(--s-4);
     border-left: 2px solid var(--accent-edge);
-  }
-  .demo-turn--mark {
-    padding-top: var(--s-4);
-    border-top: 1px solid var(--rule-soft);
-  }
-  .demo-turn--mark p:not(.gx-rotulo) {
     color: var(--ink-2);
     font-size: var(--fs-body);
   }
+  /* The finished page, as the run delivered it. */
+  .demo-result {
+    width: 100%;
+    height: auto;
+    margin-top: var(--s-3);
+    border-radius: var(--r-3);
+    box-shadow: var(--e-2);
+  }
+  .demo-more {
+    margin-top: var(--s-6);
+  }
 
-  /* The sheet. At rest it is ready: fields in full ink, boxes ticked, verdict lit. */
+  /* The sheet. At rest it is ready: text in full ink, boxes ticked, verdict lit. */
   .demo-sheet {
     display: grid;
     gap: var(--s-4);
     padding: clamp(18px, 2.4vw, 30px);
     box-shadow: var(--e-2);
   }
-  .demo-sheet__fields {
-    display: grid;
+  .demo-sheet .gx-ficha .k {
+    white-space: nowrap;
   }
   .demo-sheet .gx-ficha .v {
     max-width: 30ch;
@@ -219,20 +188,24 @@ const files = [t.demoR6file1, t.demoR6file2, t.demoR6file3];
     font-size: var(--fs-ui);
     text-align: right;
   }
-  .demo-sheet__dod,
-  .demo-sheet__files {
+  .demo-sheet__rules {
     display: grid;
+    gap: var(--s-4);
     padding: 0;
     list-style: none;
-  }
-  .demo-sheet__dod {
-    gap: var(--s-2);
     font-size: var(--fs-body);
+    line-height: 1.4;
   }
-  .demo-sheet__dod li {
+  .demo-sheet__rules li {
     display: flex;
     align-items: baseline;
-    gap: var(--s-2);
+    gap: var(--s-3);
+  }
+  .demo-sheet__rules small {
+    display: block;
+    margin-top: var(--s-1);
+    color: var(--ink-3);
+    font-size: var(--fs-ui);
   }
   .demo-box {
     position: relative;
@@ -259,11 +232,6 @@ const files = [t.demoR6file1, t.demoR6file2, t.demoR6file3];
     transform: rotate(45deg) scale(1);
     transition: transform var(--d-3) var(--ease-spring) calc(var(--i, 0) * var(--d-step));
   }
-  .demo-sheet__files {
-    gap: var(--s-1);
-    color: var(--ink-3);
-    font-size: var(--fs-meta);
-  }
   .demo-sheet__verdict {
     display: flex;
     flex-wrap: wrap;
@@ -276,7 +244,7 @@ const files = [t.demoR6file1, t.demoR6file2, t.demoR6file3];
   }
 
   /* While the script drives the sheet, what has not arrived is dimmed (still readable) and the
-     boxes stay empty until the audit. Dimming is by opacity and never by colour: a fixed dim ink
+     boxes stay empty until the examples are tried. Dimming is by opacity and never by colour: a fixed dim ink
      reads stronger than the arrived ink on the dark card, while opacity weakens every ink alike in
      both themes. */
   .demo-sheet [data-since] {
@@ -291,23 +259,42 @@ const files = [t.demoR6file1, t.demoR6file2, t.demoR6file3];
     background: transparent;
     color: var(--ink-3);
   }
-  .demo-sheet[data-live] li:not([data-checked="true"]) .demo-box {
+  .demo-sheet[data-live]:not([data-tried]) .demo-box {
     border-color: var(--rule-control);
     background: transparent;
   }
-  .demo-sheet[data-live] li:not([data-checked="true"]) .demo-box::after {
+  .demo-sheet[data-live]:not([data-tried]) .demo-box::after {
     transform: rotate(45deg) scale(0);
   }
 
+  /* In one column the spec comes right after the ok, before anything is built: no box is ticked yet
+     and there is no verdict. */
+  @media (max-width: 979px) {
+    .demo-box {
+      border-color: var(--rule-control);
+      background: transparent;
+    }
+    .demo-box::after {
+      content: none;
+    }
+    .demo-sheet__verdict .gx-chip {
+      display: none;
+    }
+  }
+  /* Side by side: the conversation on the left, and the spec beside all of it. */
   @media (min-width: 980px) {
     .demo-grid {
       grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
-      gap: var(--s-8);
+      column-gap: var(--s-8);
       align-items: start;
+    }
+    .demo-talk {
+      grid-column: 1;
     }
     .demo-sheet-area {
       position: sticky;
       top: var(--s-7);
+      grid-area: 1 / 2 / span 2;
     }
   }
 </style>

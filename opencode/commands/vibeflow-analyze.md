@@ -1,5 +1,5 @@
 ---
-description: 'Deep-analyzes the codebase to discover patterns, conventions, and architecture. Builds .vibeflow/ knowledge base. With --rules, writes what one area of the product already does into the rule book.'
+description: "Reads an existing codebase and writes one page about how to work in it. Use before the first change in a project with little or no documentation, after a change that moved a lot of code, or when the person wants one area mapped."
 ---
 
 Load the `analyze` skill with your skill tool and follow it, with these arguments: $ARGUMENTS

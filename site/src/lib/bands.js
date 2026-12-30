@@ -1,5 +1,5 @@
 // The bands: the thick bands of the logo. In the hero they come in waving from the left edge of the
-// screen, calm down, and each one ends as a row of the spec, with its text inside. The pipeline
+// screen, calm down, and each one ends as a row, with its text inside. The pipeline
 // scene starts with a window onto them: its edges cut the waves, as the letters of the logo do, and
 // the scroll brings them into line.
 //
