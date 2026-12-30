@@ -1,34 +1,15 @@
-## Summary
+## What changes for whoever uses Vibeflow
 
-<!-- What does this PR do? Keep it brief. -->
+<!-- One or two sentences that can go to the changelog. "Nothing" is a good answer too. -->
 
-## Related issue
+## How you know it works
 
-<!-- Link to the issue this PR addresses. E.g.: Closes #123 -->
+<!-- For a command: the task you asked for and what came out, before and after. For the installer or the site: what you ran and what you saw. -->
 
-## Changes
+## Before you send it
 
-<!-- List the main changes. -->
+- [ ] `node --test "test/**/*.test.mjs"` passes
+- [ ] If a command changed, `node scripts/editions.mjs` wrote the copies
+- [ ] If someone will notice the change, the document that talks about it says so
 
--
-
-## Editions affected
-
-<!-- Check all that apply -->
-
-- [ ] Copilot (`copilot/`)
-- [ ] Cursor (`cursor/`)
-- [ ] OpenCode (`opencode/`)
-- [ ] Universal plugin — Codex + Claude + Hermes (`plugins/vibeflow/`)
-- [ ] Codex marketplace (`.agents/plugins/`)
-- [ ] Claude marketplace (`.claude-plugin/`)
-- [ ] CLI (`cli/`)
-- [ ] Site (`site/`)
-- [ ] Docs (README, MANUAL, CHANGELOG)
-
-## Checklist
-
-- [ ] Changes applied to all affected editions (if methodology change)
-- [ ] Tested manually in the relevant agent/editor
-- [ ] CHANGELOG.md updated (if user-facing change)
-- [ ] No breaking changes (or documented in summary)
+<!-- If there is an issue: Closes #123 -->

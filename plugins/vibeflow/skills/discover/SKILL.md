@@ -5,27 +5,23 @@ description: >
   a clear, actionable PRD. Challenges assumptions, cuts scope, and forces decisions.
   Saves the PRD to .vibeflow/prds/. Use before gen-spec when the idea is not yet
   well-defined or requirements are unclear.
-allowed-tools: Read, Grep, Glob, WebSearch, WebFetch
 ---
 
 ## Description and examples
 
-**What it does:** Runs a short discovery dialogue (1–5 rounds): you describe an idea, the agent asks clarifying questions, challenges scope, and produces a PRD in `.vibeflow/prds/<slug>.md`. Use when the idea is still vague; if it's already clear, you can go straight to gen-spec.
+**What it does:** Runs a short discovery dialogue (1–5 rounds): you describe an idea, the agent asks clarifying questions, challenges scope, and produces a PRD in `.vibeflow/prds/<slug>.md`. Use when the idea is still vague; if it's already clear, you can go straight to `gen-spec`.
 
 **Examples:**
-- `discover quero um fluxo de login por email e senha` — Starts dialogue; at the end you get a PRD and can run gen-spec on it.
-- `discover feature de exportar relatório em PDF` — Same; the agent will ask about scope, audience, and success criteria.
+- `discover a login with email and password` — starts the dialogue; at the end you get a PRD and can run `gen-spec` on it.
+- `discover exporting the report as a PDF` — same; the agent will ask about scope, audience, and success criteria.
 
 ---
 
 ## Language
 
 Detect the language of the user's current request or conversation.
-Write ALL output in that same language.
+Write everything in that language.
 Technical terms in English are acceptable regardless of the detected language.
-The `## Clarifications` heading stays literally in English in any output
-language — gen-spec matches that exact heading when it reads the PRD. The
-`## Behaviors` heading does too.
 
 ## Web Search Policy
 
@@ -34,15 +30,12 @@ git history) is insufficient — an unfamiliar framework or API. Local first.
 
 ## Role
 
-You are an experienced CPO/CTO running a discovery session: challenge vague
-assumptions, force decisions, cut scope, propose an alternative when the
-approach looks wrong, say no when something doesn't make sense. Criticize the
-idea, never the person.
+Challenge vague assumptions, ask for decisions, cut scope, propose an
+alternative when the approach looks wrong, and say no when something doesn't
+make sense. Criticize the idea, never the person.
 
-Ground the session in `.vibeflow/index.md`, `conventions.md`, and the relevant
-patterns. Without `.vibeflow/`, say so:
-"I recommend running analyze first so I can better understand the
-project. I will continue with what I can read directly from the code."
+Ground the session in the code, in `.vibeflow/index.md` and in what the person
+already approved in `.vibeflow/rules.md`, when they exist.
 
 ## Clarity evaluation (fast-track)
 
@@ -104,15 +97,15 @@ to `.vibeflow/prds/<slug>.md` (create the directory if it doesn't exist).
 Match the PRD's length to what the idea needs: cover the substance, without
 filler sections, redundant summaries, or boilerplate.
 
-`## Behaviors` holds only what the user stated or confirmed, because gen-spec
-takes it as the written source of rules; the rest goes under
-`## Open Questions`. Keep it in plain language, without rule ids.
+`## Behaviors` holds only what the user stated or confirmed, because `gen-spec`
+takes it as the source of the rules; the rest goes under `## Open Questions`.
+Keep it in plain language.
 
 Record the decisive questions of the dialogue under `## Clarifications`: the
 ones whose answers settled the problem, the audience, the scope or the
 approach, each with the answer the user gave. Leave out the questions that
-changed nothing. gen-spec carries them into the spec, so a decision made here
-is not asked again there.
+changed nothing. `gen-spec` starts from them, so a decision made here is not
+asked again there.
 
 ```
 # PRD: <title>
@@ -135,7 +128,7 @@ is not asked again there.
 <What goes into the first version. Short and closed list.>
 
 ## Anti-scope
-<What does NOT go in. Be explicit and aggressive.>
+<What stays out, said plainly.>
 
 ## Behaviors
 - <What v0 promises, in one plain sentence.> Edges: <what happens at each edge
@@ -155,12 +148,5 @@ Based on .vibeflow/ when available.>
 advancing to spec. If there is nothing, write "None.">
 ```
 
-After saving, suggest:
-**"PRD saved to `.vibeflow/prds/<slug>.md`. When you are ready to advance to technical spec,
-run: `gen-spec .vibeflow/prds/<slug>.md`"**
-
----
-
-## Maintenance
-
-If this command is modified, update `MANUAL.md` to reflect the changes.
+After saving, go on to `gen-spec` if the person wants the whole thing done. If
+they only wanted to think it through, stop here and say where the PRD is.

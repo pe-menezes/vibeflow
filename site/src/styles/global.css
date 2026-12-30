@@ -163,16 +163,6 @@ code {
   padding: var(--section-gap) 0;
 }
 
-.section-label {
-  margin-bottom: var(--s-3);
-  color: var(--accent-text);
-  font-family: var(--font-mono);
-  font-size: var(--fs-label);
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
 .section-title {
   max-width: 18ch;
   margin-bottom: var(--s-3);
@@ -190,40 +180,6 @@ code {
   color: var(--ink-3);
   font-size: var(--fs-lede);
   line-height: 1.45;
-}
-
-/* === Buttons still used by the sections not migrated yet === */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--ctl-m);
-  padding: 0 var(--s-5);
-  border: 1px solid transparent;
-  border-radius: var(--r-full);
-  font-size: var(--fs-ui);
-  font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color var(--d-2) var(--ease-out), border-color var(--d-2) var(--ease-out), color var(--d-2) var(--ease-out);
-}
-
-.btn-dark {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-.btn-dark:hover {
-  background: var(--accent-edge);
-  color: var(--accent-ink);
-}
-
-.btn-light {
-  border-color: var(--rule-soft);
-  background: var(--bg);
-  color: var(--ink);
-}
-.btn-light:hover {
-  border-color: var(--accent);
-  color: var(--accent-text);
 }
 
 /* === Entrance ===

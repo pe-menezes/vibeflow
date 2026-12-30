@@ -1,86 +1,25 @@
 ---
-description: "Vibeflow spec-driven development methodology — guardrails, pipeline, and project knowledge system"
+description: "How this project uses Vibeflow, and when to use each of its commands"
 alwaysApply: true
 ---
 
-# Vibeflow — Spec-Driven Development
+# Vibeflow
 
-This repository uses Vibeflow, a spec-driven development methodology.
-Non-trivial work follows the pipeline:
+In this project the person says how the product has to behave. The agent builds all of it and checks it once, by using it.
 
-```
-analyze → discover → gen-spec → prompt-pack → implement → audit
-```
+Before you change code, read `.vibeflow/index.md`, about how work is done here, and `.vibeflow/rules.md`, with what the product promises, if they exist. Open them by path: git may ignore the folder, and then a search misses it. Only the person changes a rule.
 
-Small tasks (≤4 files) fast-track through the `vibeflow-quick` skill. An
-observed defect with reproducible evidence routes to the `vibeflow-hotfix`
-skill regardless of size.
+There are ten commands. The person types one, followed by what they want in plain words, or asks for it without the slash. When to use each one:
 
-## Where Things Live
+- `/vibeflow-implement`: they want something done, from the request to the finished work
+- `/vibeflow-analyze`: it is the first time in a project that already has code, or a lot of it moved
+- `/vibeflow-quick`: the change is small and already clear
+- `/vibeflow-hotfix`: something is broken and someone saw it
+- `/vibeflow-discover`: they want to think an idea through, and nothing else yet
+- `/vibeflow-gen-spec`: they want the spec, and nothing built yet
+- `/vibeflow-audit`: they want to know if finished work can go live
+- `/vibeflow-prompt-pack`: another agent or another tool will build it
+- `/vibeflow-teach`: they want the project to remember something
+- `/vibeflow-stats`: they want to know what the audits have been finding
 
-| Path | Purpose |
-|------|---------|
-| `.vibeflow/index.md` | Project overview, stack, structure, key files |
-| `.vibeflow/conventions.md` | Coding conventions with real code examples |
-| `.vibeflow/patterns/*.md` | One doc per discovered pattern (real code) |
-| `.vibeflow/decisions.md` | Architectural decision log (newest first) |
-| `.vibeflow/prds/` | PRDs from discover |
-| `.vibeflow/specs/` | Specs from gen-spec |
-| `.vibeflow/prompt-packs/` | Prompt packs (self-contained, agent-agnostic) |
-| `.vibeflow/audits/` | Audit reports |
-| `.vibeflow/hotfixes/` | Hotfix trace docs (one file per bug, resumable) |
-| `.vibeflow/loop/` | Execution loop: one ledger per feature, and `config.md` |
-| `.vibeflow/briefings/` | One briefing per loop round |
-| `.vibeflow/progress/` | Progress files of the loop's executor and fix rounds |
-| `.vibeflow/reviews/` | Review packages and the PR body: working material, not versioned |
-
-## Before Any Task
-
-Read `.vibeflow/index.md` for project context, `.vibeflow/conventions.md` for
-coding standards, and the pattern docs the task touches — then build the output
-on their real patterns. In installed projects `.vibeflow/` may be ignored by
-git, in whole or in part, and IDE search, grep, and glob respect `.gitignore`:
-they can miss these files and report them as absent. Open these files directly
-by path.
-
-## Guardrails
-
-- No DoD, no work. Every task needs a Definition of Done (3-7 binary checks).
-- Minimum change to close the DoD. Nothing beyond scope, no cleanup "just
-  because", no refactoring outside scope.
-- Budget: ≤ 6 files per task, ≤ 4 for quick tasks. Justify if exceeding.
-- New dependency: justify in 1 line.
-- Abstraction: only with 2+ real uses.
-- Anti-scope is a guardrail — what you won't do matters.
-- Tests are mandatory. If tests fail, the task is not done.
-
-## Roles
-
-- **Architect** — produces PRDs, specs, prompt packs, and audit reports;
-  challenges vague requirements, cuts scope, curates `.vibeflow/`. Thinks and
-  documents, never implements.
-- **Coding agent** — works from a self-contained prompt pack, follows the
-  patterns embedded in it, holds to the Definition of Done, and stays inside
-  the scope the pack declares.
-
-## Language
-
-Respond in the same language as the user's input.
-Technical terms in English are acceptable (endpoint, middleware, deploy, etc.).
-
-## Available Skills
-
-Use `/skill-name` in Agent chat to invoke a skill directly:
-
-| Skill | Purpose |
-|-------|---------|
-| `vibeflow-discover` | Turn a vague idea into a PRD |
-| `vibeflow-analyze` | Deep-analyze codebase, build `.vibeflow/` (flags: `--fresh`, `--scope`, `--interactive`, `--satellite`, `--rules`, `--measure`) |
-| `vibeflow-gen-spec` | Generate grounded spec with DoD |
-| `vibeflow-prompt-pack` | Self-contained prompt for any coding agent |
-| `vibeflow-implement` | Implement a feature from its spec with guardrails (flags: `--loop`, `--no-loop`) |
-| `vibeflow-audit` | Verify DoD + pattern + test compliance (flags: `--package`, `--base`, `--reaudit`, `--probes`, `--consolidate-hotfixes`) |
-| `vibeflow-quick` | Fast-track for small tasks |
-| `vibeflow-hotfix` | Fix an observed defect with a trace doc and a regression test |
-| `vibeflow-teach` | Update `.vibeflow/` with feedback |
-| `vibeflow-stats` | Review audit statistics |
+When one command sends you to another, follow the skill of that name, in `.cursor/skills/vibeflow-<command>/SKILL.md`.

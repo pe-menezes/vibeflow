@@ -9,8 +9,8 @@
 // or nothing, so a failure on the way, in the making or in the copying, leaves site/public/ and the
 // manifest as they were. A destination that is a symbolic link stops it before anything is written,
 // with one line that names it.
-// test/site-assets.test.mjs checks the files against the manifest and the manifest against today's
-// sources, so a change to the hero copy, the mark or a colour token fails the suite until the
+// The build (scripts/check-site.mjs) compares the files with the manifest and the manifest with the
+// sources of today, so a change to the hero copy, the mark or a colour token stops it until the
 // assets are generated again.
 //
 // Nothing is invented here: the copy comes from src/i18n/en.ts (the keys of the hero), the
@@ -29,6 +29,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { heroRows } from '../src/lib/hero-rows.js';
 
 const SITE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -71,7 +72,7 @@ export function readMark(svg) {
 }
 
 // The copy of the share image, from the strings of the hero: the title with the term
-// "spec-driven" and the rows the bands end as, each with the command it comes from.
+// "spec-driven" and the rows the bands end as.
 export function heroContent(t) {
   const titleLines = t.heroTitle.split('\n').map((line) => {
     const found = /spec-driven/i.exec(line);
@@ -79,15 +80,7 @@ export function heroContent(t) {
       ? { before: line.slice(0, found.index), term: found[0], after: line.slice(found.index + found[0].length) }
       : { before: line, term: '', after: '' };
   });
-  const stepItems = (desc) => desc.replace(/^✓\s*/, '').split(' · ');
-  return {
-    titleLines,
-    rows: [
-      ...stepItems(t.heroQuickStart2Desc).map((text) => ({ text, step: t.step2Title })),
-      ...stepItems(t.heroQuickStart3Desc).slice(0, 2).map((text) => ({ text, step: t.step3Title })),
-      { text: t.heroQuickStart4Desc.split('.')[0], step: t.step4Title },
-    ],
-  };
+  return { titleLines, rows: heroRows(t) };
 }
 
 // The light theme with the violet accent, by role.
@@ -292,16 +285,19 @@ export function chromeVersion(chrome, { timeout = 30000 } = {}) {
   }
 }
 
-// One screenshot, taken in the work folder. A Chrome that fails, does not finish within `timeout`
-// milliseconds (it is then killed) or writes no PNG of the right size is an error of one line.
+// One screenshot, taken in the work folder. It has a profile of its own, because a Chrome that opens
+// the one of another still closing never finishes, and it does not use the GPU, which makes Chrome
+// wait for the screen when the screen of the machine is off. A Chrome that fails, does not finish
+// within `timeout` milliseconds (it is then killed) or writes no PNG of the right size is an error
+// of one line.
 export function screenshot(chrome, work, html, name, { width, height, transparent }, { timeout = 120000 } = {}) {
   const page = join(work, `${name}.html`);
   const out = join(work, `${name}.png`);
   writeFileSync(page, html);
   try {
     execFileSync(chrome, [
-      '--headless=new', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--force-prefers-reduced-motion',
-      `--user-data-dir=${join(work, 'profile')}`, '--force-device-scale-factor=1',
+      '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--force-prefers-reduced-motion',
+      `--user-data-dir=${join(work, `${name}-profile`)}`, '--force-device-scale-factor=1',
       `--window-size=${width},${height}`, ...(transparent ? ['--default-background-color=00000000'] : []),
       '--virtual-time-budget=4000', `--screenshot=${out}`, pathToFileURL(page).href,
     ], { stdio: 'ignore', timeout, killSignal: 'SIGKILL' });

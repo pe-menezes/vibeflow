@@ -1,1 +1,1 @@
-Tasks need an optional due date. It is a calendar day, written like 2026-03-10. A day that does not exist, such as 2026-02-30, has to be refused, and nothing is saved in that case.
+I share a flat with Theo and Mia. We take turns paying for things, and nobody remembers who owes what. I want a page where we write down who paid for what, and it tells us how to settle up.

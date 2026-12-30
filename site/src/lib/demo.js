@@ -2,7 +2,7 @@
 // on screen. The sheet is an accent: the page is complete without this module, and the component
 // only calls it on wide screens with motion allowed.
 //
-// Contract (test/site-demo.test.mjs proves it by property):
+// Contract (tested in test/site-scroll.test.mjs):
 // * a mark counts once its top passes DEMO_LINE of the viewport height;
 // * the stage is the highest stage among the marks that passed, FIRST_STAGE when none did;
 // * once the end of the section is on screen, the stage is the last one;

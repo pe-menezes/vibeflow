@@ -1,7 +1,7 @@
 {
   "name": "vibeflow",
-  "version": "1.32.0",
-  "description": "Spec-driven development for AI agents. Analyze real project patterns, define binary completion criteria, implement within explicit guardrails, and audit the result.",
+  "version": "2.0.0",
+  "description": "Spec-driven development for AI agents. You say how the product has to behave. The agent builds all of it and checks it once, by using it.",
   "author": {
     "name": "Pedro Menezes",
     "url": "https://github.com/pe-menezes"
@@ -13,16 +13,16 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Vibeflow",
-    "shortDescription": "Spec-driven development grounded in your codebase.",
-    "longDescription": "Turn an idea into a grounded PRD and technical spec, implement it with scope and budget guardrails, then audit the result against binary completion criteria and real project patterns.",
+    "shortDescription": "Say how it has to behave. The agent builds it and checks it.",
+    "longDescription": "Say what you want. The agent asks what is missing, writes how the product has to behave, with a real example for each rule, and waits for your ok. Then it builds all of it, uses what it built and has a fresh agent read the change once. What would hurt someone who uses it gets fixed.",
     "developerName": "Pedro Menezes",
     "category": "Productivity",
     "capabilities": ["Interactive", "Read", "Write"],
     "websiteURL": "https://vibeflow.run",
     "defaultPrompt": [
-      "Analyze this project and build its Vibeflow knowledge base.",
-      "Turn this feature idea into a grounded technical spec.",
-      "Audit this implementation against its Vibeflow spec."
+      "Analyze this project with Vibeflow.",
+      "Use Vibeflow to implement this feature, from the request to the finished work.",
+      "Audit this work with Vibeflow and tell me if it can go live."
     ],
     "brandColor": "#8A2BE2"
   }

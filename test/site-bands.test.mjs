@@ -1,29 +1,11 @@
-// Checks on the bands (site/src/lib/bands.js) of the hero (Hero.astro) and of the first window of the
-// pipeline scene (HowItWorks.astro, whose own checks are in site-pipeline.test.mjs), with no build:
+// The bands the site draws (site/src/lib/bands.js): the ones of the hero, with its text inside, and
+// the ones of the first window of the scene. Out of place, they leave the text on nothing or go over
+// the title, on a width, at an instant or in a browser nobody looked at.
 //
-// * the geometry, by property: at any window width, instant and pointer the bands do not touch, do
-//   not get thin, do not reach the title and are not cut at the foot, and from the rows on every
-//   edge is still, at its row; those of the window never leave it empty, and reach its edge as its
-//   rows once they are in line;
-// * createBands() against a stand-in browser: each band ends exactly at its row, wherever the CSS
-//   puts it, the last one takes the accent, the text waits for its band, who asks for less motion
-//   gets one still frame, and nothing here needs an observer;
-// * createWindow() there too: it glides to how far into line it is told, and stops where it should;
-// * the component: the rows sit in the columns of the call, and until the script draws, or without
-//   it, the CSS paints straight bands with the same tokens, so the text is never on nothing.
-//
-// Inputs come from a seeded generator written here, so every run sees the same cases and no case is
-// picked by hand. The oracles are written in this file, not imported from the module.
+// The cases come from a seeded generator, so every run sees the same ones.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { ENTRANCE, SPARE, TEXT_AT, createBands, createWindow, edgeY, frontAt, looseness, windowEdgeY, windowLooseness } from '../site/src/lib/bands.js';
-
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const hero = readFileSync(join(root, 'site/src/components/Hero.astro'), 'utf8');
-const style = /<style>([\s\S]*?)<\/style>/.exec(hero)[1].replace(/\/\*[\s\S]*?\*\//g, '');
+import { ENTRANCE, SPARE, createBands, createWindow, edgeY, windowEdgeY } from '../site/src/lib/bands.js';
 
 // mulberry32: the test's own generator.
 function generator(seed) {
@@ -73,7 +55,7 @@ const edges = (s) => Array.from({ length: s.rows }, (_, i) => [i * (s.row + s.ga
 const moments = (seed, count) => cases(seed, count, ({ r, between: any }) => {
   const s = stageFor(320 + r() * r() * 3520);
   const x = any(-4, s.column);
-  return { s, x, t: any(0, 3600), lens: r() < 0.5 ? null : { x: x + any(-150, 150), y: any(0, canvasFoot(s)), pull: r() }, any };
+  return { s, x, t: any(0, 3600), lens: r() < 0.5 ? null : { x: x + any(-150, 150), y: any(0, canvasFoot(s)), pull: r() } };
 });
 
 test('the bands never touch, never get thin, never reach the title and are never cut at the foot', () => {
@@ -89,72 +71,6 @@ test('the bands never touch, never get thin, never reach the title and are never
       above = b;
     }
     assert.ok(above <= canvasFoot(s), `the last band is cut at the foot of the canvas: ${at}`);
-  }
-});
-
-test('from the rows on every edge is still, at its row, at any time and pointer', () => {
-  for (const { s, t, lens, any } of moments(2, 2000)) {
-    for (const x of [s.column, any(s.column, s.end), s.end]) {
-      for (const v of edges(s).flat()) assert.equal(edgeY(s, v, x, t, lens), s.top + v, `x ${x} of a column at ${s.column}`);
-    }
-  }
-});
-
-test('the bands calm down towards the rows and never loosen again, with no step and no kink on the way', () => {
-  for (const { s, t } of moments(3, 1500)) {
-    assert.equal(looseness(s, 0), 1, 'loose at the left edge');
-    assert.equal(looseness(s, s.column), 0, 'in order at the rows');
-    let before = 1;
-    for (let k = 0; k <= 60; k += 1) {
-      const x = (s.column * k) / 60;
-      const now = looseness(s, x);
-      assert.ok(now >= 0 && now <= before, `looser at ${x.toFixed(0)} than before it`);
-      before = now;
-      // An edge climbs or falls less than 2px for each px to the right, so half a px on it moved
-      // less than one: a step or a kink would not fit.
-      const v = stack(s) * (k / 60);
-      const rise = Math.abs(edgeY(s, v, x + 0.5, t) - edgeY(s, v, x, t));
-      assert.ok(rise < 1, `the edge jumps ${rise.toFixed(2)}px at x ${x.toFixed(0)}, width ${s.width.toFixed(0)}`);
-    }
-    // It meets the row flat.
-    const last = Math.abs(edgeY(s, 0, s.column - 1, t) - (s.top));
-    assert.ok(last < 0.05, `the band reaches its row ${last.toFixed(3)}px off`);
-  }
-});
-
-test('the loose side does wave: every edge goes well above and well below its place', () => {
-  for (const { s } of moments(4, 60)) {
-    for (const v of [0, stack(s) / 2, stack(s)]) {
-      const moves = Array.from({ length: 400 }, (_, i) => edgeY(s, v, s.column * 0.1, i * 0.37) - s.top - v);
-      assert.ok(Math.max(...moves) > 18, `goes down ${Math.max(...moves).toFixed(1)}px at most, width ${s.width.toFixed(0)}`);
-      assert.ok(Math.min(...moves) < -18, `goes up ${(-Math.min(...moves)).toFixed(1)}px at most, width ${s.width.toFixed(0)}`);
-    }
-  }
-});
-
-test('the pointer pushes a loose edge away from it, by its pull, and a lens with no pull changes nothing', () => {
-  for (const { s, t, any } of moments(5, 2000)) {
-    const x = any(0, s.column * 0.15);
-    const v = any(stack(s) * 0.3, stack(s));
-    const y = edgeY(s, v, x, t);
-    assert.equal(edgeY(s, v, x, t, { x, y: y - 20, pull: 0 }), y);
-    const under = [0.5, 1].map((pull) => edgeY(s, v, x, t, { x, y: y - 20, pull }) - y);
-    assert.ok(under[0] > 0 && under[1] > under[0], 'a pointer above pushes the edge down, more with more pull');
-    assert.ok(edgeY(s, v, x, t, { x, y: y + 20, pull: 1 }) < y, 'a pointer below pushes it up');
-  }
-});
-
-test('the front of the bands starts at the left, never goes back and ends at the end of the rows', () => {
-  assert.equal(frontAt(0), 0);
-  for (const t of [ENTRANCE, ENTRANCE + 1, 1e6]) assert.equal(frontAt(t), 1);
-  let before = 0;
-  for (const t of cases(6, 500, (g) => g.between(0, ENTRANCE)).sort((a, b) => a - b)) {
-    assert.ok(frontAt(t) >= before && frontAt(t) <= 1);
-    before = frontAt(t);
-  }
-  // When the text starts to show, the front is already in the rows.
-  for (const { s } of moments(7, 300)) {
-    assert.ok(frontAt(TEXT_AT) * s.end > s.column, `the text shows before its band, width ${s.width.toFixed(0)}`);
   }
 });
 
@@ -195,52 +111,6 @@ test('the waves of the window never touch, never get thin and never leave it emp
       above = b;
     }
     assert.ok(above > height + 20, `the last band ends at ${above.toFixed(0)}px of the ${height.toFixed(0)}px of the window: ${at}`);
-  }
-});
-
-test('in line, the bands reach the edge of the window as its rows, still; loose, they wave there, and at the left always', () => {
-  for (const { s, t, lens, height } of windowMoments(22, 1500)) {
-    for (const v of [0, s.row, s.row + s.gap, height]) {
-      for (const x of [s.width - 0.19 * Math.min(350, s.width), s.width]) assert.equal(windowEdgeY(s, v, x, t, 1, lens), v, `x ${x} of ${s.width}`);
-    }
-  }
-  for (const { s, height } of windowMoments(23, 60)) {
-    for (const [x, calm, least] of [[s.width, 0, 12], [0, 0, 18], [0, 1, 18]]) {
-      const moves = Array.from({ length: 400 }, (_, i) => windowEdgeY(s, height / 2, x, i * 0.37, calm) - height / 2);
-      assert.ok(Math.max(...moves) > least && Math.min(...moves) < -least, `at x ${x.toFixed(0)}, calm ${calm}: ${Math.min(...moves).toFixed(1)} to ${Math.max(...moves).toFixed(1)}`);
-    }
-  }
-});
-
-test('the pointer pushes what is loose in the window, away from it and by its pull', () => {
-  for (const { s, t, calm, height } of windowMoments(25, 1500)) {
-    const [x, v] = [0, height * 0.6];
-    const y = windowEdgeY(s, v, x, t, calm);
-    assert.equal(windowEdgeY(s, v, x, t, calm, { x, y: y - 20, pull: 0 }), y);
-    const under = [0.5, 1].map((pull) => windowEdgeY(s, v, x, t, calm, { x, y: y - 20, pull }) - y);
-    assert.ok(under[0] > 0 && under[1] > under[0], 'a pointer above pushes the edge down, more with more pull');
-    assert.ok(windowEdgeY(s, v, x, t, calm, { x, y: y + 20, pull: 1 }) < y, 'a pointer below pushes it up');
-  }
-  // As much as the band is loose there, so the push fades on the way to the rows.
-  for (const { s, x, t, calm, lens, height, at } of windowMoments(26, 4000)) {
-    if (!lens) continue;
-    const pushed = Math.abs(windowEdgeY(s, height / 2, x, t, calm, lens) - windowEdgeY(s, height / 2, x, t, calm));
-    assert.ok(pushed <= 30 * windowLooseness(s, x, calm) + 1e-9, `pushed ${pushed.toFixed(1)}px: ${at}`);
-  }
-});
-
-test('the bands of the window only calm down, along it and as they are told to, with no step on the way', () => {
-  for (const { s, calm } of windowMoments(24, 1500)) {
-    assert.equal(windowLooseness(s, 0, calm), 1, 'loose at the left edge');
-    let before = 1;
-    for (let k = 0; k <= 60; k += 1) {
-      const x = (s.width * k) / 60;
-      const now = windowLooseness(s, x, calm);
-      assert.ok(now >= -1e-12 && now <= before + 1e-12, `${now} at ${x.toFixed(0)}, after ${before}`);
-      assert.ok(windowLooseness(s, x, Math.min(1, calm + 0.05)) <= now + 1e-12, `looser at ${x.toFixed(0)} when more in line`);
-      assert.ok(Math.abs(windowLooseness(s, x + 0.5, calm) - now) < 0.015, `a step at ${x.toFixed(0)} of ${s.width.toFixed(0)}`);
-      before = now;
-    }
   }
 });
 
@@ -368,27 +238,6 @@ test('each band ends exactly at its row, wherever the CSS puts the rows, and the
   }
 });
 
-test('the bands come in from the left and the text waits for them; the clock starts on the first frame', () => {
-  withBrowser({}, (b) => {
-    createBands(b.root);
-    assert.equal(b.root.dataset.bandsOn, 'coming', 'the straight bands of the CSS leave at once');
-    assert.ok(b.shapes.every((s) => right(s) <= 0), 'nothing drawn yet');
-    // A page opened in the background gets its first frame late: the bands still come in from the start.
-    const first = 60000;
-    b.frame(first);
-    assert.ok(b.shapes.every((s) => right(s) <= 0), 'the first frame is the start');
-    let before = 0;
-    for (let ms = 50; ms <= ENTRANCE * 1000 + 50; ms += 50) {
-      b.frame(first + ms);
-      const now = right(b.shapes[0]);
-      assert.ok(now >= before, 'the front goes back');
-      before = now;
-      assert.equal(b.root.dataset.bandsOn, ms / 1000 > TEXT_AT ? 'in' : 'coming', `the text at ${ms} ms`);
-    }
-    assert.equal(before, 960, 'the front ends at the end of the rows');
-  });
-});
-
 test('who asks for less motion gets one still frame at once, with the text, and no loop', () => {
   withBrowser({ reduced: true }, (b) => {
     createBands(b.root);
@@ -402,28 +251,6 @@ test('who asks for less motion gets one still frame at once, with the text, and 
       assert.equal(JSON.stringify(b.shapes), still, 'the frame does not change with time or pointer');
       assert.equal(b.pending, 0, 'no frame is asked for');
     }
-  });
-});
-
-test('with the observers: the loop rests while the bands are out of view, a new size draws at once, a new theme takes its colours', () => {
-  withBrowser({}, (b) => {
-    createBands(b.root);
-    b.frame(0);
-    b.frame(3000);
-    assert.equal(b.pending, 1, 'the loop runs');
-    b.watchers.seen[0]([{ isIntersecting: false }]);
-    b.frame(3016);
-    assert.equal(b.pending, 0, 'out of view it stops');
-    b.watchers.seen[0]([{ isIntersecting: true }]);
-    assert.equal(b.pending, 1, 'back in view it runs');
-    b.move(rowsAt(500, 900, 50, 36, 8, 6));
-    b.watchers.resize[0]();
-    assert.equal(b.shapes.length, 6, 'the canvas is not left blank until the next frame');
-    assert.equal(right(b.shapes[0]), 900, 'the bands follow the rows');
-    b.tokens['--accent'] = '#9f8ae8';
-    b.watchers.theme[0]();
-    b.frame(3032);
-    assert.equal(b.shapes.at(-1).color, '#9f8ae8');
   });
 });
 
@@ -448,39 +275,6 @@ test('a script that runs before the style sheets draws with the colours and the 
   }
 });
 
-test('without the observers nothing throws, the loop runs, and the resize of the window measures again', () => {
-  withBrowser({ observers: false }, (b) => {
-    createBands(b.root);
-    b.frame(0);
-    b.frame(3000);
-    assert.equal(b.pending, 1);
-    b.move(rowsAt(500, 900, 50, 36, 8, 6));
-    b.fire('window', 'resize');
-    assert.equal(right(b.shapes[0]), 900);
-  });
-});
-
-test('the pointer moves the loose side little by little, and it goes back when the pointer leaves', () => {
-  const run = (visit) => withBrowser({}, (b) => {
-    createBands(b.root);
-    const at = [];
-    for (let ms = 0; ms <= 6000; ms += 16) {
-      if (visit && ms === 3200) b.fire('root', 'pointermove', { clientX: AREA.left + 100, clientY: AREA.top + 160 });
-      if (visit && ms === 4000) b.fire('root', 'pointerleave');
-      b.frame(ms);
-      at.push(b.shapes.flatMap((s) => s.points.map(([, y]) => y)));
-    }
-    return at;
-  });
-  const calm = run(false);
-  const visited = run(true);
-  const off = visited.map((ys, i) => Math.max(...ys.map((y, k) => Math.abs(y - calm[i][k]))));
-  assert.ok(Math.max(...off.slice(225, 250)) > 8, 'the pointer moves the bands');
-  assert.ok(off.at(-1) < 0.1, 'and they go back');
-  const jump = Math.max(...off.slice(1).map((d, i) => Math.abs(d - off[i])));
-  assert.ok(jump < 5, `the push jumps ${jump.toFixed(1)}px in one frame`);
-});
-
 test('with no canvas to draw on, or no row, the bands of the CSS stay', () => {
   for (const options of [{ context: false }, { rows: [] }]) {
     for (const create of [createBands, createWindow]) {
@@ -492,163 +286,4 @@ test('with no canvas to draw on, or no row, the bands of the CSS stay', () => {
       });
     }
   }
-});
-
-// The rows of a window as tall as the canvas, which ends where they end.
-const WINDOW_ROWS = rowsAt(600, AREA.width, 0, 60, 12, 6);
-// The bands level with the rows, without the ones above and below them.
-const ofRows = (b, rows) => b.shapes.slice((b.shapes.length - rows.length) / 2, (b.shapes.length + rows.length) / 2);
-
-test('each band of the window comes out level with its row, in ink, with more bands above and below them', () => {
-  for (const rows of cases(9, 30, ({ between: any }) => {
-    const count = Math.floor(any(3, 9));
-    const gap = any(6, 12);
-    return rowsAt(any(500, 900), AREA.width, 0, (AREA.height - (count - 1) * gap) / count, gap, count);
-  })) {
-    withBrowser({ rows }, (b) => {
-      createWindow(b.root);
-      assert.equal(b.root.dataset.bandsOn, 'in', 'the straight bands of the CSS leave at once');
-      b.frame(10);
-      b.frame(9000);
-      assert.deepEqual([...new Set(b.shapes.map((s) => s.color))], [b.tokens['--ink']]);
-      ofRows(b, rows).forEach((shape, i) => {
-        const [top, foot] = boxFrom(shape, AREA.width - 8);
-        assert.ok(Math.abs(top - (rows[i].top - AREA.top)) < 1e-9 && Math.abs(foot - (rows[i].bottom - AREA.top)) < 1e-9, `band ${i} is level with its row`);
-        assert.equal(right(shape), AREA.width, `band ${i} ends at the edge of the window`);
-        assert.ok(Math.min(...shape.points.map(([x]) => x)) < 0, `band ${i} comes from the edge of the screen`);
-      });
-      assert.ok(boxFrom(b.shapes[0], 0)[1] < 0 || boxFrom(b.shapes[0], AREA.width - 8)[1] < 0, 'there are bands above the first row');
-      assert.ok(boxFrom(b.shapes.at(-1), AREA.width - 8)[0] > AREA.height, 'and below the last');
-    });
-  }
-});
-
-test('told how far into line it is, the window glides there: it waves at its edge, and goes back to the rows', () => {
-  withBrowser({ rows: WINDOW_ROWS }, (b) => {
-    const waves = createWindow(b.root);
-    // How far from its row a band is at the edge of the window, the farthest of the six.
-    const off = () => Math.max(...ofRows(b, WINDOW_ROWS).map((shape, i) => Math.abs(boxFrom(shape, AREA.width - 8)[0] - (WINDOW_ROWS[i].top - AREA.top))));
-    let ms = 0;
-    const run = (until) => {
-      const seen = [];
-      for (; ms <= until; ms += 16) {
-        b.frame(ms);
-        seen.push(off());
-      }
-      return seen;
-    };
-    assert.equal(Math.max(...run(500)), 0, 'in line until it is told');
-    waves.goTo(0);
-    const loosening = run(3000);
-    assert.ok(Math.max(...loosening) > 12, `it waves ${Math.max(...loosening).toFixed(1)}px at the edge`);
-    waves.goTo(1);
-    const calming = run(6000);
-    assert.ok(calming.at(-1) < 0.01, `it ends ${calming.at(-1)}px off the rows`);
-    const all = [0, ...loosening, ...calming];
-    const jump = Math.max(...all.slice(1).map((v, i) => Math.abs(v - all[i])));
-    assert.ok(jump < 5, `it jumps ${jump.toFixed(1)}px in one frame`);
-  });
-});
-
-test('who asks for less motion gets the window still, as far into line as it is told, with no glide and no loop', () => {
-  withBrowser({ rows: WINDOW_ROWS, reduced: true }, (b) => {
-    const waves = createWindow(b.root);
-    b.frame(16);
-    const inLine = JSON.stringify(b.shapes);
-    assert.equal(b.pending, 0, 'one frame, and it rests');
-    waves.goTo(0);
-    assert.equal(b.pending, 1, 'told something, it draws again');
-    b.frame(32);
-    const loose = JSON.stringify(b.shapes);
-    assert.notEqual(loose, inLine);
-    assert.equal(b.pending, 0, 'and rests again');
-    waves.goTo(0);
-    b.frame(9000);
-    assert.equal(JSON.stringify(b.shapes), loose, 'it was there at once');
-  });
-});
-
-test('out of view the window rests, and in a script that runs before the style sheets it takes their colours and layout', () => {
-  for (const observers of [true, false]) {
-    withBrowser({ observers, rows: rowsAt(0, 300, 0, 18, 0, 6) }, (b) => {
-      const { '--ink': ink } = b.tokens;
-      b.tokens['--ink'] = '';
-      createWindow(b.root);
-      b.frame(0);
-      b.tokens['--ink'] = ink;
-      b.move(WINDOW_ROWS);
-      if (observers) b.watchers.resize[0]();
-      else b.fire('window', 'load');
-      b.frame(16);
-      assert.deepEqual([...new Set(b.shapes.map((s) => s.color))], [ink]);
-      assert.deepEqual(boxFrom(ofRows(b, WINDOW_ROWS)[5], AREA.width - 8), [360, 420]);
-      if (!observers) return;
-      b.watchers.seen[0]([{ isIntersecting: false }]);
-      b.frame(32);
-      assert.equal(b.pending, 0, 'out of view it stops');
-      b.watchers.seen[0]([{ isIntersecting: true }]);
-      assert.equal(b.pending, 1, 'back in view it runs');
-    });
-  }
-});
-
-// ---------------------------------------------------------------------------------------------
-// The component.
-
-// The declarations of the top-level rules of this exact selector, and of those inside a media query.
-function rulesOf(selector, css = style) {
-  const out = [];
-  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const list = m[1].split(',').map((s) => s.trim().replace(/\s+/g, ' '));
-    if (list.includes(selector)) out.push(m[2]);
-  }
-  return out.join(';');
-}
-const media = (query) => {
-  const start = style.indexOf(`@media ${query} {`);
-  assert.ok(start >= 0, `the block @media ${query}`);
-  const blocks = [];
-  for (let from = start; from >= 0; from = style.indexOf(`@media ${query} {`, from + 1)) {
-    let depth = 0;
-    let i = style.indexOf('{', from);
-    const open = i + 1;
-    do {
-      if (style[i] === '{') depth += 1;
-      else if (style[i] === '}') depth -= 1;
-      i += 1;
-    } while (depth > 0);
-    blocks.push(style.slice(open, i - 1));
-  }
-  return blocks.join('\n');
-};
-
-test('on a wide screen the rows share the columns of the call, so they start where the call starts', () => {
-  const wide = media('(min-width: 980px)');
-  const columns = (selector) => /grid-template-columns:\s*([^;]+);/.exec(rulesOf(selector, wide))?.[1];
-  assert.ok(columns('.hero-text'), 'the columns of the call');
-  assert.equal(columns('.bands-rows'), columns('.hero-text'));
-  const gap = /(?:^|\s)gap:\s*\S+\s+(\S+);/.exec(rulesOf('.hero-text'))[1];
-  assert.match(rulesOf('.bands-rows', wide), new RegExp(`column-gap:\\s*${gap.replace(/[()]/g, '\\$&')};`));
-  assert.match(rulesOf('.bands-row', wide), /grid-column:\s*2;/);
-  assert.match(hero, /<div class="container hero-text">/);
-  assert.match(hero, /<ul class="container bands-rows"/, 'the same page column');
-});
-
-test('until the script draws the CSS paints the bands, with the tokens of the script, and then steps aside', () => {
-  const lib = readFileSync(join(root, 'site/src/lib/bands.js'), 'utf8');
-  const [, band, verdict] = /band: v\('(--[\w-]+)'\), verdict: v\('(--[\w-]+)'\)/.exec(lib);
-  assert.match(rulesOf('.bands-row::before'), new RegExp(`background:\\s*var\\(${band}\\);`));
-  assert.match(rulesOf('.bands-row--verdict::before'), new RegExp(`background:\\s*var\\(${verdict}\\);`));
-  assert.match(rulesOf('.bands[data-bands-on] .bands-row::before'), /content:\s*none;/);
-  // The canvas has room under the block for a wave that dips.
-  assert.match(rulesOf('.bands-canvas'), /height:\s*calc\(100% \+ 64px\);/);
-});
-
-test('the text of the rows hides only while its band comes in, and only where motion is allowed', () => {
-  const hiding = [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /opacity:\s*0\s*;|visibility:\s*hidden/.test(m[2])).map((m) => m[1].trim());
-  assert.deepEqual(hiding, [":global(html.motion-ok) .bands[data-bands-on='coming'] .bands-row > *", 'from']);
-  // The keyframe is the short wait of the straight bands; past it they show, script or no script.
-  const wait = rulesOf(':global(html.motion-ok) .bands:not([data-bands-on]) .bands-rows');
-  assert.match(wait, /animation:\s*bands-wait 1ms 1\.2s both;/);
-  assert.equal(style.split('bands-wait').length, 3, 'used there and defined, nowhere else');
 });

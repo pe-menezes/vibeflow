@@ -1,9 +1,10 @@
 # setup-vibeflow
 
-Installs [Vibeflow](https://github.com/pe-menezes/vibeflow) into a project for
-the agents that read files from it: Cursor, GitHub Copilot and OpenCode.
-Vibeflow is a set of prompts and Node.js scripts that has the agent write a
-spec, implement inside it and audit the result against it.
+Installs [Vibeflow](https://github.com/pe-menezes/vibeflow) in a project, for the agents that read files from it: Cursor, GitHub Copilot and OpenCode.
+
+Vibeflow is ten commands, each one a short text that your agent reads. You say how the product has to behave. The agent builds all of it and checks it once, by using it.
+
+At the root of your project, with Node.js 18 or newer:
 
 ```bash
 npx setup-vibeflow@latest --cursor
@@ -11,31 +12,31 @@ npx setup-vibeflow@latest --copilot
 npx setup-vibeflow@latest --opencode
 ```
 
-Claude Code, Codex and Hermes Agent install a plugin instead: `--claude` and
-`--codex` print the commands.
+Claude Code, Codex and Hermes Agent install a plugin instead. `--claude` and `--codex` print the commands.
 
-**Where the files come from.** Every file comes from the latest release of
-`pe-menezes/vibeflow`, never from a branch, all of it downloaded before the
-first write. If the release cannot be found or a download fails, nothing is
-written.
+## What it does
 
-**What it writes.** The edition's prompts, skills and agents, the loop kit, a
-Vibeflow block in `AGENTS.md`, a Vibeflow block in `.gitignore` (none with
-`--team`, for a team that versions the knowledge base), and
-`.vibeflow/install.json`, which records the version, its source and the
-installer.
+- It downloads every file from the latest release, never from a branch, before it writes the first one. If something fails, nothing is written.
+- It writes the ten commands as skills, in `.cursor/skills/`, `.github/skills/` or `.opencode/skills/`, so you can type them after a `/` and your agent can also choose one by itself.
+- It adds a block to `AGENTS.md` and another to `.gitignore`, and records the version in `.vibeflow/install.json`.
+- It never writes outside the project, and it leaves what is yours as it was, with one exception. In OpenCode the skills have plain names, so `--force` writes over a skill of yours called `audit`, or any other of the ten names. Rename yours first.
 
-**`--force`.** Run again without it, the installer says what is installed and
-writes nothing; an install that stopped part way, or one with files missing,
-exits 1 and names the `--force` command. With it, it reinstalls from the
-latest release and finishes an install that stopped part way.
+## Options
 
-**`--team`.** For a repository that is yours, or a team that uses Vibeflow: no
-`.gitignore` block, `.vibeflow/` and the edition's lines taken out of a block
-already there, and a `.vibeflow/.gitignore` that versions the knowledge base
-and keeps each feature's papers out. Over an install already made, it needs
-`--force`. An option the installer does not know stops it with exit 1 before
-anything is downloaded or written.
+| Option | What it does |
+|---|---|
+| `--force` | Installs again over what is there. Coming from 1.x, it also takes out the files that 2.0 does not have, such as the prompts of Copilot, which are now skills, and names each one. If an install stopped in the middle, it finishes it |
+| `--team` | For a team that uses Vibeflow: its files go to git, and the documents of each feature stay out. Over an install that is there, use it with `--force` |
+| `--help` | Shows the options |
 
-Per agent, with updating and removing:
-[docs/install.md](https://github.com/pe-menezes/vibeflow/blob/main/docs/install.md).
+Updating, removing and what goes into git are in the [install guide](https://github.com/pe-menezes/vibeflow/blob/main/docs/install.md).
+
+## If you need 1.x
+
+This installer starts at Vibeflow 2.0. The last 1.x is 1.32.0, and it still installs with the installer it had, over 2.0 too:
+
+```bash
+VIBEFLOW_BASE_URL=https://raw.githubusercontent.com/pe-menezes/vibeflow/v1.32.0 npx setup-vibeflow@0.19.1 --cursor --force
+```
+
+In Copilot, also delete `.github/skills/vibeflow-*/`, which 1.x does not know. The [install guide](https://github.com/pe-menezes/vibeflow/blob/main/docs/install.md#going-back-to-1320) has the way back for every program.

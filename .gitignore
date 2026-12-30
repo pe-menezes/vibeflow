@@ -4,6 +4,5 @@
 node_modules/
 *.zip
 # Vibeflow — installed + generated (remove to track in git)
-.github/prompts/vibeflow-*.prompt.md
-.github/agents/vibeflow-architect.agent.md
+.github/skills/vibeflow-*/
 .github/instructions/vibeflow/

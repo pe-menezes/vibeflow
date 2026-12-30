@@ -1,5 +1,5 @@
 ---
-description: 'Updates .vibeflow/ with corrections, new conventions, decisions, or patterns. Also imports from external repos via --from.'
+description: "Keeps what the person teaches about the project where the next session will find it. Use when they correct how something is done here, or decide something that has to hold from now on."
 ---
 
 Load the `teach` skill with your skill tool and follow it, with these arguments: $ARGUMENTS

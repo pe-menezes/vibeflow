@@ -11,7 +11,7 @@
 
 <p align="center">
   <strong>Spec-driven development for AI agents</strong><br>
-  You write the spec, the agent builds inside it, and an audit checks the result.
+  You say how the product has to behave. The agent builds all of it and checks it once, by using it.
 </p>
 
 <p align="center">
@@ -27,11 +27,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
 </p>
 
-AI agents write code fast. Without a spec, they write the **wrong** code fast, and then they grade their own work. Vibeflow gives the agent you already use three things: a spec you read before any code exists, limits while it writes, and an audit that checks the result against that spec.
+An AI agent builds what it understood. When it misunderstood, you find out after the code is written. With Vibeflow, the agent first asks what is missing and shows you, in short sentences, how the thing will behave. It builds after your ok, uses what it built, and has a second agent read the change before calling it done.
 
-It is a set of prompts and a few Node.js scripts. There is no service and no account. It runs inside Claude Code, Codex, Cursor, GitHub Copilot, OpenCode and Hermes Agent.
-
-**What the audit caught in [a real run](docs/example/).** The task was a due date. The code was right, its 14 tests passed, and the verdict was still PARTIAL: take one letter out of the date check and every test still passes in São Paulo, while in Tokyo valid dates are refused. The report wrote the missing test, and with its gaps closed the second audit gave PASS.
+Vibeflow is open source, under the MIT license. It is ten commands, each one a short text that your agent reads. They add up to about 2,900 words, and you can [read them all](plugins/vibeflow/skills/) in fifteen minutes. There is no service, no account and no telemetry. It runs inside Claude Code, Codex, Cursor, GitHub Copilot, OpenCode and Hermes Agent.
 
 ## Install
 
@@ -44,124 +42,120 @@ It is a set of prompts and a few Node.js scripts. There is no service and no acc
 | **OpenCode** | `npx setup-vibeflow@latest --opencode` |
 | **Hermes Agent** | `hermes plugins install pe-menezes/vibeflow/plugins/vibeflow`<br>`hermes plugins enable vibeflow` |
 
-Claude Desktop, older Claude Code, the Hermes scan, updates and removal are in [docs/install.md](docs/install.md), with [what the `npx` installer writes](docs/install.md#what-the-installer-does) into a project.
+Run the `npx` ones at the root of your project, with Node.js 18 or newer. They write the ten commands there, add a block to your `AGENTS.md` and another to `.gitignore`, and [touch nothing outside the project](docs/install.md#what-the-installer-does). After installing, open a new session.
+
+Claude Desktop, updating and removing are in [docs/install.md](docs/install.md). If you come from 1.x, read [what changes for you](docs/install.md#coming-from-1x).
 
 ## Your first feature
 
+Once, if the project already has code:
+
 ```
-/vibeflow:analyze                              # reads the codebase, once per project
-/vibeflow:gen-spec "due dates on tasks"        # writes the spec: what done means, what stays out
-/vibeflow:implement .vibeflow/specs/<name>.md  # writes code and tests within the spec's limits
-/vibeflow:audit .vibeflow/specs/<name>.md      # checks the diff: PASS, PARTIAL or FAIL
+/vibeflow:analyze
 ```
 
-That is Claude Code's spelling. Cursor, Copilot and OpenCode use `/vibeflow-analyze`; in Codex and Hermes, ask in plain words: "analyze this project with Vibeflow".
+It writes one page about how to change that code the way it is already done there. Then, for each thing you want:
 
-Read the spec before you run `implement`. It is the cheapest place to catch a wrong assumption. Run `audit` in a new session, one that did not write the code. The report's `Independence` line records it.
+```
+/vibeflow:implement due dates on tasks
+```
 
-On PARTIAL or FAIL, the report ends with a prompt pack that covers only the gaps: have your agent apply it once, each fix with one test that fails without it. With the suite green, you are done. Run `audit` again only when the fix touched money, permissions, sending, deletion or another person's data.
+It goes from the request to the finished work. That is how Claude Code spells them. In Cursor, Copilot and OpenCode it is `/vibeflow-implement`. In Codex and Hermes, ask in plain words: "use Vibeflow to implement due dates on tasks".
 
-## What you get
+## What happens next
 
-The spec and the first audit of one real run, cut to fit. The words are the run's; the highlight is ours. The whole run, from the request to the second audit, is in [docs/example/](docs/example/).
+These are words from [a real run](docs/example/) of `implement`, and `[...]` marks a cut. It took eight and a half minutes and three messages from Nina, who is played by a second model.
+
+**You ask.**
+
+> I share a flat with Theo and Mia. We take turns paying for things, and nobody remembers who owes what. I want a page where we write down who paid for what, and it tells us how to settle up.
+
+**The agent asks what is missing, then shows how it will work, what stays out and what it decided for you.** It builds nothing before your ok. Two pieces of that, from two messages:
+
+> [...] The top of the page shows the fewest payments that make everyone even. For example, if Nina pays 60 for groceries and Theo pays 30 for internet, each share is 30, so it says "Mia pays Nina 30". If nobody owes anything, it says you're all settled. [...]
+>
+> [...] If the payer wasn't part of the expense, there's nobody obvious to take an odd cent. It goes to the first person who shares it, in the order Nina, Theo, Mia. [...]
+
+**You correct it while it still costs one sentence.**
+
+> One change: whoever paid always takes the extra cent, even if the expense wasn't for them. The rest is ok, go ahead and build it.
+
+**That goes into the spec, as a rule with an example that anyone can try.**
+
+> 8. Cents that do not divide stay with who paid, even if the expense was not for them. *Nina pays 10 → Theo and Mia pay Nina €3.33 each.* [...]
+
+**The agent builds all of it, uses it in a browser and hands it to a second agent, which has not seen the conversation.** The second one found this, among other things, and it was fixed:
+
+> [...] A correction or a date left half done stayed for the next person, who could save over an old entry. The form now clears after five minutes without use. [...]
+
+**You get it working,** with how to try it, what was decided and what was left out.
 
 <p align="center">
   <a href="docs/example/">
-    <picture>
-      <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/assets/example-dark-narrow.png">
-      <source media="(max-width: 600px)" srcset="docs/assets/example-light-narrow.png">
-      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/example-dark.png">
-      <img src="docs/assets/example-light.png" width="838" alt="Two documents side by side. The spec, written before any code, says which dates are accepted, which are refused and what stays out. The audit, written after the code, reports 14 tests passing and the verdict PARTIAL, because no test sets a time zone.">
-    </picture>
+    <img src="docs/example/page.png" width="640" alt="The finished page. The top says, in big letters, that Theo pays Nina €7.56 and Mia pays Nina €1.68, each with a button to mark it as paid. Below are the form to add an expense and the list of what was paid.">
   </a>
 </p>
 
-<details>
-<summary>Read more of both as text</summary>
-
-From the spec, with `...` where lines are left out:
-
-```
-## Objective
-
-A task can be created with an optional due date, a calendar day such as `2026-03-10`, and a day that does not exist is refused with nothing saved.
-...
-2. A refused due date saves nothing — a new test in `test/createTask.test.js` passes, comparing `listTasks()` before and after the call.
-   Rules:
-   - R2 For every `createTask` call refused because of its `dueDate`, the stored tasks are the same before and after the call, whether the store was empty or already held tasks.
-     Source: the request, "nothing is saved in that case"
-     Limits: covers `createTask` only; says nothing about calls refused for another reason
-...
-## Anti-scope
-
-- Setting, changing or clearing the due date in `updateTask`. This is the natural next spec: it takes two more changes (service and tests) that do not fit this budget, and the request does not say how a date would be cleared.
-- Filtering or sorting by due date in `listTasks`; overdue status, reminders and recurrence.
-```
-
-From the first audit:
-
-```
-**Verdict: PARTIAL**
-Rows applied: an open `defect` or `risk-gap` (F1, F2)
-
-The code is correct in every scenario tried. Two guards in the date check have no test that would fail if they were removed.
-...
-- [F2] risk-gap · proof · confidence high — no test sets a time zone, so the UTC guard is only proven on machines east of UTC. Without the `Z`, the suite still passes in UTC and on this machine (UTC-3), and fails in Asia/Tokyo, where valid days would be refused — evidence: src/validate.js:36 — probe: report only
-```
-
-</details>
+For a small change, the plan is three lines. It waits for your ok all the same. To check a screen, the agent needs a browser within reach.
 
 ## Commands
 
 | Command | Use it when |
 |---|---|
-| `analyze` | first run in a project, or after a big change |
-| `discover` | the idea is vague: it asks, cuts scope, writes a PRD |
-| `gen-spec` | you know what you want |
-| `implement` | the spec is approved |
-| `audit` | the code is written |
-| `hotfix` | something is broken and you can reproduce it |
-| `quick` | the change fits in four files |
-| `prompt-pack` | another agent or session will write the code |
-| `teach` | the knowledge base is wrong or incomplete |
-| `stats` | you want the trends of past audits |
+| `implement` | you want something done, from the request to the finished work |
+| `analyze` | it is the first time in a project that already has code, or a lot of it moved |
+| `quick` | the change is small: three lines of agreement, then it is done |
+| `hotfix` | something is broken and someone saw it |
+| `discover` | you want to think the idea through, and nothing else yet |
+| `gen-spec` | you want the spec, and nothing built yet |
+| `audit` | you want to know if finished work can go live. It fixes what would hurt someone, unless you ask only for an opinion |
+| `prompt-pack` | another agent or another tool will build it |
+| `teach` | you want the project to remember something |
+| `stats` | you want to know what the audits have been finding |
 
-Flags and details: [command reference](https://vibeflow.run/en/commands).
+There are no options to learn. Say what you want in your own words, in your own language.
+
+## What it keeps in your project
+
+```
+.vibeflow/
+├── index.md        how to change this code the way it is done here
+├── rules.md        what the product promises, in your words
+├── prds/           ideas thought through
+├── specs/          what was agreed, one file for each delivery
+├── audits/         what each audit answered, fixed and left open
+└── prompt-packs/   work written for another agent
+```
+
+`rules.md` is the part that lasts. When you decide something that every future change has to respect, it goes there in one sentence, with the date and the reason. Nina's did:
+
+> - Whoever paid always takes the extra cent, even if the expense wasn't for them. (2026-12-30; an amount that does not divide evenly has to land on someone, and the page had proposed another person when the payer was not sharing)
+
+From then on, when a request goes against a rule, the agent has to stop before the code, quote the rule and ask. Only you can change it. No program enforces this: like the rest of Vibeflow, it is text that the agent follows.
+
+## Evaluation
+
+Before the release we built three features in two existing codebases, a private web application and [Healthchecks](https://github.com/healthchecks/healthchecks), once with Vibeflow and once with the agent alone. The request and the model (Claude Opus 5.6, in Claude Code) were the same. Reviewers that did not know which was which, also models, used each result and read its code.
+
+With Vibeflow, the work scored 46 of 48 on the acceptance checks, against 42.5 for the agent alone, and its code was rated higher. It took about a sixth longer and cost about a quarter more. That leaves out `analyze`, which runs once per project and cost $2.61 to $3.80.
+
+This is our own test, with one run of each. The requests and the checks are not published, so nobody else can repeat it yet, and the other five programs were not measured. Read it as a direction, not a proof, and try it on your own code. The [changelog](CHANGELOG.md) has the numbers and the limits.
 
 ## When to skip it
 
-A change you can describe in two sentences needs no spec: ask your agent, or use `quick`. The pipeline costs more time and tokens than a direct request. It is for work where a wrong assumption is expensive.
-
-## Going further
-
-**Rules.** A spec can carry `Rules:`, promises the code keeps in every case. `implement` proves them with oracle tests, which check the code's results against a simple model of the answer, or, when the project has no property-testing library, with example tests that cite the rule's id. Inside the loop, or run by hand with `--probes`, `audit` also runs a mutation check: small wrong changes to that code, each one a test must catch. [More on rules](https://vibeflow.run/en/oracle-rules).
-
-**The rule book.** What the product promises lives in one file, `.vibeflow/rules.md`. You approve each rule once, before the code, and from then on a change that breaks one is named before it goes in, whatever command made it. In a project that already exists, `analyze --rules` maps one area at a time and brings you only what you have to decide. It is off until the file is there. [More on the rule book](plugins/vibeflow/README.md#project-knowledge).
-
-**The execution loop.** `implement --loop` splits the work between sessions that cannot grade themselves: one orchestrates, a fresh one writes each part, another audits it, and one round of fixes closes what it left open, a second only with your OK. It ends in a pull request carrying the evidence (off GitHub, a pushed branch and a body file) and never merges or deploys. It is off by default. [More on the loop](docs/loop.md).
-
-**What goes into git.** If the repository is yours, or your team uses Vibeflow, `git add .vibeflow` commits the knowledge base and leaves each feature's specs and audits out; install Cursor, Copilot or OpenCode with `--team`. If your team has not adopted it, `echo '.vibeflow/' >> .git/info/exclude` keeps the whole folder out and changes no shared file. [More on git](docs/install.md#what-goes-into-git).
-
-## How it is tested
-
-Every pull request runs more than 2,400 tests, with no dependencies, over the scripts, the installer, the site and the rules each prompt has to keep. A test marked `todo` describes a known gap.
-
-The prompts are measured with real models too, on projects with planted defects. On 15 planted cases, v1.25.0's `audit` gave the expected verdict in 21 of 21 runs with Claude Opus 5.6 and in 20 of 21 with Claude Haiku 5.5. The [changelog](CHANGELOG.md) has the other measurements, and says when a version was not measured.
-
-Vibeflow runs on macOS and Linux with Node.js 18 or newer; Windows has not been measured. The prompts are written for current frontier models ([style guide](proposals/unhobbling-style.md)), and a command that misbehaves on an older one is worth an issue.
+If you can describe the change in two sentences, ask your agent directly or use `quick`. Vibeflow takes longer and costs more than the agent alone. It is for work where building the wrong thing is expensive.
 
 ## Documentation
 
-- [vibeflow.run](https://vibeflow.run): command reference and examples, in English and Portuguese
-- [docs/install.md](docs/install.md): installing, updating and removing, per agent
-- [docs/loop.md](docs/loop.md): the execution loop
-- [docs/example/](docs/example/): one run, from the request to the second audit
-- [MANUAL.md](MANUAL.md): the whole method, in Portuguese
+- [vibeflow.run](https://vibeflow.run): the commands and examples, in English and Portuguese
+- [docs/install.md](docs/install.md): installing, updating and removing, for each agent
+- [docs/example/](docs/example/): one run, from the request to the audit
+- [MANUAL.md](MANUAL.md): how to use it well, in Portuguese
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
 
 ## Contributing
 
-Bug reports, questions and ideas are welcome in the [issues](https://github.com/pe-menezes/vibeflow/issues). [CONTRIBUTING.md](CONTRIBUTING.md) has the project map, how to run the tests and how a change reaches the six agents. For a vulnerability, follow [SECURITY.md](SECURITY.md).
+Bug reports, questions and ideas are welcome in the [issues](https://github.com/pe-menezes/vibeflow/issues). [CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change. For a vulnerability, follow [SECURITY.md](SECURITY.md).
 
 ## License
 

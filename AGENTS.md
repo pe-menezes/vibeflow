@@ -1,147 +1,70 @@
-# Vibeflow Monorepo
+# Working on this repository
 
-## Structure
+Vibeflow is ten short texts that a coding agent reads. Everything else here gets them to six programs, or explains them.
 
-This monorepo contains one shared plugin, three file-based editions, a
-marketing site, and an installer:
+## Where things live
 
-- `plugins/vibeflow/` — universal Claude + Codex + Hermes plugin and source of truth for skill logic
-- `.claude-plugin/marketplace.json` — Claude marketplace catalog
-- `.agents/plugins/marketplace.json` — Codex marketplace catalog
-- `copilot/` — GitHub Copilot prompts, agents, and instructions
-- `cursor/` — Cursor skills and rules
-- `opencode/` — OpenCode agents and commands; its workflows are the shared skills
-- `site/` — Astro marketing site, bilingual in English and Portuguese
-- `cli/` — npm installer for the Copilot, Cursor and OpenCode editions
+| Path | What it is |
+|---|---|
+| `plugins/vibeflow/skills/<command>/SKILL.md` | The ten commands. This is the source, and the only place where a command is written |
+| `plugins/vibeflow/` | The plugin that Claude Code, Codex and Hermes Agent install, with a manifest for each one |
+| `.claude-plugin/`, `.agents/plugins/` | The catalogs where Claude Code and Codex find the plugin |
+| `copilot/`, `cursor/`, `opencode/` | The ten commands in the format of each program. `scripts/editions.mjs` writes everything there except the READMEs |
+| `cli/` | `setup-vibeflow`, the npm installer for Cursor, Copilot and OpenCode |
+| `site/` | [vibeflow.run](https://vibeflow.run), in English and Portuguese |
+| `docs/` | How to install, and one real run |
+| `test/` | The suite that the CI runs |
 
-`pe-menezes/vibeflow-claude` is a generated compatibility mirror. Never edit
-it as a source repository. `.github/workflows/sync-claude-code.yml` copies to
-it on a push to `main` only after `validate-distributions.yml`, the check a
-pull request runs, passes on that commit.
+`pe-menezes/vibeflow-claude` is a copy of the plugin, for those who installed from there. A workflow writes it after a push to `main`, once the suite passes. Never edit it.
 
-## Cross-edition sync
+## Changing a command
 
-The shared plugin skills are the reference. When a workflow's logic or
-description changes in `plugins/vibeflow/skills/`, apply the equivalent change
-to Copilot and Cursor in the same pull request.
+Edit its `SKILL.md` in `plugins/vibeflow/skills/`, then write the editions and run the suite:
 
-OpenCode has no copy of a workflow: the CLI installs the shared `SKILL.md`
-itself into `.opencode/skills/<name>/`, so a change to a workflow's logic
-changes nothing in `opencode/`. Its command file per workflow holds only a
-`description` and the line that loads the skill. The `description` is the
-same text as the Copilot prompt's, and `test/distributions.test.mjs` holds the
-two equal: it changes only when the workflow's description does, together with
-the Copilot prompt.
+```bash
+node scripts/editions.mjs
+node --test "test/**/*.test.mjs"
+```
 
-| Shared plugin | Copilot | Cursor | OpenCode |
-|---|---|---|---|
-| `skills/analyze/SKILL.md` | `github/prompts/vibeflow-analyze.prompt.md` | `skills/vibeflow-analyze/SKILL.md` | logic: nothing · description: `commands/vibeflow-analyze.md` |
-| `skills/discover/SKILL.md` | `github/prompts/vibeflow-discover.prompt.md` | `skills/vibeflow-discover/SKILL.md` | logic: nothing · description: `commands/vibeflow-discover.md` |
-| `skills/gen-spec/SKILL.md` | `github/prompts/vibeflow-gen-spec.prompt.md` | `skills/vibeflow-gen-spec/SKILL.md` | logic: nothing · description: `commands/vibeflow-gen-spec.md` |
-| `skills/implement/SKILL.md` | `github/prompts/vibeflow-implement.prompt.md` | `skills/vibeflow-implement/SKILL.md` | logic: nothing · description: `commands/vibeflow-implement.md` |
-| `skills/audit/SKILL.md` | `github/prompts/vibeflow-audit.prompt.md` | `skills/vibeflow-audit/SKILL.md` | logic: nothing · description: `commands/vibeflow-audit.md` |
-| `skills/hotfix/SKILL.md` | `github/prompts/vibeflow-hotfix.prompt.md` | `skills/vibeflow-hotfix/SKILL.md` | logic: nothing · description: `commands/vibeflow-hotfix.md` |
-| `skills/prompt-pack/SKILL.md` | `github/prompts/vibeflow-prompt-pack.prompt.md` | `skills/vibeflow-prompt-pack/SKILL.md` | logic: nothing · description: `commands/vibeflow-prompt-pack.md` |
-| `skills/quick/SKILL.md` | `github/prompts/vibeflow-quick.prompt.md` | `skills/vibeflow-quick/SKILL.md` | logic: nothing · description: `commands/vibeflow-quick.md` |
-| `skills/teach/SKILL.md` | `github/prompts/vibeflow-teach.prompt.md` | `skills/vibeflow-teach/SKILL.md` | logic: nothing · description: `commands/vibeflow-teach.md` |
-| `skills/stats/SKILL.md` | `github/prompts/vibeflow-stats.prompt.md` | `skills/vibeflow-stats/SKILL.md` | logic: nothing · description: `commands/vibeflow-stats.md` |
-| `agents/architect.md` | `github/agents/vibeflow-architect.agent.md` | `rules/vibeflow-architect.mdc` | `agents/architect.md`, the same body with the host's index and command forms |
-| `skills/implement/loop/` (the loop kit) | installed by the CLI into `.github/vibeflow/loop/` | installed by the CLI into `.cursor/skills/vibeflow-implement/loop/` | installed by the CLI into `.opencode/skills/implement/loop/` |
-| `agents/executor.md`, `agents/auditor.md` | the roles in the installed kit (`roles/executor.md`, `roles/auditor.md`), read by a chat the user opens | the same, from the installed kit | `agents/executor.md`, `agents/auditor.md`, the role's body after OpenCode's own front matter |
+Do not edit an edition by hand. The next run of the script writes over it, and a test fails while the two differ. The rule that stays on in Cursor, Copilot and OpenCode, which says when to use each command, is written in the script.
 
-The loop kit has one source, `plugins/vibeflow/skills/implement/loop/`; the
-Copilot, Cursor and OpenCode editions never hold a copy, because `cli/index.js`
-downloads the files that `loop/manifest.json` lists. The shared skills reach
-OpenCode the same way: `cli/index.js` downloads each workflow's `SKILL.md`, so
-a file added to a shared skill folder outside `loop/` needs its own entry in
-`OPENCODE_FILES`. The executor and auditor roles live in `loop/roles/`; the
-Claude agents and the OpenCode agents carry the same body after their front
-matter. Codex reaches the roles through its native subagent or a new task given
-the briefing's path; Hermes through a `delegate_task` task whose `goal` points
-at the briefing and whose `context` names the role file; OpenCode through a
-`subagent` call to its `executor` or `auditor` agent; Cursor and Copilot
-through a new chat the user opens with the orchestrator's one-line instruction,
-whose briefing points at the role file. A change to a role changes the role
-file, its Claude agent and its OpenCode agent.
+**How to write one.** Put in only what the model does not do by itself. Say what has to be true at the end and leave the way to the agent. Write each rule once, in plain words, in the one command where it applies, and let the others point there. If you are writing a fixed list of cases, look for the rule behind it. Capital letters do not make a sentence clearer. A command has no options, because the person says what they want in their own words.
 
-- Command logic changes affect the shared plugin, Copilot, and Cursor; OpenCode
-  runs the shared skill as it is.
-- Claude, Codex, and Hermes packaging changes affect only their manifests or
-  catalogs; OpenCode packaging changes affect `opencode/` and its entries in
-  `cli/index.js`.
-- New or removed workflows affect every edition plus the READMEs and manual.
+**What gets in.** A sentence enters after you saw a current model get a real task wrong without it, and it stays only if it also helps in a case that you did not use to write it. It leaves when the model no longer needs it. The ten texts have about 2,900 words. When something has to go in, look first for what can come out.
 
-## Documentation checklist
+## What the tests protect
 
-- Update `CHANGELOG.md` for every feature, fix, or refactor.
-- Update `README.md` when commands, the pipeline, installation, or editions change.
-- Update `plugins/vibeflow/README.md` when the universal plugin changes.
-- Update the relevant Copilot, Cursor and OpenCode READMEs when those editions change.
-- Update `MANUAL.md` when command behavior, flags, or the workflow changes.
-- Update `CONTRIBUTING.md` when project structure or maintenance changes.
+They cover what would break someone's day: the installer and the files of the person who runs it, the editions matching the source, the version numbers matching each other, what each program demands of the format, the links and the commands written in the documents, and the site. They need Node.js 22.18 or newer and nothing else.
 
-## Versioning
+No test checks that a sentence is still written in a command. That protects nobody, and only running the command in a real project shows if it works. Before you add a test, say who gets hurt without it.
 
-For a shared plugin release, keep these values aligned:
+## Releasing a version
 
-- `CHANGELOG.md`
-- `plugins/vibeflow/.claude-plugin/plugin.json`
-- `plugins/vibeflow/.codex-plugin/plugin.json`
-- `plugins/vibeflow/plugin.json`
-- `.claude-plugin/marketplace.json` top-level, metadata, and plugin versions
+1. Raise the version in the three plugin manifests (`plugins/vibeflow/plugin.json`, `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json` inside `plugins/vibeflow/`) and in the three places of `.claude-plugin/marketplace.json`. Write the entry at the top of `CHANGELOG.md`: what changes for whoever uses it, what left, how to update, what was measured and on how many runs. A test compares the numbers.
+2. Raise the version of `cli/`, in `package.json` and `package-lock.json`, only when the installer changed.
+3. Merge into `main`. The mirror and the site publish themselves.
+4. If the installer changed, publish `cli/` to npm.
+5. Publish the release on GitHub, with the tag `vX.Y.Z`. The installer downloads from the latest release, so this is when the version reaches Cursor, Copilot and OpenCode.
 
-Change `cli/package.json` only when the CLI changes.
+Do the last three one right after the other, because in between the installer and the release may not fit. In 2.0, for example, the 0.19.1 installer stops with an error when it meets the new release, and 0.20.0 refuses an older one and gives the command that installs it. Neither writes anything.
 
-When a release changes the CLI, publish the CLI to npm as well. The published
-CLI downloads the prompts and the shared skills from the latest GitHub release,
-so a release reaches `npx` users when its release page is published, not when
-it is merged. The Cursor and Copilot prompts name the CLI version they need,
-and the shared skills name the one OpenCode needs. Publish the CLI before the
-release when it still installs the current release, since the README on `main`
-may teach an option only it has. A CLI that needs a file the current release
-lacks goes out right after the release: before that, its download fails and
-nothing is written.
+## What each program demands
 
-## Platform notes
+- **Codex** refuses a skill with a header it does not know, or with a description over 1,024 characters or with `<` or `>` in it.
+- **Hermes Agent** refuses a `plugin.json` with a field it does not expect. It finds the skills by their place, `skills/<command>/SKILL.md`, and reads every file of the plugin for risky text before it installs.
+- **Copilot** loads a skill only when its `name` is the name of its folder.
+- **OpenCode** names a command after its file.
+- **All of them** choose a skill by its `description`, so it has to say when to use it.
 
-- Shared skills must validate as Codex skills. Keep frontmatter portable: use
-  `name`, `description`, and supported shared fields; do not add Claude-only
-  `argument-hint` to the shared source.
-- Claude discovers the `agents/` directory and uses namespaced slash commands.
-- Codex discovers focused skills from their descriptions and uses its native
-  task and agent model. Do not emulate the Claude architect agent in a Codex
-  manifest.
-- Hermes Agent reads the Agent Plugins v1 manifest at
-  `plugins/vibeflow/plugin.json`, discovers `skills/*/SKILL.md` by position,
-  and ignores `agents/`. It accepts `allowed-tools` in the frontmatter without
-  applying it.
-- OpenCode loads `.opencode/skills/<name>/SKILL.md` only when the skill's
-  `name` matches its folder, and names an agent and a command after its file.
-  It drops an agent file whose `tools:` is a comma-separated list, so its
-  agents declare a `permission` map that opens with `"*": deny`, because the
-  last matching rule wins over a host default that allows everything.
-- Copilot uses `.prompt.md` files with `description` and `agent` frontmatter.
-- Cursor descriptions need precise “Use when...” triggers for auto-invocation.
-- `implement` is available in every edition. `prompt-pack` remains an option
-  for delegation to another task or agent.
+The installer takes one file from each skill, so a skill folder has only its `SKILL.md`.
 
-## Prompt style
+## Documents
 
-Write for current frontier models. State a rule once, without caps emphasis or
-ceremonial repetition. Keep literal guardrails such as budget values, DoD
-limits, Critical Gate rules, marker contracts, artifact paths, and output
-formats. Use `proposals/unhobbling-style.md` as the normative style guide.
+- `README.md` is for someone who has just arrived: what it is, how to install it, the first thing to do.
+- `docs/install.md` has everything about installing, updating and removing. The other documents point there.
+- `MANUAL.md` is how to use Vibeflow well. It is the only one in Portuguese.
+- `docs/example/` is one real run, kept as it came out.
 
-Every skill has a word ceiling per edition in `test/skill-size.test.mjs`, and
-so does every loop kit file a skill reads in place of its own text. When a new
-rule does not fit, take another sentence out, move to the kit what only one
-mode or a rare state reads, or raise the ceiling in the same pull request and
-say why. Text that only one mode or a rare state reads lives once in
-`plugins/vibeflow/skills/implement/loop/`, listed in its `manifest.json`, and
-each edition cites it by its installed path, to be read whole when that mode
-or state comes up.
+When a change alters what someone sees, change the document that says it, in the same pull request.
 
-## Site
-
-The marketing site is independent of the methodology. Site-only design and
-copy changes do not require cross-edition sync or a plugin version bump.
+This repository is public. No private project, no person and no path of your machine goes in. A number goes in only if somebody measured it, with the size of the sample next to it.

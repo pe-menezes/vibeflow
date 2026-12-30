@@ -23,5 +23,5 @@ jobs:
         with:
           node-version: 22
 
-      - name: Validate workflow contracts and smoke assertions
-        run: node --test test/*.test.mjs test/audit/*.test.mjs
+      - name: Run the suite
+        run: node --test "test/**/*.test.mjs"
