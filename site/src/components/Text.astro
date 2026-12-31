@@ -1,0 +1,5 @@
+---
+// A text of src/i18n, where what is between backticks is code.
+const { text } = Astro.props;
+---
+{text.split('`').map((part, i) => (i % 2 ? <code>{part}</code> : part))}

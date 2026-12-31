@@ -1,32 +1,32 @@
-# A real run
+# The same request, with and without Vibeflow
 
-Three people share a flat, and nobody remembers who owes what. This is one `/vibeflow:implement`, in an empty folder, from the request to a page that works.
-
-<img src="page.png" width="640" alt="The finished page. The top says, in big letters, that Theo pays Nina €7.56 and Mia pays Nina €1.68, each with a button to mark it as paid. Below are the form to add an expense and the list of what was paid.">
-
-In the order it happened:
+One request, built twice by the same agent with the same model: once with Claude Code alone, and once with Vibeflow. The project is [Healthchecks](https://github.com/healthchecks/healthchecks), an open source service that sends an alert when a scheduled job does not run. The request is a planned maintenance: on a Saturday night a server stops from ten to two, and nobody should get an alert about its jobs.
 
 | File | What it is |
 |---|---|
-| [request.md](request.md) | What Nina asked |
-| [conversation.md](conversation.md) | Everything that both sides said |
-| [spec.md](spec.md) | How the page has to behave, in 16 rules, almost all with an example |
-| [rules.md](rules.md) | The two decisions that every future change has to respect |
-| [flat-expenses.html](flat-expenses.html) | The page. Download it and open it with a double click |
-| [test/rules.test.mjs](test/rules.test.mjs) | The tests, which go by the numbers of the rules. Run them with `node --test` |
-| [audit.md](audit.md) | The answer of the audit, what it fixed and what it left open |
-| [later.md](later.md) | A second request, in a new session: Mia asks for the opposite of a rule |
+| [without.md](without.md) | The conversation with Claude Code alone |
+| [with.md](with.md) | The conversation with Vibeflow |
+| [rule.md](rule.md) | Another request, against a rule of the same project |
 
-## What to look at
+## What came out different
 
-- **A decision that Nina changed.** Before building, the agent said who would get the cent that does not divide when the payer was not sharing the expense. Nina corrected it in one sentence. It became rule 8 of the spec, a line in `rules.md` and a test.
-- **What the second agent found.** It had not seen the conversation. It noticed that a correction left half done stayed on the shared laptop for the next person, who could save over an old entry. Nobody had asked about that. It was fixed, and rule 5 of the spec gained the five minutes.
-- **What the rule did later.** In a new session, with no word about the rule, Mia asked for the cent to go to someone else. The agent changed nothing, quoted the rule, showed what the change would do to old debts and asked.
-- **What was left open.** The agent could not open the file with a double click from where it was, and it said so. We tried it afterwards in Chrome: the list was still there after closing the browser and opening the page again.
+| | Claude Code | With Vibeflow |
+|---|---|---|
+| Questions before building | none | one, along with the plan |
+| A job that does not come back after the maintenance | shows as healthy, and the alert waits for its next run. For a weekly job, that is a week | the alert goes out when the maintenance ends |
+| The uptime of the month | the hours of maintenance count as downtime | they do not count |
+| A job added to that server the day before | someone has to put it in the maintenance by hand | it enters by its tag |
+| Acceptance checks | 14 of 16 | 15 of 16 |
+| Time and list price | 20 minutes, $5.45 | 29 minutes, $7.52 |
 
-## How it was made
+The last three behaviors were not in the request. They came up because there was a plan to read before the code.
 
-- On 2026-12-30, in Claude Code, with Claude Opus 5.6 at high effort and the ten texts of version 2.0. It took eight and a half minutes and $2.17 at list price.
-- **Nina is played by a second model**, which had a few facts written beforehand, such as the laptop in the kitchen and who takes the extra cent.
-- It is the second run of this request. In the first, the agent had no browser within reach, so it could not look at the page.
-- The files are as the run wrote them. In the project, the spec, the rules and the audit are inside `.vibeflow/`. We only put the names above the messages, typed the three expenses in the picture and left out the PRD, which says the same as the spec.
+Claude Code alone did one thing better: its maintenance has a name, and the one built with Vibeflow is known only by its hours and its tag. In both, the list is cut on a phone.
+
+## How it was done
+
+- The model was Claude Opus 5.6, in Claude Code, on 2026-12-30, with one run of each. It is an example, not a proof.
+- A second model plays Sandra, the person who asks. What she needs was written down beforehand. She brings something up only when she is asked, or when a text that she reads says otherwise or leaves it out.
+- Reviewers that did not know which was which, also models, used the two versions and ran the checks. The checks are not published.
+- `analyze` had run before in the copy with Vibeflow. It runs once per project, took 4 minutes and cost $2.61, which is not in the table.
+- The conversations are translated from Portuguese. `[...]` marks a cut: how to open the test copy, with addresses of our machine.

@@ -5,20 +5,17 @@
 // * an address that moved leads to where it moved to, with and without the slash at the end;
 // * the two languages are the same page, and each one names itself and the other for the search
 //   engines;
-// * the share image is the hero of today;
 // * nothing asks another host for a file, and nothing is hidden from who has no script or asks for
 //   less motion.
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import routing from '@vercel/routing-utils';
-import { collectSources, manifestInputs } from './make-assets.mjs';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(site, 'dist');
 const HOST = 'https://www.vibeflow.run';
-const MOVED = ['/en/oracle-rules', '/pt-br/oracle-rules'];
+const MOVED = ['/en/oracle-rules', '/pt-br/oracle-rules', '/en/anatomy', '/pt-br/anatomy'];
 
 const problems = [];
 const check = (ok, problem) => { if (!ok) problems.push(problem); };
@@ -72,13 +69,6 @@ for (const en of english) {
       check(link.includes(`href="${HOST}${to}"`), `${page}: ${name} is not ${to}`);
     }
   }
-}
-
-const manifest = JSON.parse(read('scripts/assets/manifest.json'));
-const sha256 = (data) => createHash('sha256').update(data).digest('hex');
-check(JSON.stringify(manifest.inputs) === JSON.stringify(manifestInputs(collectSources(site))), 'the share image is not the hero of today: run npm run assets');
-for (const [file, hash] of Object.entries(manifest.outputs)) {
-  check(sha256(readFileSync(join(site, 'public', file))) === hash, `public/${file} is not the one the generator made`);
 }
 
 // The rules of the style sheets, the ones in a media query too, without the steps of the animations.

@@ -63,7 +63,7 @@ The installer takes one file from each skill, so a skill folder has only its `SK
 - `README.md` is for someone who has just arrived: what it is, how to install it, the first thing to do.
 - `docs/install.md` has everything about installing, updating and removing. The other documents point there.
 - `MANUAL.md` is how to use Vibeflow well. It is the only one in Portuguese.
-- `docs/example/` is one real run, kept as it came out.
+- `docs/example/` is one request built twice, with and without Vibeflow. The conversations are translated, and what was cut is marked.
 
 When a change alters what someone sees, change the document that says it, in the same pull request.
 

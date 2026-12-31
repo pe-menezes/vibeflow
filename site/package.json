@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build && node scripts/check-site.mjs",
-    "assets": "node scripts/make-assets.mjs",
+    "share-image": "node scripts/share-image.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },

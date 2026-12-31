@@ -1,6 +1,7 @@
 {
   "redirects": [
     { "source": "/", "destination": "/en/", "permanent": false },
-    { "source": "/:lang(en|pt-br)/oracle-rules{/}?", "destination": "/:lang/#rules", "permanent": true }
+    { "source": "/:lang(en|pt-br)/oracle-rules{/}?", "destination": "/:lang/#rules", "permanent": true },
+    { "source": "/:lang(en|pt-br)/anatomy{/}?", "destination": "/:lang/commands/#folder", "permanent": true }
   ]
 }

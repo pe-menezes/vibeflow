@@ -53,7 +53,7 @@ What was agreed, what the product promises and what each audit found stay in you
 ## More
 
 - [vibeflow.run](https://vibeflow.run): the commands and examples, in English and Portuguese
-- [A real run](https://github.com/pe-menezes/vibeflow/tree/main/docs/example), from the request to the audit
+- [The same request](https://github.com/pe-menezes/vibeflow/tree/main/docs/example), with and without Vibeflow
 - [Manual](https://github.com/pe-menezes/vibeflow/blob/main/MANUAL.md), in Portuguese
 - [Changelog](https://github.com/pe-menezes/vibeflow/blob/main/CHANGELOG.md)
 

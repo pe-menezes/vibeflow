@@ -1,0 +1,102 @@
+---
+import Text from './Text.astro';
+import { useTranslations, type Locale } from '../i18n/utils';
+import { agents } from '../lib/agents.js';
+import still from '../../../docs/assets/logo-light-still.svg?url';
+
+const { lang } = Astro.props as { lang: Locale };
+const t = useTranslations(lang);
+const github = 'https://github.com/pe-menezes/vibeflow';
+---
+
+<main class="wrap">
+  <section class="hero">
+    <button class="name" type="button" aria-pressed="false" aria-label="Vibeflow">
+      <canvas></canvas>
+      <noscript><img src={still} alt="Vibeflow" /></noscript>
+    </button>
+    <div class="say">
+      <h1>{t.heroTitle.map((sentence) => <span>{sentence} </span>)}</h1>
+      <div>
+        <p class="lead">{t.heroLead}</p>
+        <div class="install" id="install">
+          <div class="field">
+            {agents.map(({ command }, i) => (
+              <code data-command hidden={i > 0}>{command.split(' ').map((word) => <><span>{word}</span>{' '}</>)}</code>
+            ))}
+            <button class="pill" type="button" data-copy data-copied={t.copied}>{t.copy}</button>
+          </div>
+          <div class="agents">
+            {agents.map(({ name }, i) => <button type="button" data-agent aria-pressed={i === 0 ? 'true' : 'false'}>{name}</button>)}
+          </div>
+          <p class="soft"><a href={`${github}/blob/main/docs/install.md`}>{t.installMore}</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="idea" id="case">
+    <h2>{t.caseTitle}</h2>
+    <p class="lead">{t.caseText}</p>
+    <div class="case">
+      <p class="panel">{t.caseRequest}</p>
+      <div class="panel">
+        <h3>{t.aloneName}</h3>
+        <p>{t.aloneText}</p>
+        <p class="end">{t.aloneEnd}</p>
+      </div>
+      <div class="panel with">
+        <h3>{t.withName}</h3>
+        <p>{t.withAsk}</p>
+        <p class="me">{t.withAnswer}</p>
+        <p class="end">{t.withEnd}</p>
+      </div>
+    </div>
+    <p class="soft more">{t.caseNote} <a href={`${github}/tree/main/docs/example`}>{t.caseLink}</a></p>
+  </section>
+
+  <section class="idea" id="how">
+    <h2>{t.howTitle}</h2>
+    <ol class="how">
+      {t.how.map(([title, text]) => <li><h3>{title}</h3><p class="soft">{text}</p></li>)}
+    </ol>
+  </section>
+
+  <section id="rules">
+    <div class="step">
+      <div>
+        <h2>{t.rulesTitle}</h2>
+        <p class="lead">{t.rulesText}</p>
+      </div>
+      <div class="panel chat">
+        <p class="me">{t.rulesAsk}</p>
+        <p>{t.rulesAgent}</p>
+        <blockquote>{t.rulesRule}</blockquote>
+      </div>
+    </div>
+  </section>
+
+  <section class="idea">
+    <h2>{t.commandsTitle}</h2>
+    <p class="lead"><Text text={t.commandsText} /></p>
+    <ul class="list">
+      {t.commands.map(([name, when]) => <li><code>{name}</code><span class="soft">{when}</span></li>)}
+    </ul>
+    <p class="more"><a href={`/${lang}/commands/`}>{t.commandsMore}</a></p>
+  </section>
+
+  <section class="idea">
+    <h2>{t.openTitle}</h2>
+    <p class="lead">{t.openText}</p>
+    <p class="lead">{t.openCost}</p>
+    <p class="more"><a class="pill" href={github}>{t.openLink}</a></p>
+  </section>
+</main>
+
+<script>
+  import { install } from '../lib/agents.js';
+  import { drawName } from '../lib/name.js';
+
+  const name = drawName(document.querySelector('.name'));
+  install(document, navigator.clipboard, name.straighten);
+</script>

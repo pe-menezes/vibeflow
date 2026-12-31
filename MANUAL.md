@@ -2,7 +2,7 @@
 
 O Vibeflow é um conjunto de dez comandos para o agente de código que você já usa. Você diz como o produto tem de se comportar. O agente constrói tudo e confere uma vez, usando o que fez.
 
-Para instalar, copie o comando do seu programa em [vibeflow.run](https://vibeflow.run/pt-br). Atualizar e remover estão em [docs/install.md](docs/install.md), e um caso inteiro, do pedido à auditoria, em [docs/example/](docs/example/), os dois em inglês.
+Para instalar, copie o comando do seu programa em [vibeflow.run](https://vibeflow.run/pt-br). Atualizar e remover estão em [docs/install.md](docs/install.md), e o mesmo pedido feito com e sem o Vibeflow, em [docs/example/](docs/example/), os dois em inglês.
 
 O jeito de chamar muda com o programa. No Claude Code, `implement` é `/vibeflow:implement`. No Cursor, no Copilot e no OpenCode, é `/vibeflow-implement`. No Codex e no Hermes, peça com as suas palavras, como "usa o Vibeflow para implementar tal coisa". Os comandos não têm opções. O que você quer de diferente, você escreve no pedido.
 
