@@ -17,7 +17,7 @@
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="#your-first-feature">Your first feature</a> ·
-  <a href="docs/example/">A real run</a> ·
+  <a href="docs/example/">With and without it</a> ·
   <a href="https://vibeflow.run">Website</a>
 </p>
 
@@ -62,39 +62,21 @@ It writes one page about how to change that code the way it is already done ther
 
 It goes from the request to the finished work. That is how Claude Code spells them. In Cursor, Copilot and OpenCode it is `/vibeflow-implement`. In Codex and Hermes, ask in plain words: "use Vibeflow to implement due dates on tasks".
 
-## What happens next
+## The bug is in what you didn't say
 
-These are words from [a real run](docs/example/) of `implement`, and `[...]` marks a cut. It took eight and a half minutes and three messages from Nina, who is played by a second model.
+We gave the same request to Claude Code twice, once alone and once with Vibeflow. The project was [Healthchecks](https://github.com/healthchecks/healthchecks), an open source service that sends an alert when a scheduled job does not run. The request, shortened:
 
-**You ask.**
+> Once a month, on a Saturday night, Marek shuts down the stock server to update it, from ten to two in the morning. [...] I wanted to set it beforehand [...] and in that time nobody gets anything.
 
-> I share a flat with Theo and Mia. We take turns paying for things, and nobody remembers who owes what. I want a page where we write down who paid for what, and it tells us how to settle up.
+**Alone, the agent built it without a question.** It works, and the tests pass. But a job that does not come back after the maintenance shows as healthy, and the alert waits for its next run. For a weekly job, that is a week.
 
-**The agent asks what is missing, then shows how it will work, what stays out and what it decided for you.** It builds nothing before your ok. Two pieces of that, from two messages:
+**With Vibeflow, the agent first showed how it would work and asked one thing:** when should you hear that a job did not come back? The answer was not in the request:
 
-> [...] The top of the page shows the fewest payments that make everyone even. For example, if Nina pays 60 for groceries and Theo pays 30 for internet, each share is 30, so it says "Mia pays Nina 30". If nobody owes anything, it says you're all settled. [...]
->
-> [...] If the payer wasn't part of the expense, there's nobody obvious to take an odd cent. It goes to the first person who shares it, in the order Nina, Theo, Mia. [...]
+> [...] at two o'clock sharp, without waiting for the grace time. There are jobs that only run once a week [...]
 
-**You correct it while it still costs one sentence.**
+Reading the plan, she also remembered that the hours of maintenance cannot lower the uptime number that she takes to the board, and that a job added on Friday has to be in on Saturday by itself. All of it was built that way.
 
-> One change: whoever paid always takes the extra cent, even if the expense wasn't for them. The rest is ok, go ahead and build it.
-
-**That goes into the spec, as a rule with an example that anyone can try.**
-
-> 8. Cents that do not divide stay with who paid, even if the expense was not for them. *Nina pays 10 → Theo and Mia pay Nina €3.33 each.* [...]
-
-**The agent builds all of it, uses it in a browser and hands it to a second agent, which has not seen the conversation.** The second one found this, among other things, and it was fixed:
-
-> [...] A correction or a date left half done stayed for the next person, who could save over an old entry. The form now clears after five minutes without use. [...]
-
-**You get it working,** with how to try it, what was decided and what was left out.
-
-<p align="center">
-  <a href="docs/example/">
-    <img src="docs/example/page.png" width="640" alt="The finished page. The top says, in big letters, that Theo pays Nina €7.56 and Mia pays Nina €1.68, each with a button to mark it as paid. Below are the form to add an expense and the list of what was paid.">
-  </a>
-</p>
+[Both conversations](docs/example/) are there to read, with what each one cost. It is one run of each, and a second model plays the person who asks.
 
 For a small change, the plan is three lines. It waits for your ok all the same. To check a screen, the agent needs a browser within reach.
 
@@ -127,11 +109,11 @@ There are no options to learn. Say what you want in your own words, in your own 
 └── prompt-packs/   work written for another agent
 ```
 
-`rules.md` is the part that lasts. When you decide something that every future change has to respect, it goes there in one sentence, with the date and the reason. Nina's did:
+`rules.md` is the part that lasts. When you decide something that every future change has to respect, it goes there in one sentence, with the date and the reason. For example:
 
-> - Whoever paid always takes the extra cent, even if the expense wasn't for them. (2026-12-30; an amount that does not divide evenly has to land on someone, and the page had proposed another person when the payer was not sharing)
+> - Pausing a job never hides that it was already broken: the screen still says since when. (2026-11-14: they paused one to stop the noise, and the backup was stopped for a week without anyone seeing it.)
 
-From then on, when a request goes against a rule, the agent has to stop before the code, quote the rule and ask. Only you can change it. No program enforces this: like the rest of Vibeflow, it is text that the agent follows.
+From then on, when a request goes against a rule, the agent has to stop before the code, quote the rule and ask, as [it did here](docs/example/rule.md). Only you can change it. No program enforces this: like the rest of Vibeflow, it is text that the agent follows.
 
 ## Evaluation
 
@@ -139,7 +121,7 @@ Before the release we built three features in two existing codebases, a private 
 
 With Vibeflow, the work scored 46 of 48 on the acceptance checks, against 42.5 for the agent alone, and its code was rated higher. It took about a sixth longer and cost about a quarter more. That leaves out `analyze`, which runs once per project and cost $2.61 to $3.80.
 
-This is our own test, with one run of each. The requests and the checks are not published, so nobody else can repeat it yet, and the other five programs were not measured. Read it as a direction, not a proof, and try it on your own code. The [changelog](CHANGELOG.md) has the numbers and the limits.
+This is our own test, with one run of each. One of the requests is in [docs/example/](docs/example/). The other two and the checks are not published, so nobody else can repeat it yet, and the other five programs were not measured. Read it as a direction, not a proof, and try it on your own code. The [changelog](CHANGELOG.md) has the numbers and the limits.
 
 ## When to skip it
 
@@ -149,7 +131,7 @@ If you can describe the change in two sentences, ask your agent directly or use 
 
 - [vibeflow.run](https://vibeflow.run): the commands and examples, in English and Portuguese
 - [docs/install.md](docs/install.md): installing, updating and removing, for each agent
-- [docs/example/](docs/example/): one run, from the request to the audit
+- [docs/example/](docs/example/): the same request, with and without Vibeflow
 - [MANUAL.md](MANUAL.md): how to use it well, in Portuguese
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
 

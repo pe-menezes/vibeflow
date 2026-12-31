@@ -1,22 +1,11 @@
 ---
 import Layout from '../../../layouts/Layout.astro';
-import Header from '../../../components/Header.astro';
-import CommandsDocs from '../../../components/CommandsDocs.astro';
-import EditionsAnswers from '../../../components/EditionsAnswers.astro';
-import ContactForm from '../../../components/ContactForm.astro';
-import Footer from '../../../components/Footer.astro';
+import Commands from '../../../components/Commands.astro';
+import { useTranslations } from '../../../i18n/utils';
+
+const t = useTranslations('en');
 ---
 
-<Layout
-  title="Vibeflow | The ten commands"
-  description="The ten commands of Vibeflow: what each one is for, an example of how to ask and what it leaves in the project."
-  lang="en"
->
-  <Header lang="en" />
-  <main>
-    <CommandsDocs lang="en" />
-    <EditionsAnswers lang="en" />
-    <ContactForm lang="en" />
-  </main>
-  <Footer lang="en" />
+<Layout lang="en" title={t.commandsMeta} description={t.commandsMetaText}>
+  <Commands lang="en" />
 </Layout>

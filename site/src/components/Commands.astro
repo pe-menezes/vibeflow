@@ -1,0 +1,25 @@
+---
+import Text from './Text.astro';
+import { useTranslations, type Locale } from '../i18n/utils';
+
+const { lang } = Astro.props as { lang: Locale };
+const t = useTranslations(lang);
+---
+
+<main class="wrap page">
+  <h1>{t.commandsPageTitle}</h1>
+  <p class="lead"><Text text={t.commandsPageText} /></p>
+  <dl class="list">
+    {t.commands.map(([name, when, what, example]) => (
+      <div id={name}>
+        <dt><code>{name}</code><span class="soft">{when}</span></dt>
+        <dd><p><Text text={what} /></p><p class="soft"><code>/vibeflow:{name} {example}</code></p></dd>
+      </div>
+    ))}
+  </dl>
+  <h2 id="folder">{t.folderTitle}</h2>
+  <p class="lead" style="margin-top: 1rem"><Text text={t.folderText} /></p>
+  <dl class="list">
+    {t.folder.map(([name, what]) => <div><dt><code>{name}</code></dt><dd class="soft">{what}</dd></div>)}
+  </dl>
+</main>
